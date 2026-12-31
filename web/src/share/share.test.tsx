@@ -45,8 +45,8 @@ describe('the best moment', () => {
 describe('the words', () => {
   it('speaks for the player, or about both on one phone', () => {
     expect(words(ENDINGS.trap!)).toEqual({ title: 'Rob fell into my trap', line: '7 steps from home. Ouch.' });
-    expect(words(ENDINGS.fell!).title).toBe('I walked right into the trap of Milo');
-    expect(words(ENDINGS.local!).title).toBe('Leo fell into the trap of Uncle Bob');
+    expect(words(ENDINGS.fell!).title).toBe('I walked right into Milo’s trap');
+    expect(words(ENDINGS.local!).title).toBe('Leo fell into Uncle Bob’s trap');
   });
 
   it('shortens names between whole characters', () => {

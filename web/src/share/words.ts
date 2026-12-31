@@ -41,7 +41,7 @@ export function wordsFor(m: Moment, game: Game, names: Record<Seat, string>): Wo
       }
       if (m.victim === you) {
         const title = {
-          home: t('I walked right into the trap of {name}', { name: owner }),
+          home: t('I walked right into {name}’s trap', { name: owner }),
           freeze: t('{name} froze me solid', { name: owner }),
           swap: t('{name} swapped places with me', { name: owner }),
           steal: t('{name} stole my turn', { name: owner }),
@@ -49,7 +49,7 @@ export function wordsFor(m: Moment, game: Game, names: Record<Seat, string>): Wo
         return { title, line: near ?? (iWon ? t('I still won.') : t('Laugh now. I want a rematch.')) };
       }
       const title = {
-        home: t('{victim} fell into the trap of {owner}', { victim, owner }),
+        home: t('{victim} fell into {owner}’s trap', { victim, owner }),
         freeze: t('{owner} froze {victim} solid', { victim, owner }),
         swap: t('{owner} swapped places with {victim}', { victim, owner }),
         steal: t('{owner} stole a turn from {victim}', { victim, owner }),
