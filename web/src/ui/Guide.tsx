@@ -9,7 +9,7 @@ import { go } from './router';
 const STEPS: { art: keyof typeof GUIDE_ART; title: string; text: string }[] = [
   { art: 'goal', title: 'The goal', text: 'Take both your tokens around the board and home before anyone else does.' },
   { art: 'setup', title: 'The start', text: '2 to 4 players have two tokens each. One stands on your start cell. The other waits in your yard.' },
-  { art: 'hide', title: 'Hide your trap', text: 'Everyone secretly plants three flags on dotted cells. One hides a real trap. Two are fakes. Then all flags are shown, but only you know which of yours is real.' },
+  { art: 'hide', title: 'Hide your trap', text: 'Everyone secretly plants three flags on cells with a plus. One hides a real trap. Two are fakes. Then all flags are shown, but only you know which of yours is real.' },
   { art: 'turn', title: 'Your turn', text: 'Roll two dice. Pick one die, then a token to move by that number. The other die is thrown away. If nothing can move, the turn passes.' },
   { art: 'yard', title: 'Leaving the yard', text: 'A 1 or a 6 takes a token from the yard to your start cell. The token does not move further on that die.' },
   { art: 'slides', title: 'Snakes and ladders', text: 'Stop on a snake’s head and you slide to its tail. Stop at the foot of a ladder and you climb to the top. Passing over them does nothing.' },

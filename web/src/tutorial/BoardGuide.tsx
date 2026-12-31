@@ -13,9 +13,9 @@ const ROUTE = Array.from({ length: HOME }, (_, p) => at(p))
 
 const Route = () => (
   <g fill="none" strokeLinecap="round" strokeLinejoin="round" className="tut-route">
-    <path d={ROUTE} pathLength={1} stroke="var(--ink)" strokeWidth=".56" />
-    <path d={ROUTE} pathLength={1} stroke="var(--seat-2)" strokeWidth=".3" />
-    <path className="tut-route-end" d="M6.75 9.3L7.5 8.35L8.25 9.3Z" fill="var(--seat-2)" stroke="var(--ink)" strokeWidth=".18" />
+    <path d={ROUTE} pathLength={1} stroke="var(--paper)" strokeWidth=".64" />
+    <path d={ROUTE} pathLength={1} stroke="var(--seat-0)" strokeWidth=".34" />
+    <path className="tut-route-end" d="M6.8 9.35L7.5 8.5L8.2 9.35" stroke="var(--seat-0)" strokeWidth=".34" />
   </g>
 );
 
@@ -32,14 +32,14 @@ export const BoardGuide = ({ route, mark, targets }: GuideProps) => (
     {route && <Route />}
     {mark !== null && (
       <g fill="none" transform={`translate(${cellPoint(mark, YOU).x} ${cellPoint(mark, YOU).y})`} className="tut-mark">
-        <circle r="1" stroke="var(--ink)" strokeWidth=".34" />
-        <circle r="1" stroke="var(--paper)" strokeWidth=".18" />
+        <circle r="1" stroke="var(--paper)" strokeWidth=".36" />
+        <circle r="1" stroke="var(--ink)" strokeWidth=".16" />
       </g>
     )}
     {targets.map((t) => (
       <g key={t.key} transform={`translate(${t.x} ${t.y})`}>
-        <circle className="tut-ring" r=".92" fill="none" stroke="var(--ink)" strokeWidth=".3" />
-        <circle className="tut-ring" r=".92" fill="none" stroke="var(--seat-2)" strokeWidth=".15" />
+        <circle className="tut-ring" r=".92" fill="none" stroke="var(--paper)" strokeWidth=".36" />
+        <circle className="tut-ring" r=".92" fill="none" stroke="var(--action)" strokeWidth=".2" />
         {/* The way ahead always leads up or left, so the arrow comes from below. */}
         <g className="tut-arrow"><image href={arrow} x="-.8" y=".85" width="1.6" height="1.84" /></g>
       </g>

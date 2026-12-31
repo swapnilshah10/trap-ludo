@@ -1,38 +1,30 @@
 // Tokens and trap markers.
 import { memo } from 'react';
 import type { Seat } from '../net/protocol';
-import { Glyph, glyphFill, seatColour } from './Emblem';
+import { EmblemArt, Silhouette, seatColour, seatDeep } from './Emblem';
 import { cellPoint } from './geometry';
 
 const INK = 'var(--ink)';
-const PAPER = 'var(--paper)';
+const WHITE = 'var(--paper)';
 
-/** A flat printed counter with a paper rim, so that it stands out on every colour. */
+/** A chunky toy head: the same face as the avatar, on a solid edge and a white rim. */
 export const TokenArt = memo(({ seat }: { seat: Seat }) => (
-  <svg viewBox="-10.9 -10.9 21.8 21.8" aria-hidden="true">
-    <path d="M-11.9-.3A11.9 11.9 0 0 1 11.9-.3V1.5A11.9 11.9 0 0 1-11.9 1.5Z" fill={PAPER} />
-    <circle cy="1.5" r="10.6" fill={INK} />
-    <circle cy="-.3" r="10.6" fill={INK} />
-    <circle cx=".3" r="9.1" fill={seatColour(seat)} />
-    {seat === 3 ? (
-      // the feather keeps its marigold and teal eye: it is hard to read in one colour
-      <g transform="translate(0 -.3) rotate(35) scale(.8)">
-        <Glyph seat={seat} fill={PAPER} upright />
-        <circle cy="-4" r="3.9" fill="var(--seat-2)" />
-        <circle cy="-3.6" r="2.1" fill={INK} />
-      </g>
-    ) : (
-      <g transform="translate(0 -.3) scale(.76)"><Glyph seat={seat} fill={glyphFill(seat)} /></g>
-    )}
+  <svg viewBox="-21.4 -20.4 42.8 42.8" aria-hidden="true">
+    <g fill="#fff" stroke="#fff" strokeWidth="5.5" strokeLinejoin="round">
+      <Silhouette seat={seat} />
+      <g transform="translate(0 3)"><Silhouette seat={seat} /></g>
+    </g>
+    <g transform="translate(0 3)" fill={seatDeep(seat)}><Silhouette seat={seat} /></g>
+    <EmblemArt seat={seat} />
   </svg>
 ));
 
 // The flag outline differs per owner, so owners are not told apart by colour alone.
 const FLAGS = [
-  'M0-.44L.46-.27 0-.1Z', // sun: pennant
-  'M0-.44H.46L.32-.27 .46-.1H0Z', // fish: swallowtail
-  'M0-.44H.42V-.1H0Z', // elephant: square
-  'M0-.44H.24C.5-.44 .5-.1 .24-.1H0Z', // peacock: round
+  'M0-.44L.46-.27 0-.1Z', // fox: pennant
+  'M0-.44H.46L.32-.27 .46-.1H0Z', // frog: swallowtail
+  'M0-.44H.42V-.1H0Z', // bear: square
+  'M0-.44H.24C.5-.44 .5-.1 .24-.1H0Z', // bunny: round
 ];
 
 export interface Marker { key: string; owner: Seat; cell: number; real: boolean | null; fresh?: boolean }
@@ -47,9 +39,9 @@ const SPOTS: [number, number, number][][] = [
 
 const Flag = ({ owner }: { owner: Seat }) => (
   <g strokeLinejoin="round" strokeLinecap="round">
-    <path d={`M0-.06V-.44${FLAGS[owner % 4]}`} fill="none" stroke={PAPER} strokeWidth=".17" />
-    <path d={FLAGS[owner % 4]} fill={seatColour(owner)} stroke={INK} strokeWidth=".06" />
-    <path d="M0 .04V-.46" stroke={INK} strokeWidth=".085" />
+    <path d={`M0-.04V-.44${FLAGS[owner % 4]}`} fill="none" stroke={WHITE} strokeWidth=".2" />
+    <path d={FLAGS[owner % 4]} fill={seatColour(owner)} stroke={seatColour(owner)} strokeWidth=".07" />
+    <path d="M0 .04V-.46" stroke={INK} strokeWidth=".09" />
   </g>
 );
 
@@ -58,7 +50,7 @@ function Pit({ real }: { real: boolean }) {
     <g strokeLinejoin="round">
       <ellipse cy=".3" rx=".42" ry=".17" fill={INK} />
       {/* tooth mark: only ever drawn for the owner */}
-      {real && <path d="M-.44 .2H.44L.3 .48 .15 .26 0 .5-.15 .26-.3 .48Z" fill={PAPER} stroke={INK} strokeWidth=".06" />}
+      {real && <path d="M-.44 .2H.44L.3 .48 .15 .26 0 .5-.15 .26-.3 .48Z" fill={WHITE} stroke={INK} strokeWidth=".06" />}
     </g>
   );
 }
@@ -89,7 +81,7 @@ export const Markers = memo(({ markers, me, vanishing }: { markers: Marker[]; me
             })}
             {/* flags of three or four owners hide the pit, so the tooth mark moves to the front */}
             {sorted.length > 2 && sorted.some((m) => m.real === true) && (
-              <path d="M-.46 .34H.46L.31 .6 .155 .4 0 .62-.155 .4-.31 .6Z" fill={PAPER} stroke={INK} strokeWidth=".06" strokeLinejoin="round" />
+              <path d="M-.46 .34H.46L.31 .6 .155 .4 0 .62-.155 .4-.31 .6Z" fill={WHITE} stroke={INK} strokeWidth=".06" strokeLinejoin="round" />
             )}
           </g>
         );

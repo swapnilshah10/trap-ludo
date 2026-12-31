@@ -186,7 +186,7 @@ export function makeMockSocket(): SocketLike {
         const people = msg.players - bots.length;
         const players = all.map((seat, i): Player => {
           const isBot = i >= people;
-          const name = isBot ? ['Bunty', 'Chutki', 'Pinky'][i - people]! : msg.mode === 'local' ? msg.names?.[i] ?? 'Player' : i === 0 ? msg.name : '';
+          const name = isBot ? ['Milo', 'Coco', 'Ziggy'][i - people]! : msg.mode === 'local' ? msg.names?.[i] ?? 'Player' : i === 0 ? msg.name : '';
           return {
             seat, name, kind: isBot ? 'bot' : name ? 'human' : 'open', level: isBot ? bots[i - people]! : null,
             connected: true, autopilot: false, wants_rematch: false, wins: 0,
@@ -208,7 +208,7 @@ export function makeMockSocket(): SocketLike {
         room = {
           code: 'MANGO', mode: 'online', host: 0, started: false,
           players: [
-            { seat: 0, name: 'Asha', kind: 'human', ...base }, { seat: 1, name: msg.name, kind: 'human', ...base },
+            { seat: 0, name: 'Ada', kind: 'human', ...base }, { seat: 1, name: msg.name, kind: 'human', ...base },
             { seat: 2, name: '', kind: 'open', ...base },
           ],
         };

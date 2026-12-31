@@ -4,7 +4,7 @@ import { track } from '../account';
 import { useGame } from '../net/game';
 import { roomKeys } from '../net/storage';
 import type { Problem } from '../net/store';
-import { BackIcon, SnakeLadderArt, ThreePitsArt } from './art/icons';
+import { BackIcon, CaughtArt, FriendsArt, SnakeLadderArt } from './art/icons';
 import { Button, IconButton, NameField } from './controls';
 import { go } from './router';
 import { useMyName } from './useMyName';
@@ -53,7 +53,7 @@ export function ProblemScreen({ problem, code }: { problem: Problem; code: strin
   const key = code && roomKeys.get(code);
   const again = problem === 'server_full' || problem === 'connection_lost' || problem === 'bad_key' || !PROBLEMS[problem];
   return (
-    <Notice art={<ThreePitsArt />} title={title} text={text}>
+    <Notice art={<CaughtArt />} title={title} text={text}>
       {problem === 'replaced' && code && key && <Button fill="gold" onClick={() => resumeRoom(code, key)}>Play here instead</Button>}
       {again && <Button fill="gold" onClick={clearBlocked}>{problem === 'bad_key' ? 'Join again' : 'Try again'}</Button>}
       <Button fill={again || problem === 'replaced' ? 'paper' : 'gold'} onClick={home}>Back to the start</Button>
@@ -75,7 +75,7 @@ export function JoinForm({ code }: { code: string }) {
           <IconButton label="Back to the start" onClick={home}><BackIcon /></IconButton>
           <h1>Join room {code}</h1>
         </header>
-        <ThreePitsArt />
+        <FriendsArt />
         <NameField label="Your name" value={name} onChange={setName} placeholder="Type a name" autoFocus />
         <Button type="submit" fill="gold" className="wide big">Join</Button>
       </form>

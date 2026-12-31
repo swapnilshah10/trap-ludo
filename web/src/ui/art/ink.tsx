@@ -1,22 +1,34 @@
-// Matchbox printing: every shape is a flat colour, printed slightly off the
-// ink outline that is laid over it.
+// Vinyl toys: flat shapes with one solid lower edge in a darker shade.
 import type { ReactNode } from 'react';
+import { EmblemArt, type Mood } from '../../board/Emblem';
+import type { Seat } from '../../net/protocol';
 
 export const INK = 'var(--ink)';
 export const PAPER = 'var(--paper)';
+export const EDGE = 'var(--edge)';
 export const RED = 'var(--seat-0)';
 export const TEAL = 'var(--seat-1)';
 export const GOLD = 'var(--seat-2)';
 export const BLUE = 'var(--seat-3)';
+export const SLATE = '#8593b5';
+export const WOOD = '#e0a862';
+export const WOOD_DEEP = '#b97f3d';
 
-interface InkedProps { d: string; fill: string; w?: number; off?: number }
+const darker = (fill: string) => (fill === PAPER ? EDGE : `color-mix(in srgb, ${fill} 74%, var(--ink))`);
 
-export const Inked = ({ d, fill, w = 2.4, off = 1.6 }: InkedProps) => (
-  <>
-    <path d={d} fill={fill} transform={`translate(${off} ${off * 0.8})`} />
-    <path d={d} fill="none" stroke={INK} strokeWidth={w} strokeLinejoin="round" strokeLinecap="round" />
-  </>
-);
+interface ToyProps { d: string; fill: string; edge?: number; round?: number }
+
+// `edge` is the depth of the lower edge, `round` softens sharp corners.
+export const Toy = ({ d, fill, edge = 3, round = 2 }: ToyProps) => {
+  const deep = darker(fill);
+  return (
+    <>
+      <path d={d} fill={deep} stroke={deep} strokeWidth={round} strokeLinejoin="round" transform={`translate(0 ${edge})`} />
+      {fill === PAPER && <path d={d} fill={deep} stroke={deep} strokeWidth={round + 1.6} strokeLinejoin="round" />}
+      <path d={d} fill={fill} stroke={fill} strokeWidth={round} strokeLinejoin="round" />
+    </>
+  );
+};
 
 export const Line = ({ d, w = 2.4, color = INK }: { d: string; w?: number; color?: string }) => (
   <path d={d} fill="none" stroke={color} strokeWidth={w} strokeLinejoin="round" strokeLinecap="round" />
@@ -28,6 +40,9 @@ export const Dot = ({ x, y, r, fill = INK }: { x: number; y: number; r: number; 
 
 export const circle = (x: number, y: number, r: number, ry = r): string =>
   `M${x - r} ${y}a${r} ${ry} 0 1 0 ${2 * r} 0a${r} ${ry} 0 1 0 ${-2 * r} 0Z`;
+
+export const box = (x: number, y: number, w: number, h: number, r: number): string =>
+  `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
 
 export function star(x: number, y: number, points: number, outer: number, inner: number): string {
   const at = (i: number) => {
@@ -41,9 +56,9 @@ export function star(x: number, y: number, points: number, outer: number, inner:
 interface ArtProps { box: string; size?: number; label?: string; className?: string; children: ReactNode }
 
 // Decorative unless it gets a label.
-export const Art = ({ box, size, label, className, children }: ArtProps) => (
+export const Art = ({ box: viewBox, size, label, className, children }: ArtProps) => (
   <svg
-    viewBox={box}
+    viewBox={viewBox}
     className={className}
     {...(size ? { width: size, height: size } : {})}
     {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
@@ -52,14 +67,25 @@ export const Art = ({ box, size, label, className, children }: ArtProps) => (
   </svg>
 );
 
-// A Ludo token with a face, 40 x 52, feet at y 50.
-export const Pawn = ({ fill, look = 0, mouth = 'o', w }: { fill: string; look?: number; mouth?: 'o' | 'grin'; w?: number }) => (
-  <>
-    <Inked fill={fill} w={w} d="M12 24C12 33 6 37 5 49H35C34 37 28 33 28 24Z" />
-    <Inked fill={fill} w={w} d={circle(20, 15, 11.5)} />
-    <path d={circle(16, 14, 3.6, 4.2) + circle(25, 14, 3.6, 4.2)} fill={PAPER} stroke={INK} strokeWidth="1.4" />
-    <Dot x={16 + look} y={14} r={1.7} />
-    <Dot x={25 + look} y={14} r={1.7} />
-    {mouth === 'o' ? <ellipse cx={20.5} cy={21.6} rx={1.9} ry={2.2} fill={INK} /> : <Line w={1.8} d="M16 20.5Q20.5 24.5 25 20.5" />}
-  </>
+// A player's animal inside another picture: centre and width.
+export const Head = ({ seat, x, y, size, mood, turn = 0 }: { seat: Seat; x: number; y: number; size: number; mood?: Mood; turn?: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size / 48})`}><EmblemArt seat={seat} mood={mood} /></g>
+);
+
+// A flag, with its foot at x, y.
+export const Flag = ({ x, y, fill, h = 34 }: { x: number; y: number; fill: string; h?: number }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <Line w={3.2} d={`M0 0V${-h}`} />
+    <Toy fill={fill} edge={2} d={`M1.5 ${-h}L${h * 0.55} ${-h * 0.76}L1.5 ${-h * 0.52}Z`} />
+  </g>
+);
+
+const TEETH = 'l3.4 8l3.4-8l3.4 8l3.4-8l3.4 8l3.4-8';
+// The open mouth of a real trap, 48 wide, centre at x, y.
+export const Pit = ({ x, y, children }: { x: number; y: number; children?: ReactNode }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <ellipse rx="24" ry="11" fill={INK} />
+    {children}
+    <path d={`M-22 1Q-20 3-18.6 1${TEETH}l3.4 8l3.4-8l3.4 8l3.4-8l3.2 0Q21 3 23 1Q23 13 0 13T-22 1Z`} fill={PAPER} stroke={EDGE} strokeWidth="1.2" strokeLinejoin="round" />
+  </g>
 );

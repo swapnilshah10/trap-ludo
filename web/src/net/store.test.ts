@@ -31,7 +31,7 @@ const update = (seq: number, events = roll(0), over: Partial<GameView> = {}, ms_
 let clock = 1_000;
 function started() {
   const game = createGameStore({ makeSocket: () => new FakeSocket(), now: () => clock });
-  game.getState().joinRoom('MANGO', 'Asha');
+  game.getState().joinRoom('MANGO', 'Ada');
   FakeSocket.last.onopen!();
   FakeSocket.last.get({ type: 'joined', room, you: 0, key: 'k' });
   FakeSocket.last.get(update(1, [], { phase: 'placing' }));
@@ -138,7 +138,7 @@ describe('lost connection', () => {
 
   it('never sends a join twice, because that could take two seats', () => {
     const game = createGameStore({ makeSocket: () => new FakeSocket() });
-    game.getState().joinRoom('MANGO', 'Asha');
+    game.getState().joinRoom('MANGO', 'Ada');
     FakeSocket.last.onopen!();
     FakeSocket.last.onclose!();
     vi.advanceTimersByTime(60_000);
@@ -200,8 +200,8 @@ describe('actions and timer', () => {
 });
 
 describe('chat', () => {
-  const line = (id: number, seat = 1, text = 'hello'): ServerMsg => ({ type: 'chat', line: { id, seat, name: 'Ravi', text } });
-  const log = (...ids: number[]): ServerMsg => ({ type: 'chat_log', lines: ids.map((id) => ({ id, seat: 1, name: 'Ravi', text: 'x' })) });
+  const line = (id: number, seat = 1, text = 'hello'): ServerMsg => ({ type: 'chat', line: { id, seat, name: 'Rob', text } });
+  const log = (...ids: number[]): ServerMsg => ({ type: 'chat_log', lines: ids.map((id) => ({ id, seat: 1, name: 'Rob', text: 'x' })) });
 
   it('counts what others wrote since the chat was last open', () => {
     const { now } = started();
@@ -228,7 +228,7 @@ describe('chat', () => {
   });
 
   it('keeps a muted player silent, also after a reload, until somebody else sits there', () => {
-    const friends: RoomInfo = { ...room, players: [{ seat: 1, name: 'Ravi', kind: 'human', level: null, connected: true, autopilot: false, wants_rematch: false, wins: 0 }] };
+    const friends: RoomInfo = { ...room, players: [{ seat: 1, name: 'Rob', kind: 'human', level: null, connected: true, autopilot: false, wants_rematch: false, wins: 0 }] };
     const { now } = started();
     FakeSocket.last.get({ type: 'room', room: friends });
     now().toggleMute(1);
@@ -256,7 +256,7 @@ describe('first connection', () => {
     let done = () => {};
     const ready = new Promise<void>((r) => { done = r; });
     const game = createGameStore({ makeSocket: () => new FakeSocket(), ready });
-    game.getState().joinRoom('MANGO', 'Asha');
+    game.getState().joinRoom('MANGO', 'Ada');
     expect(game.getState().status).toBe('connecting');
     expect(FakeSocket.all).toHaveLength(0);
     game.getState().leave();
@@ -264,7 +264,7 @@ describe('first connection', () => {
     await ready;
     await Promise.resolve();
     expect(FakeSocket.all).toHaveLength(0);
-    game.getState().joinRoom('MANGO', 'Asha');
+    game.getState().joinRoom('MANGO', 'Ada');
     expect(FakeSocket.all).toHaveLength(1);
   });
 });

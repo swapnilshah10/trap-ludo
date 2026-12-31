@@ -1,87 +1,109 @@
-// The picture on the lid: a token stares at the snake it can see and walks
-// into the trap it cannot.
-import { Art, BLUE, circle, Dot, GOLD, INK, Inked, Line, PAPER, Pawn, RED, star, TEAL } from './ink';
+// Everybody tricks somebody: Bear pushes Frog, Fox baits Frog with a fly, and
+// Bunny has a second trap ready for Fox. A tap sets it all off.
+import { useEffect, useRef, useState } from 'react';
+import { EmblemArt, type Mood } from '../../board/Emblem';
+import { sound } from '../../board';
+import type { Seat } from '../../net/protocol';
+import { box, circle, EDGE, INK, Line, PAPER, SLATE, Toy } from './ink';
 
-const RAYS = Array.from({ length: 28 }, (_, i) => {
-  const at = (k: number) => {
-    const a = (Math.PI * 2 * (i + k)) / 28;
-    return `${(196 + 330 * Math.cos(a)).toFixed(1)} ${(112 + 330 * Math.sin(a)).toFixed(1)}`;
-  };
-  return `M196 112L${at(0)}L${at(0.5)}Z`;
-}).join('');
+// 0: any moment now. 1: Frog is caught. 2: so is Fox.
+type Act = 0 | 1 | 2;
+const SECOND_MS = 950;
+const REST_MS = 3000;
+const FIRST_MS = 1300; // it plays once by itself, so that people see what this game is
 
-const COIL_LOW = 'M222 186H322';
-const COIL_TOP = 'M238 167H306';
-const NECK = 'M298 164C312 134 268 128 268 92';
-const TAIL = 'M326 184C350 182 352 164 342 154';
+const GROUND = 206;
 
-const Body = ({ d, w = 21 }: { d: string; w?: number }) => (
-  <g fill="none" strokeLinecap="round">
-    <path d={d} stroke={INK} strokeWidth={w + 5} />
-    <path d={d} stroke={TEAL} strokeWidth={w} />
-    <path d={d} stroke={GOLD} strokeWidth={w * 0.42} strokeDasharray="1 15" strokeDashoffset="-7" />
-    <path d={d} stroke={RED} strokeWidth={w * 0.17} strokeDasharray="1 15" strokeDashoffset="-7" />
+const Body = ({ seat, mood, size = 1, tilt = 0, tail }: { seat: Seat; mood: Mood; size?: number; tilt?: number; tail?: boolean }) => (
+  <g transform={`scale(${size})`}>
+    <g className="hero-lean" style={{ transform: `rotate(${tilt}deg)` }}>
+      {tail && (
+        <>
+          <Line w={15} color="var(--seat-0)" d="M12-8C34 1 44-5 54-8" />
+          <Line w={12} color={PAPER} d="M53-8L60-10" />
+        </>
+      )}
+      <Toy fill={`var(--seat-${seat})`} edge={4} d="M-20-6C-22-26-13-40 0-40S22-26 20-6Q19-1 13-1H-13Q-19-1-20-6Z" />
+      <ellipse cy="-13" rx="11" ry="10" fill={PAPER} opacity=".55" />
+      <g transform="translate(0 -56) scale(1.62)"><EmblemArt seat={seat} mood={mood} /></g>
+    </g>
   </g>
 );
 
-export const Hero = () => (
-  <Art box="0 0 360 226" className="hero" label="A token watches a cobra and does not see the trap at its feet">
-    <clipPath id="hero-panel"><rect x="1.5" y="1.5" width="357" height="223" /></clipPath>
-    <g clipPath="url(#hero-panel)">
-      <rect width="360" height="226" fill={GOLD} />
-      <path d={RAYS} fill={PAPER} />
-      <Inked d={circle(206, 108, 88)} fill={RED} off={3} w={2.8} />
+const JAW = 'M-36 0C-37-24-23-42-2-45L-3-35C-10-33-15-30-18-26L-10-23L-22-19C-24-16-25-13-26-10L-16-8L-26-3L-26 0Z';
 
-      <rect y="188" width="360" height="40" fill={PAPER} />
-      <Line w={2.8} d="M0 188H360M45 188V226M90 188V226M135 188V226M225 188V226M270 188V226M315 188V226" />
-      <path d={star(22, 207, 8, 12, 5)} fill={TEAL} />
-      <path d={star(337, 207, 8, 12, 5)} fill={BLUE} />
-
-      {/* The trap, with somebody at home. */}
-      <path d="M139 188H221V226H139Z" fill={INK} />
-      <path d={circle(168, 207, 5.4, 6.4) + circle(185, 207, 5.4, 6.4)} fill={PAPER} />
-      <Dot x={166} y={204} r={2.5} /><Dot x={183} y={204} r={2.5} />
-      <path d="M160 226L165 218L170 226L175 218L180 226L185 218L190 226L195 218L200 226Z" fill={PAPER} />
-      <Line w={7} d="M131 187L229 191M150 194L208 183" />
-      <Line w={2.6} color={GOLD} d="M133 187L227 191M152 193.6L206 183.4" />
-
-      {/* The snake. */}
-      <Body d={TAIL} w={10} />
-      <Body d={COIL_LOW} />
-      <Body d={COIL_TOP} w={19} />
-      <Body d={NECK} w={18} />
-      <Inked fill={TEAL} w={2.8} d="M268 28C240 28 226 56 233 86C237 104 253 113 268 120C283 113 299 104 303 86C310 56 296 28 268 28Z" />
-      <path fill={GOLD} stroke={INK} strokeWidth="2" d="M268 76C259 76 254 82 256 92C258 102 263 109 268 116C273 109 278 102 280 92C282 82 277 76 268 76Z" />
-      <Line w={2} d="M257 88H279M259 97H277M263 106H273" />
-      <Line w={2.4} color={GOLD} d="M240 60C237 72 239 86 245 95M296 60C299 72 297 86 291 95" />
-      <path d={circle(257, 50, 8, 9) + circle(279, 50, 8, 9)} fill={PAPER} stroke={INK} strokeWidth="2.2" />
-      <Dot x={253} y={53} r={3.8} /><Dot x={275} y={53} r={3.8} />
-      <Line w={3.4} d="M246 38L262 43M290 38L274 43" />
-      <path d="M254 64Q268 74 282 64Q279 78 268 78Q257 78 254 64Z" fill={INK} />
-      <path d="M259 67L261.5 73L264 69ZM272 69L274.5 73L277 67Z" fill={PAPER} />
-      <path d="M264 75C262 84 254 84 250 92L243 93L250 97L252 104L256 95C260 88 270 88 271 75Z" fill={RED} stroke={INK} strokeWidth="2" strokeLinejoin="round" />
-
-      {/* The token, mid-step. */}
-      <Line w={5} d="M92 178L82 187H74M116 176L134 178L139 184" />
-      <g transform="translate(66 74) scale(2.1)"><Pawn fill={BLUE} look={1.6} w={1.4} /></g>
-      <Line w={3} d="M62 92L50 86M60 108L46 108M64 76L56 64" />
-
-      {/* Flag of the trap's owner. */}
-      <Line w={3.4} d="M214 188V146" />
-      <Inked fill={GOLD} d="M214 147L190 155L214 163Z" />
-    </g>
-    <rect x="1.5" y="1.5" width="357" height="223" fill="none" stroke={INK} strokeWidth="3" />
-  </Art>
+const Jaws = ({ x, size = 1, shut }: { x: number; size?: number; shut: boolean }) => (
+  <g transform={`translate(${x} ${GROUND + 6}) scale(${size})`} className={shut ? 'jaws shut' : 'jaws'}>
+    <g className="jaw-l"><Toy fill={SLATE} edge={2} d={JAW} /></g>
+    <g transform="scale(-1 1)"><g className="jaw-r"><Toy fill={SLATE} edge={2} d={JAW} /></g></g>
+    <Toy fill={SLATE} edge={3} d={box(-40, -3, 80, 9, 4.5)} />
+  </g>
 );
 
-// Two printings that do not quite meet.
+const Tile = ({ x, w }: { x: number; w: number }) => <Toy fill={PAPER} edge={7} d={box(x, GROUND, w, 28, 9)} />;
+
+export function Hero() {
+  const [act, setAct] = useState<Act>(0);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const play = () => {
+    timers.current.forEach(clearTimeout);
+    setAct(1);
+    timers.current = [setTimeout(() => setAct(2), SECOND_MS), setTimeout(() => setAct(0), REST_MS)];
+  };
+  useEffect(() => {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timers.current = [setTimeout(play, FIRST_MS)];
+    return () => timers.current.forEach(clearTimeout);
+  }, []);
+
+  return (
+    <button type="button" className="hero" aria-label="Spring the trap" onClick={() => { sound.tap(); play(); }}>
+      <svg viewBox="0 58 440 186" aria-hidden="true">
+        <Tile x={6} w={158} /><Tile x={246} w={82} /><Tile x={378} w={56} />
+        <ellipse cx="205" cy={GROUND + 18} rx="40" ry="14" fill={INK} />
+        <ellipse cx="353" cy={GROUND + 18} rx="22" ry="10" fill={INK} />
+
+        <g transform={`translate(44 ${GROUND})`}><Body seat={2} size={1.1} mood={act ? 'laugh' : 'calm'} tilt={act ? 0 : 6} /></g>
+        <g className="hero-push" style={{ transform: act ? 'translateX(-10px)' : 'none' }}>
+          <Line w={12} color="var(--seat-2)" d={`M66 ${GROUND - 32}L92 ${GROUND - 38}`} />
+        </g>
+
+        {/* Frog, on the edge or already in it. */}
+        <g className="hero-frog" style={{ transform: act ? `translate(205px, ${GROUND + 4}px)` : `translate(132px, ${GROUND}px)` }}>
+          <Body seat={1} mood={act === 1 ? 'sad' : act === 2 ? 'laugh' : 'calm'} size={1.2} tilt={act ? 0 : 9} />
+        </g>
+        <Jaws x={205} shut={act > 0} />
+
+        {/* Fox with a fly on a rod, thrown away once Frog is caught. */}
+        <g className="hero-fox" style={{ transform: act === 2 ? `translate(290px, ${GROUND - 5}px)` : `translate(290px, ${GROUND}px)` }}>
+          <Body seat={0} size={1.2} mood={act === 0 ? 'calm' : act === 1 ? 'laugh' : 'sad'} tail />
+          <g className="hero-rod" style={{ transform: act ? 'translateY(-46px) rotate(70deg)' : 'none', opacity: act ? 0 : 1 }}>
+            <Line w={4} color="#b97f3d" d="M-32-26L-72-134" />
+            <g className="hero-fly">
+              <Line w={1.6} color={SLATE} d="M-72-134V-106" />
+              <path d={circle(-79, -106, 7, 4) + circle(-65, -106, 7, 4)} fill={PAPER} stroke={EDGE} strokeWidth="1.5" />
+              <path d={circle(-72, -100, 5.5, 7)} fill={INK} />
+            </g>
+          </g>
+          <Line w={12} color="var(--seat-0)" d="M-20-31L-33-28" />
+        </g>
+        <Jaws x={353} size={0.56} shut={act === 2} />
+
+        <g transform={`translate(408 ${GROUND})`}><Body seat={3} size={0.94} mood={act === 2 ? 'laugh' : 'calm'} tilt={act === 2 ? 0 : -5} /></g>
+      </svg>
+    </button>
+  );
+}
+
+// Somebody is hiding in the last letter.
 export const Wordmark = () => (
-  <h1 className="wordmark">
-    <svg viewBox="0 0 360 74" role="img" aria-label="Trap Ludo">
-      <g fontFamily="var(--font-display)" fontSize="76" textAnchor="middle">
-        <text x="183.5" y="62.5" fill={RED} textLength="346" lengthAdjust="spacingAndGlyphs">Trap Ludo</text>
-        <text x="180" y="60" fill="none" stroke={INK} strokeWidth="2.2" textLength="346" lengthAdjust="spacingAndGlyphs">Trap Ludo</text>
-      </g>
-    </svg>
+  <h1 className="wordmark" aria-label="Trap Ludo">
+    <span aria-hidden="true">
+      Trap Lud
+      <svg viewBox="0 0 40 40">
+        <circle cx="20" cy="20" r="19.5" fill="currentColor" />
+        <path d={circle(13.5, 19, 5.4, 6.4) + circle(27, 19, 5.4, 6.4)} fill={PAPER} />
+        <path d={circle(15, 20.5, 2.6) + circle(28.5, 20.5, 2.6)} fill={INK} />
+      </svg>
+    </span>
   </h1>
 );

@@ -15,7 +15,7 @@ const game = (id: string): HistoryGame => ({
   players: [{ seat: 0, name: 'Me', bot: null, place: 2, you: true }, { seat: 1, name: `Rival ${id}`, bot: 'easy', place: 1, you: false }],
 });
 const GUEST: Me = { user: null, google_client_id: 'client', saving: true };
-const ASHA: Me = { ...GUEST, user: { name: 'Asha', picture: null, since: '2026-12-01T00:00:00Z' } };
+const ADA: Me = { ...GUEST, user: { name: 'Ada', picture: null, since: '2026-12-01T00:00:00Z' } };
 
 type Answer = [status: number, body?: unknown] | 'offline' | (() => Answer);
 let answers: Record<string, Answer>;
@@ -32,7 +32,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; };
   calls = [];
-  answers = { 'GET /me': [200, ASHA], 'GET /me/stats': [200, STATS], 'GET /me/games': [200, { games: [game('1')], next: null }], 'POST /track': [204] };
+  answers = { 'GET /me': [200, ADA], 'GET /me/stats': [200, STATS], 'GET /me/games': [200, { games: [game('1')], next: null }], 'POST /track': [204] };
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${url.replace('/api', '')}`;
     calls.push({ key, init });
@@ -110,12 +110,12 @@ describe('who am I', () => {
     void loadMe();
     await run(10);
     expect(called('GET /me')).toHaveLength(1);
-    expect(screen.getAllByText('Asha')).toHaveLength(2);
+    expect(screen.getAllByText('Ada')).toHaveLength(2);
     answers['GET /me'] = 'offline';
     const again = loadMe();
     await run(2000);
     await expect(again).resolves.toBeUndefined();
-    expect(screen.getAllByText('Asha')).toHaveLength(2);
+    expect(screen.getAllByText('Ada')).toHaveLength(2);
   });
 
   it('hides sign-in without a client id', async () => {
@@ -189,7 +189,7 @@ describe('the stats page', () => {
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: ' Ash ' } });
     await press('Save');
     expect(screen.getByText(/That did not work/)).toBeTruthy();
-    answers['PATCH /me'] = [200, { ...ASHA, user: { ...ASHA.user!, name: 'Ash' } }];
+    answers['PATCH /me'] = [200, { ...ADA, user: { ...ADA.user!, name: 'Ash' } }];
     await press('Save');
     expect(JSON.parse(String(called('PATCH /me')[1]!.init!.body))).toEqual({ name: 'Ash' });
     expect(screen.getByText('Name saved.')).toBeTruthy();
@@ -268,12 +268,12 @@ describe('signing in', () => {
     await openDialog();
     fakeGoogle();
     await act(async () => { script()!.onload!(new Event('load')); });
-    answers['POST /auth/google'] = [200, ASHA];
+    answers['POST /auth/google'] = [200, ADA];
     await act(async () => { answer({ credential: 'token' }); });
     await run(10);
     expect(JSON.parse(String(called('POST /auth/google')[0]!.init!.body))).toEqual({ credential: 'token' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByText('Asha')).toBeTruthy();
+    expect(screen.getByText('Ada')).toBeTruthy();
   });
 
   it('explains a blocked script and can try again', async () => {
@@ -292,9 +292,9 @@ describe('signing in', () => {
     await act(async () => { answer({ credential: 'token' }); });
     await run(15000);
     expect(screen.getByRole('alert').textContent).toMatch(/did not wake up/);
-    answers['POST /auth/google'] = [200, ASHA];
+    answers['POST /auth/google'] = [200, ADA];
     await press('Try again');
-    expect(screen.getByText('Asha')).toBeTruthy();
+    expect(screen.getByText('Ada')).toBeTruthy();
   });
 
   it('asks for a new sign-in after a bad token', async () => {
@@ -310,7 +310,7 @@ describe('signing in', () => {
   it('offers the card once a day, and thanks after signing in', async () => {
     fakeGoogle();
     answers['GET /me'] = [200, GUEST];
-    answers['POST /auth/google'] = [200, ASHA];
+    answers['POST /auth/google'] = [200, ADA];
     const { SignInPrompt } = await import('./index');
     const first = render(<StrictMode><SignInPrompt /></StrictMode>);
     await run(10);

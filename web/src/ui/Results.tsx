@@ -43,7 +43,7 @@ export function Results({ room, view, cast, onLeave }: { room: RoomInfo; view: G
   return (
     <main className="page">
       <div className="label results">
-        <div className="podium" style={{ '--seat': `var(--seat-${winner})` } as React.CSSProperties}>
+        <div className={`podium${winner === 2 ? ' honey' : ''}`} style={{ '--seat': `var(--seat-deep-${winner})` } as React.CSSProperties}>
           <Emblem seat={winner} size={132} mood="laugh" />
           <h1>{winner === cast.you ? 'You win!' : `${nameOf(cast, winner)} wins!`}</h1>
         </div>

@@ -52,7 +52,7 @@ function Bubble({ seat }: { seat: Seat }) {
 function stateOf(p: Player, view: GameView): string {
   if (p.kind === 'human' && !p.connected) return 'Offline';
   if (p.autopilot) return 'Bot plays';
-  if (view.phase === 'placing') return view.seats.find((s) => s.seat === p.seat)?.placed ? 'Ready' : 'Hiding…';
+  if (view.phase === 'placing') return view.seats.find((s) => s.seat === p.seat)?.placed ? 'Ready' : 'Hiding';
   return '';
 }
 

@@ -1,4 +1,4 @@
-// Snakes and bamboo ladders, drawn along the curves of links.ts. Each one has a
+// Snakes and wooden ladders, drawn along the curves of links.ts. Each one has a
 // quiet part (body or rails) and the end where a slide starts, which stays at
 // full strength because it is what a player has to find.
 import { memo } from 'react';
@@ -6,8 +6,9 @@ import type { Layout, Seat } from '../net/protocol';
 import { type Pt, cellPoint, offsetOf } from './geometry';
 import { heading, linkPath } from './links';
 
-const INK = 'var(--ink)';
-const PAPER = 'var(--paper)';
+const WHITE = 'var(--paper)';
+const SKIN = 'var(--snake)';
+const EDGE = 'var(--tl-snake-deep)';
 const n = (v: number) => v.toFixed(3);
 const poly = (pts: Pt[], close = false) =>
   pts.map((p, i) => `${i ? 'L' : 'M'}${n(p.x)} ${n(p.y)}`).join('') + (close ? 'Z' : '');
@@ -27,7 +28,6 @@ export const linksOf = (layout: Layout): LinkRef[] => [
 const Snake = memo(({ from, to, me, part }: Props) => {
   const path = linkPath(from, to, 'snake', me);
   const last = path.length - 1;
-  const colour = 'var(--tl-leaf)';
 
   if (part === 'body') {
     const width = (i: number) => {
@@ -41,34 +41,34 @@ const Snake = memo(({ from, to, me, part }: Props) => {
     for (let i = 7; i < last - 8; i += 6) spots.push(<circle key={i} cx={n(path[i].x)} cy={n(path[i].y)} r={n(width(i) * 0.42)} />);
     return (
       <g strokeLinejoin="round" strokeLinecap="round">
-        <path d={body} fill={PAPER} stroke={PAPER} strokeWidth=".24" />
-        <path d={body} fill={colour} stroke={INK} strokeWidth=".06" />
-        <g fill="var(--tl-lime)">{spots}</g>
+        <path d={body} fill={WHITE} stroke={WHITE} strokeWidth=".26" />
+        <path d={body} fill={EDGE} transform="translate(0 .07)" />
+        <path d={body} fill={SKIN} />
+        <g fill="var(--snake-spot)">{spots}</g>
       </g>
     );
   }
 
-  const head = 'M-.42-.2C-.24-.44 .1-.42 .3-.25 .47-.12 .47 .12 .3 .25 .1 .42-.24 .44-.42 .2Z';
-  const tongue = 'M.36 0H.58M.58 0L.7-.09M.58 0L.7 .09';
+  const head = 'M-.44-.17C-.3-.4 0-.46 .22-.36 .5-.24 .5 .24 .22 .36 0 .46-.3 .4-.44 .17Z';
+  const tongue = 'M.4 0H.6M.6 0L.7-.08M.6 0L.7 .08';
   return (
-    <g strokeLinejoin="round" strokeLinecap="round">
-      <g transform={`translate(${n(path[0].x)} ${n(path[0].y)}) rotate(${n(angle(heading(path, 1)) + 180)})`}>
-        <path d={tongue} fill="none" stroke={PAPER} strokeWidth=".2" />
-        <path d={tongue} fill="none" stroke="var(--seat-0)" strokeWidth=".08" />
-        <path d={head} fill={PAPER} stroke={PAPER} strokeWidth=".2" />
-        <path d={head} fill={colour} stroke={INK} strokeWidth=".07" />
-        {[-1, 1].map((m) => (
-          <g key={m}>
-            <circle cx=".06" cy={0.2 * m} r=".135" fill={PAPER} stroke={INK} strokeWidth=".045" />
-            <circle cx=".1" cy={0.19 * m} r=".065" fill={INK} />
-          </g>
-        ))}
-      </g>
+    <g transform={`translate(${n(path[0].x)} ${n(path[0].y)}) rotate(${n(angle(heading(path, 1)) + 180)})`} strokeLinejoin="round" strokeLinecap="round">
+      <path d={head} fill={WHITE} stroke={WHITE} strokeWidth=".2" />
+      <path d={tongue} fill="none" stroke="var(--seat-0)" strokeWidth=".08" />
+      <path d={head} fill={SKIN} />
+      {[-1, 1].map((m) => (
+        <g key={m}>
+          <circle cx="-.02" cy={0.21 * m} r=".155" fill={WHITE} />
+          <circle cx=".03" cy={0.2 * m} r=".09" fill="var(--ink)" />
+          <circle cx=".06" cy={0.2 * m - 0.03} r=".03" fill={WHITE} />
+          <circle cx=".34" cy={0.07 * m} r=".025" fill={EDGE} />
+        </g>
+      ))}
     </g>
   );
 });
 
-/** Two bamboo poles with rungs. The foot is drawn again at full strength. */
+/** Two wooden rails with rungs. The foot is drawn again at full strength. */
 const Ladder = memo(({ from, to, me, part }: Props) => {
   const path = linkPath(from, to, 'ladder', me);
   const last = path.length - 1;
@@ -83,11 +83,10 @@ const Ladder = memo(({ from, to, me, part }: Props) => {
   }
   return (
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <path d={rails} stroke={PAPER} strokeWidth=".32" />
-      <path d={rungs} stroke={INK} strokeWidth=".17" />
-      <path d={rungs} stroke="var(--tl-bamboo)" strokeWidth=".075" />
-      <path d={rails} stroke={INK} strokeWidth=".2" />
-      <path d={rails} stroke="var(--tl-bamboo)" strokeWidth=".1" />
+      <path d={rails} stroke={WHITE} strokeWidth=".32" />
+      <path d={rungs} stroke="var(--tl-wood-deep)" strokeWidth=".13" />
+      <path d={rails} stroke="var(--tl-wood-deep)" strokeWidth=".17" transform="translate(0 .06)" />
+      <path d={rails} stroke="var(--tl-wood)" strokeWidth=".17" />
     </g>
   );
 });
@@ -103,9 +102,8 @@ function Stars({ layout, me }: { layout: Layout; me: Seat | null }) {
       {layout.safe.filter((c) => offsetOf(c) !== 0).map((c) => {
         const p = cellPoint(c, me);
         return (
-          <path key={c} transform={`translate(${p.x} ${p.y})`}
-            d="M0-.36L.1-.13 .34-.11 .16 .05 .21 .29 0 .16-.21 .29-.16 .05-.34-.11-.1-.13Z"
-            fill="var(--tl-star)" stroke={INK} strokeWidth=".045" strokeLinejoin="round" />
+          <path key={c} transform={`translate(${p.x} ${p.y})`} fill="var(--tl-star)" stroke="var(--tl-star)" strokeWidth=".1" strokeLinejoin="round"
+            d="M0-.3L.085-.11 .29-.09 .137 .045 .18 .245 0 .14-.18 .245-.137 .045-.29-.09-.085-.11Z" />
         );
       })}
     </>

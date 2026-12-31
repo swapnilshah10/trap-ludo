@@ -62,7 +62,7 @@ export const PLATE = 3.6;
 export const platePoint = (seat: Seat, me: Seat | null): Pt =>
   turn({ x: 1.98, y: 13.02 }, quarterOf(seat, me));
 
-export const YARD_SCALE = 1.02;
+export const YARD_SCALE = 1.04;
 
 /** Where a token stands when it is alone. Yard and home slots stay upright. */
 export function progressPose(seat: Seat, token: number, progress: number, me: Seat | null): Pose {

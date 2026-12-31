@@ -1,85 +1,51 @@
-// Six reactions, drawn as die-cut printed stickers.
+// Six reactions, played by the animals wherever a face says it best.
 import type { ReactNode } from 'react';
 import type { Reaction } from '../../net/protocol';
-import { Art, BLUE, circle, Dot, GOLD, INK, Inked, Line, PAPER, RED, star, TEAL } from './ink';
+import { Art, circle, Dot, GOLD, Head, Line, PAPER, Pit, RED, SLATE, star, Toy } from './ink';
+
+const TEAR = '#7fc4f5';
 
 const DRAWN: Record<Reaction, { label: string; art: ReactNode }> = {
   laugh: {
     label: 'Ha ha',
-    art: (
-      <>
-        <Inked fill={GOLD} w={2} d={star(28, 28, 14, 22, 16.5)} />
-        <Line w={2.6} d="M18.5 25Q21.5 20 24.5 25M31.5 25Q34.5 20 37.5 25" />
-        <path d="M18 30H38Q37 41 28 41Q19 41 18 30Z" fill={INK} />
-        <path d="M22.5 38Q28 33.5 33.5 38Q31 40.6 28 40.6Q25 40.6 22.5 38Z" fill={RED} />
-        <path d="M21 30H35V32.6H21Z" fill={PAPER} />
-      </>
-    ),
+    art: <><Head seat={0} x={28} y={31} size={46} mood="laugh" turn={-8} /><Line w={3.2} color={RED} d="M5 14L10 18M51 12L46 17M28 2V6" /></>,
   },
   cry: {
     label: 'Boo hoo',
-    art: (
-      <>
-        <Inked fill={TEAL} d="M28 5C34 15 44 21 44 33A16 16 0 0 1 12 33C12 21 22 15 28 5Z" />
-        <Line w={2.4} d="M18 25L24 23M38 25L32 23" />
-        <path d="M18.5 29H24V44L21 47L18.5 44ZM32 29H37.5V44L35 47L32 44Z" fill={PAPER} stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
-        <Line w={2.6} d="M18 29H24.5M31.5 29H38" />
-        <path d="M24.8 41Q28 34 31.2 41Z" fill={INK} />
-      </>
-    ),
+    art: <><path d={circle(28, 50, 22, 5)} fill={TEAR} /><Head seat={3} x={28} y={26} size={46} mood="sad" /><path d="M10 28Q3 38 9 41Q16 40 10 28ZM46 28Q53 38 47 41Q40 40 46 28Z" fill={TEAR} /></>,
   },
   angry: {
     label: 'Grrr',
     art: (
       <>
-        <Inked fill={RED} w={2} d={star(28, 28, 9, 23, 15.5)} />
-        <Line w={3.2} d="M17.5 20.5L25.5 25M38.5 20.5L30.5 25" />
-        <path d={circle(22, 27, 3) + circle(34, 27, 3)} fill={PAPER} />
-        <Dot x={22.8} y={27.4} r={1.5} /><Dot x={33.2} y={27.4} r={1.5} />
-        <path d="M20 33.5H36V39.5H20Z" fill={PAPER} stroke={INK} strokeWidth="2" strokeLinejoin="round" />
-        <Line w={1.6} d="M20 36.5H36M24 33.5V39.5M28 33.5V39.5M32 33.5V39.5" />
+        <Toy fill="#66749a" edge={3} d="M16 38A10 10 0 0 1 12 19A13 13 0 0 1 36 13A11.5 11.5 0 0 1 47 32Q46 38 40 38Z" />
+        <Line w={3.2} color={PAPER} d="M18 19L25 23M39 19L32 23" /><Dot x={22.5} y={26} r={2.4} fill={PAPER} /><Dot x={34.5} y={26} r={2.4} fill={PAPER} />
+        <Line w={2.8} color={PAPER} d="M23 33.5Q28.5 29.5 34 33.5" />
+        <Toy fill={GOLD} edge={1.5} d="M30 41L21 49H27L25 55L35 46.5H29L32 41Z" />
       </>
     ),
   },
   wow: {
     label: 'Wow',
-    art: (
-      <>
-        <Inked fill={BLUE} d={circle(28, 30, 16, 18)} />
-        <path d={circle(21.5, 25, 5.4, 6.2) + circle(34.5, 25, 5.4, 6.2)} fill={PAPER} stroke={INK} strokeWidth="1.8" />
-        <Dot x={21.5} y={25} r={2} /><Dot x={34.5} y={25} r={2} />
-        <ellipse cx="28" cy="39" rx="4.6" ry="5.8" fill={INK} />
-        <ellipse cx="28" cy="42" rx="2.6" ry="2.2" fill={RED} />
-        <Line w={2.4} d="M28 8V3.5M15.5 12L12 8M40.5 12L44 8" />
-      </>
-    ),
+    art: <><Toy fill={GOLD} edge={3} round={5} d={star(28, 27, 9, 23, 16)} /><Line w={6.5} d="M28 15V29" /><Dot x={28} y={38.5} r={3.8} /></>,
   },
   clap: {
     label: 'Well played',
     art: (
       <>
-        <g transform="rotate(24 28 32)">
-          <Inked fill={GOLD} d="M27 50H39V30L44 25Q45 20 41 21L37 24V13Q37 10 34.5 10Q32 10 32 13V11Q32 8 29.5 8Q27 8 27 11Z" />
-        </g>
-        <g transform="rotate(-20 28 32)">
-          <Inked fill={RED} d="M29 50H17V30L12 25Q11 20 15 21L19 24V13Q19 10 21.5 10Q24 10 24 13V11Q24 8 26.5 8Q29 8 29 11Z" />
-          <Line w={1.8} d="M24 13V25M19 24V28" />
-        </g>
-        <Line w={2.4} d="M28 8V3M38.5 9L42 5M17.5 9L14 5" />
+        {[1, -1].map((m) => (
+          <g key={m} transform={`translate(28 33) scale(${m} 1) rotate(16)`}>
+            <Toy fill={m === 1 ? 'var(--seat-3)' : RED} edge={3} d="M2-13Q2-19 8-19Q17-19 17-9V5Q17 15 9 15Q1 15 1 6Z" />
+            <Line w={6} color={m === 1 ? 'var(--seat-3)' : RED} d="M4-1Q-2-4-3-9" />
+          </g>
+        ))}
+        <Line w={3} color={SLATE} d="M28 9V3M17 11L13 6M39 11L43 6" />
       </>
     ),
   },
   oops: {
     label: 'Oops',
-    art: (
-      <>
-        <path d={circle(28, 40, 20, 8.5)} fill={INK} />
-        <Inked fill={TEAL} d="M20 41L18 23H26L28 32L30 23H38L36 41Q28 45 20 41Z" />
-        <Inked fill={GOLD} w={2} d="M16.5 23Q8 23 9 16H20L27 17V23ZM39.5 23Q48 23 47 16H36L29 17V23Z" />
-        <Line w={2.4} d="M22 11L20 6M28 10V4.5M34 11L36 6" />
-        <Line w={2.2} color={PAPER} d="M12 43Q28 52 44 43" />
-      </>
-    ),
+    art: <g transform="translate(28 40)"><Pit x={0} y={0}><Head seat={2} x={0} y={-15} size={40} mood="sad" /></Pit></g>,
   },
 };
 

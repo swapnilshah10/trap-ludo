@@ -28,7 +28,7 @@ export function SignInPrompt() {
       <MedalArt />
       <p><strong>Keep your stats on every device</strong></p>
       <div>
-        <Button fill="gold" onClick={() => setState('open')}>Sign in</Button>
+        <Button onClick={() => setState('open')}>Sign in</Button>
         <button type="button" className="link" onClick={() => setState('gone')}>Not now</button>
       </div>
       {state === 'open' && <SignInDialog onClose={() => setState('ask')} onSignedIn={() => setState('done')} />}

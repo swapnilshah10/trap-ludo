@@ -1,7 +1,5 @@
-import '@fontsource/mukta/400.css';
-import '@fontsource/mukta/600.css';
-import '@fontsource/mukta/700.css';
-import '@fontsource/rozha-one/400.css';
+import '@fontsource-variable/figtree/wght.css';
+import '@fontsource-variable/fredoka/wght.css';
 import './styles/tokens.css';
 import './styles/app.css';
 import { StrictMode } from 'react';

@@ -2,22 +2,22 @@ import type { ReactNode } from 'react';
 import { Emblem } from '../board';
 import { ThreePitsArt } from '../ui/art/icons';
 import { GUIDE_ART } from '../ui/art/guide';
-import { GOLD, RED, TEAL } from '../ui/art/ink';
+import { GOLD } from '../ui/art/ink';
 import type { Level, Stats } from './api-types';
-import { BotFace, ClockArt, KnockedArt, LadderArt, Match, MedalArt, PeopleFace, PitArt, SnakeArt } from './art';
+import { BotFace, ClockArt, KnockedArt, LadderArt, MedalArt, PeopleFace, PitArt, SnakeArt, StreakFlag } from './art';
 import { cheek, count, duelStamp, duelText, duration, exactDuration } from './format';
 
-const MATCHES = 10;
+const FLAGS = 10;
 
 export function Headline({ stats }: { stats: Stats }) {
   const { total, current_streak: now, best_streak: best } = stats;
-  const sticks = Math.min(MATCHES, Math.max(best, 5));
+  const flags = Math.min(FLAGS, Math.max(best, 5));
   return (
     <section className="acc-headline" aria-label="Wins and streaks">
       <p className="acc-wins"><b>{total.wins}</b> <span>{total.wins === 1 ? 'win' : 'wins'} in {count(total.games, 'game')}</span></p>
       <div className="acc-streak">
-        <div className="acc-matches" aria-hidden="true">
-          {Array.from({ length: sticks }, (_, i) => <Match key={i} lit={i < now} />)}
+        <div className="acc-flags" aria-hidden="true">
+          {Array.from({ length: flags }, (_, i) => <StreakFlag key={i} up={i < now} />)}
         </div>
         <p>{now > 0 ? `${count(now, 'win')} in a row` : 'No streak right now'}<br />Best streak: {best}</p>
       </div>
@@ -28,7 +28,7 @@ export function Headline({ stats }: { stats: Stats }) {
 
 export function Tricks({ stats: s }: { stats: Stats }) {
   const tiles: [art: ReactNode, n: number, one: string, many: string][] = [
-    [<PitArt victim={RED} flag={GOLD} />, s.times_trapped, 'time trapped', 'times trapped'],
+    [<PitArt victim={0} flag={GOLD} />, s.times_trapped, 'time trapped', 'times trapped'],
     [<ThreePitsArt />, s.bluffs_called, 'fake stepped on', 'fakes stepped on'],
     [GUIDE_ART.knock, s.captures, 'token knocked out', 'tokens knocked out'],
     [<KnockedArt />, s.times_captured, 'time knocked out', 'times knocked out'],
@@ -40,7 +40,7 @@ export function Tricks({ stats: s }: { stats: Stats }) {
       <h2 id="acc-tricks">Tricks and tumbles</h2>
       <ul className="acc-tricks">
         <li className="acc-hero">
-          <div className="acc-pit"><PitArt victim={TEAL} /><Emblem seat={0} size={52} mood="laugh" /></div>
+          <div className="acc-pit"><PitArt victim={1} /><Emblem seat={0} size={52} mood="laugh" /></div>
           <p><b>{s.traps_landed}</b> {s.traps_landed === 1 ? 'player fell into your trap' : 'players fell into your traps'}</p>
         </li>
         {tiles.map(([art, n, one, many]) => <li key={many}>{art}<p><b>{n}</b> {n === 1 ? one : many}</p></li>)}

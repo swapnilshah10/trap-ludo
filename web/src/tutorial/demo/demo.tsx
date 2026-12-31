@@ -1,8 +1,6 @@
 // Development page for the lesson: npx vite --port 5193, then /src/tutorial/demo/demo.html
-import '@fontsource/mukta/400.css';
-import '@fontsource/mukta/600.css';
-import '@fontsource/mukta/800.css';
-import '@fontsource/rozha-one/400.css';
+import '@fontsource-variable/figtree';
+import '@fontsource-variable/fredoka';
 import '../../styles/tokens.css';
 import '../../styles/app.css';
 import { StrictMode, useState } from 'react';

@@ -202,7 +202,7 @@ function PlacingDock({ mine, waitingFor, choice, onChoice, placeable, onConfirm 
   const step = stepOf(choice);
   const left = MARKERS - choice.cells.length;
   const hint = {
-    pick: left === MARKERS ? 'Tap 3 dotted cells for your flags' : `${left} more ${left === 1 ? 'flag' : 'flags'} to plant`,
+    pick: left === MARKERS ? 'Plant 3 flags on cells with a plus' : `${left} more ${left === 1 ? 'flag' : 'flags'} to plant`,
     arm: 'Now tap the one with the real trap',
     confirm: 'Trap set! Tap Hide them',
   }[step];

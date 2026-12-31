@@ -1,7 +1,6 @@
 import { type FC, type MouseEvent, useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Board, Dice, Emblem, sound } from '../board';
 import { BackIcon } from '../ui/art/icons';
-import { Art, Line as Stroke } from '../ui/art/ink';
 import { Button, IconButton } from '../ui/controls';
 import { stepOf } from '../ui/logic/placement';
 import { usableDice } from '../ui/logic/turn';
@@ -14,9 +13,13 @@ import './tutorial.css';
 import { begin, finished, lineOf, markOf, pointsOf, reduce, stepNow, suggestedCell } from './tutor';
 
 const IDLE_MS = 6000; // no tap for this long: point harder
-const WATCH_MS = { roll: 1900, move: 900 }; // time to read before Bunty acts
+const WATCH_MS = { roll: 1900, move: 900 }; // time to read before Milo acts
 
-const ReplayIcon = () => <Art box="0 0 24 24" size={24}><Stroke d="M5 12A7.5 7.5 0 1 0 8 6M8.5 1.5L7.5 6.5L12.5 7.5" /></Art>;
+const ReplayIcon = () => (
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M5 12A7.5 7.5 0 1 0 8 6M8.5 1.5L7.5 6.5L12.5 7.5" />
+  </svg>
+);
 
 export interface TutorialProps {
   onFinish: () => void;
@@ -46,7 +49,7 @@ export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWo
     onStep?.(index + 1);
   }, [index, onStep]);
 
-  // Bunty's turn plays by itself.
+  // Milo's turn plays by itself.
   useEffect(() => {
     if (stage !== 'watch') return;
     const t = setTimeout(() => send({ type: 'rival' }), view.phase === 'rolling' ? WATCH_MS.roll : WATCH_MS.move);

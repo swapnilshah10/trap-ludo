@@ -267,7 +267,7 @@ describe('input', () => {
   it('offers movable tokens as named buttons', () => {
     const onMove = vi.fn();
     render(<Board {...props({ view: STATES.moving, moving: { die: 0, onMove } })} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Move token 1 from Sun side, step 10 to Fish side, step 10, up a ladder' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move token 1 from Fox side, step 10 to Frog side, step 10, up a ladder' }));
     expect(onMove).toHaveBeenCalledWith({ token: 0, die: 0 });
     expect(screen.getAllByRole('button')).toHaveLength(2);
   });
@@ -290,9 +290,9 @@ describe('input', () => {
     const onTapCell = vi.fn();
     render(<Board {...props({ view: STATES.placing, placing: { cells: [5, 20], real: 20, seat: 0, onTapCell } })} />);
     expect(screen.getAllByRole('button')).toHaveLength(16);
-    expect(screen.getByRole('button', { name: 'Fish side, step 8, real trap' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Sun side, step 6, fake trap' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Sun side, step 8' }));
+    expect(screen.getByRole('button', { name: 'Frog side, step 8, real trap' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Fox side, step 6, fake trap' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Fox side, step 8' }));
     expect(onTapCell).toHaveBeenCalledWith(7);
   });
 

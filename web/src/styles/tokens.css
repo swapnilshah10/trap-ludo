@@ -1,24 +1,39 @@
 :root {
-  --snake: #6f8a2f; /* the snakes in pictures, same green as on the board */
-  --snake-spot: #c9d57e;
-  --paper: #f3e4c3;
-  --paper-deep: #e6d0a0;
-  --ink: #1f1a17;
-  --night: #16324a;
-  --seat-0: #d43d2a;
-  --seat-1: #12807a;
-  --seat-2: #eda41c;
-  --seat-3: #3b4ba3;
-  --font-display: 'Rozha One', serif;
-  --font-text: 'Mukta', sans-serif;
-  --line: 2.5px;
-  --radius: 6px;
+  --snake: #5fa8a0; /* the snakes in pictures, same colour as on the board */
+  --snake-spot: #bfe3dc;
+  --paper: #ffffff;
+  --paper-deep: #e4ebf6;
+  --ink: #1d2545;
+  --night: #1d2545;
+  --seat-0: #f2503f;
+  --seat-1: #12a06e;
+  --seat-2: #ffb51f;
+  --seat-3: #2e77f0;
+  --font-display: 'Fredoka Variable', 'Fredoka', sans-serif;
+  --font-text: 'Figtree Variable', 'Figtree', sans-serif;
+  --line: 2px;
+  --radius: 18px;
   --tap: 44px;
   --fast: 140ms;
   --slow: 240ms;
-  /* Darker prints for paper-coloured text: at least 4.5:1. */
-  --red-deep: #ad2c1b;
-  --teal-deep: #0c625d;
-  --blue-deep: #33428f;
-  --off: 3px; /* how far the colour is printed off its outline */
+  /* Darker shades for white text and lower edges. */
+  --red-deep: #c22f20;
+  --teal-deep: #0a7550;
+  --blue-deep: #1f5bc4;
+  --off: 4px; /* depth of the solid lower edge */
+  --bg: #eaf1fa;
+  --line-soft: #d5dfee;
+  --quiet: #56607f;
+  --action: #5b45e0;
+  --action-deep: #4231b0;
+  --radius-s: 12px;
+  --radius-l: 28px;
+  --edge: #c3cfe4; /* lower edge of white toys and plain buttons */
+  --line-strong: #7f8cad; /* edge of a field, 3:1 on white */
+  --seat-deep-0: var(--red-deep);
+  --seat-deep-1: var(--teal-deep);
+  --seat-deep-2: var(--seat-2); /* honey stays bright and carries dark ink */
+  --seat-deep-3: var(--blue-deep);
+  --shadow: 0 20px 48px -20px rgb(29 37 69 / 0.28);
+  --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
 }

@@ -59,7 +59,7 @@ export function duelStamp({ games, wins }: Tally): string | null {
 export function cheek(s: Stats): string {
   if (s.total.games === 0) return 'Nothing counted yet. The board is waiting.';
   if (s.total.wins === 0) return 'No win yet. The dice owe you one.';
-  if (s.current_streak >= 3) return 'You are on fire. Mind the matchbox.';
+  if (s.current_streak >= 3) return 'You are on a roll. The others are getting nervous.';
   if (s.traps_landed > s.times_trapped) return 'Nobody should trust your flags.';
   if (s.times_trapped > s.traps_landed) return 'You do like stepping on flags.';
   return 'Neat and tidy. Suspiciously tidy.';
