@@ -1,0 +1,120 @@
+// Wire contract. Game types mirror crates/engine/src/lib.rs. One JSON object
+// per WebSocket text frame, at path /ws. Change both sides together.
+
+export type Seat = number; // 0..3
+export type Phase = 'placing' | 'rolling' | 'moving' | 'over';
+export type BotLevel = 'easy' | 'medium' | 'hard';
+
+export interface Move { token: number; die: number } // die = index 0|1, not pips
+
+export interface Layout {
+  ladders: [number, number][]; // [bottom, top]
+  snakes: [number, number][]; // [head, tail]
+  safe: number[];
+  placeable: number[];
+}
+
+export interface SeatView { seat: Seat; placed: boolean; tokens: [number, number] }
+export interface MarkerView { id: number; owner: Seat; cell: number; real: boolean | null }
+
+export interface GameView {
+  phase: Phase;
+  layout: Layout;
+  seats: SeatView[];
+  markers: MarkerView[];
+  turn: Seat;
+  dice: [number, number] | null;
+  legal: Move[];
+  rolls_used: number;
+  ranking: Seat[];
+}
+
+export type GameEvent =
+  | { type: 'placed'; seat: Seat }
+  | { type: 'placement_done' }
+  | { type: 'turn'; seat: Seat }
+  | { type: 'rolled'; seat: Seat; dice: [number, number] }
+  | { type: 'no_move'; seat: Seat }
+  | { type: 'moved'; seat: Seat; token: number; die: number; from: number; to: number }
+  | { type: 'slid'; seat: Seat; token: number; kind: 'snake' | 'ladder'; from: number; to: number }
+  | { type: 'bluffed'; seat: Seat; token: number; cell: number; owner: Seat }
+  | { type: 'trapped'; seat: Seat; token: number; cell: number; owner: Seat }
+  | { type: 'markers_removed'; ids: number[] }
+  | { type: 'captured'; by: Seat; seat: Seat; token: number; cell: number }
+  | { type: 'reached_home'; seat: Seat; token: number }
+  | { type: 'bonus'; seat: Seat; reason: 'six' | 'capture' | 'home' | 'trapped' }
+  | { type: 'won'; seat: Seat };
+
+export type RoomMode = 'online' | 'local'; // local = pass and play on one screen
+
+export interface Player {
+  seat: Seat;
+  name: string;
+  kind: 'human' | 'bot' | 'open'; // open = free seat in the lobby
+  level: BotLevel | null; // bots only
+  connected: boolean;
+  autopilot: boolean; // a bot is playing for an absent human
+  wants_rematch: boolean;
+  wins: number; // games won in this room, kept across rematches
+}
+
+export interface RoomInfo {
+  code: string; // 5 letters, no I, L or O
+  mode: RoomMode;
+  host: Seat;
+  started: boolean;
+  players: Player[]; // in seat order
+}
+
+export const REACTIONS = ['laugh', 'cry', 'angry', 'wow', 'clap', 'oops'] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+export const CHAT_MAX = 120; // characters (Unicode code points), after trimming
+export const CHAT_KEEP = 50; // messages a room remembers
+
+export interface ChatLine {
+  id: number; // rises by 1 per message in a room
+  seat: Seat;
+  name: string; // name at the time of writing
+  text: string;
+}
+
+export type ClientMsg =
+  // Creates a room and seats the sender as host in seat 0.
+  // online: seats not covered by `bots` stay open. local: `names` fills the human seats.
+  | { type: 'create'; mode: RoomMode; players: 2 | 3 | 4; name: string; names?: string[]; bots: BotLevel[] }
+  | { type: 'join'; code: string; name: string }
+  | { type: 'resume'; code: string; key: string } // after a reload or lost connection
+  | { type: 'leave' }
+  | { type: 'start' } // host only; open seats become medium bots
+  // `seat` is needed in local mode, where one screen plays every human seat.
+  // Online, the server ignores it and uses the sender's seat.
+  | { type: 'place'; seat?: Seat; cells: [number, number, number]; real: number }
+  | { type: 'roll'; seat?: Seat }
+  | { type: 'move'; seat?: Seat; token: number; die: number }
+  | { type: 'react'; reaction: Reaction }
+  // Online rooms only, in the lobby, the game and the results. Plain text, emoji allowed.
+  | { type: 'chat'; text: string }
+  | { type: 'rematch' } // starts when every connected human has asked
+  | { type: 'ping' };
+
+export type ErrorCode =
+  | 'bad_message' | 'room_not_found' | 'room_full' | 'already_started' | 'not_host'
+  | 'not_in_room' | 'rate_limited' | 'server_full' | 'bad_key'
+  | 'wrong_phase' | 'not_your_turn' | 'already_placed' | 'bad_markers' | 'bad_dice'
+  | 'illegal_move' | 'unknown_seat';
+
+export type ServerMsg =
+  // Reply to create, join and resume. Keep `key` in localStorage; it is the seat's secret.
+  // `you` is null in local mode.
+  | { type: 'joined'; room: RoomInfo; you: Seat | null; key: string }
+  | { type: 'room'; room: RoomInfo } // any lobby, connection or rematch change
+  // `events` lead from the previous view to `view`. Empty after a resume.
+  // `seq` rises by 1 per update in a room. `ms_left` is the time left for the current step.
+  | { type: 'update'; seq: number; events: GameEvent[]; view: GameView; ms_left: number | null }
+  | { type: 'reaction'; seat: Seat; reaction: Reaction }
+  | { type: 'chat'; line: ChatLine } // sent to everyone, the writer included
+  | { type: 'chat_log'; lines: ChatLine[] } // after `joined` in online rooms, oldest first
+  | { type: 'left' }
+  | { type: 'error'; code: ErrorCode }
+  | { type: 'pong' };

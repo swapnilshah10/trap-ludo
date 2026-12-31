@@ -1,0 +1,208 @@
+/* The lesson. Uses the table, button and cover styles of styles/app.css. */
+
+.tut { touch-action: manipulation; }
+.tut:focus { outline: none; }
+.tut-in {
+  --board: min(100vw - env(safe-area-inset-left) - env(safe-area-inset-right), 100dvh - 262px);
+  height: 100%;
+  display: grid;
+  grid-template: 'bar' auto 'coach' auto 'board' auto 'dock' 1fr / minmax(0, 1fr);
+}
+/* A disabled button swallows taps. Let the table answer them instead. */
+.tut-in button:disabled { pointer-events: none; }
+
+.tut-bar { grid-area: bar; display: flex; align-items: center; height: 48px; padding: 0 2px; }
+.tut-progress { flex: 1; min-width: 0; display: grid; gap: 5px; padding: 0 4px; }
+.tut-progress h1 { font-size: 19px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tut-progress [role='progressbar'] { display: flex; gap: 3px; }
+.tut-progress i { flex: 1; height: 8px; border: 2px solid var(--ink); border-radius: 3px; }
+.tut-progress i.past { background: var(--ink); }
+.tut-progress i.now { background: var(--seat-2); }
+
+.tut-coach {
+  grid-area: coach;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  height: 92px;
+  padding: 0 10px;
+  border-block: var(--line) solid var(--ink);
+  background: var(--paper-deep);
+}
+.tut-coach > svg { width: 56px; height: 56px; }
+.tut-coach h2 { font-size: 21px; line-height: 1.15; }
+.tut-coach p { font-size: 16px; line-height: 1.22; font-weight: 600; text-wrap: pretty; }
+.tut-coach [role='status'] > div { animation: tut-in var(--slow) ease-out; }
+.tut-hint p { color: color-mix(in srgb, var(--red-deep) 80%, var(--ink)); font-weight: 800; }
+@keyframes tut-in { from { opacity: 0; transform: translateX(8px); } }
+
+.tut-board { grid-area: board; position: relative; width: var(--board); aspect-ratio: 1; margin-inline: auto; }
+.tut-guide { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
+
+.tut-dock {
+  grid-area: dock;
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 12px;
+}
+.tut-dock .tl-dice { width: 100%; max-width: 340px; justify-content: center; }
+.tut-dock .btn { width: 100%; max-width: 340px; }
+
+/* ---- pointers ---- */
+
+.tut-ring { transform-box: fill-box; transform-origin: center; animation: tut-ring 800ms ease-in-out infinite alternate; }
+.tut-arrow { animation: tut-bob-svg 600ms ease-in-out infinite alternate; }
+.tut-mark circle { animation: tut-ring 800ms ease-in-out infinite alternate; }
+@keyframes tut-ring { from { transform: scale(0.94); } to { transform: scale(1.12); } }
+@keyframes tut-bob-svg { from { transform: translateY(0.25px); } to { transform: none; } }
+.tut[data-strong] .tut-ring { animation: tut-ring-strong 420ms ease-in-out infinite alternate; }
+@keyframes tut-ring-strong { from { transform: scale(0.95); } to { transform: scale(1.6); } }
+.tut[data-strong] .tut-arrow { animation-duration: 300ms; }
+
+/* Dice and Roll: the same arrow, under the button. */
+.tut-dock[data-point~='die0'] [role='group'] > button:nth-of-type(1)::before,
+.tut-dock[data-point~='die1'] [role='group'] > button:nth-of-type(2)::before,
+.tut-dock[data-point~='roll'] [role='group'] > button:nth-of-type(3)::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: calc(100% + 2px);
+  width: 34px;
+  height: 39px;
+  margin-left: -17px;
+  background: url('./pointer.svg') center / contain no-repeat;
+  pointer-events: none;
+  animation: tut-bob 600ms ease-in-out infinite alternate;
+}
+@keyframes tut-bob { from { transform: translateY(7px); } to { transform: none; } }
+.tut[data-strong] .tut-dock [role='group'] > button::before { animation-duration: 300ms; }
+.tut[data-strong] .tut-dock[data-point~='die0'] [role='group'] > button:nth-of-type(1),
+.tut[data-strong] .tut-dock[data-point~='die1'] [role='group'] > button:nth-of-type(2),
+.tut[data-strong] .tut-dock[data-point~='roll'] [role='group'] > button:nth-of-type(3),
+.tut[data-strong] .tut-dock[data-point~='next'] .btn { animation: tut-nudge 420ms ease-in-out infinite alternate; }
+@keyframes tut-nudge { from { transform: none; } to { transform: scale(1.07); } }
+
+/* ---- the way home ---- */
+
+.tut-route path[pathLength] { stroke-dasharray: 1; animation: tut-route 2600ms ease-in-out 300ms backwards; }
+@keyframes tut-route { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.tut-route-end { animation: tut-pop var(--slow) ease-out 2800ms backwards; }
+@keyframes tut-pop { from { opacity: 0; } }
+
+/* ---- bonus card ---- */
+
+.tut-card {
+  position: absolute;
+  z-index: 4;
+  inset: 50% auto auto 50%;
+  width: min(92%, 400px);
+  transform: translate(-50%, -50%);
+  padding: 12px 14px;
+  border: 14px solid;
+  border-image: url('../styles/frame.svg') 16 / 14px round;
+  background: var(--paper) padding-box;
+  animation: tut-stamp var(--slow) ease-out;
+}
+@keyframes tut-stamp { from { opacity: 0; transform: translate(-50%, -50%) scale(1.06); } }
+.tut-card h2 { font-size: 24px; text-align: center; }
+.tut-card ul { display: grid; margin: 6px 0; }
+.tut-card li { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 14px; padding: 3px 0; font-weight: 800; font-size: 17px; line-height: 1.2; }
+.tut-card li + li { border-top: 2px dashed var(--ink); }
+.tut-card p { font-size: 15px; font-weight: 600; text-align: center; }
+
+/* ---- the end ---- */
+
+.tut-finish { overflow: hidden; }
+.tut-finish .label { position: relative; }
+.tut-again { display: flex; justify-content: center; gap: 8px; }
+.tut-scraps i {
+  position: absolute;
+  top: -30px;
+  width: 14px;
+  height: 20px;
+  border: 2px solid var(--ink);
+  background: var(--seat-0);
+  animation: tut-fall 2600ms cubic-bezier(0.3, 0.1, 0.6, 1) both;
+}
+@keyframes tut-fall { from { transform: none; } to { transform: translateY(112vh) rotate(540deg); } }
+.tut-scraps i:nth-child(4n + 1) { background: var(--seat-1); }
+.tut-scraps i:nth-child(4n + 2) { background: var(--seat-2); }
+.tut-scraps i:nth-child(4n + 3) { background: var(--seat-3); }
+.tut-scraps i:nth-child(1) { left: 3%; animation-delay: 300ms; }
+.tut-scraps i:nth-child(2) { left: 9%; animation-delay: 380ms; }
+.tut-scraps i:nth-child(3) { left: 15%; animation-delay: 120ms; }
+.tut-scraps i:nth-child(4) { left: 21%; animation-delay: 500ms; }
+.tut-scraps i:nth-child(5) { left: 27%; animation-delay: 600ms; }
+.tut-scraps i:nth-child(6) { left: 34%; animation-delay: 180ms; }
+.tut-scraps i:nth-child(7) { left: 40%; animation-delay: 100ms; }
+.tut-scraps i:nth-child(8) { left: 46%; animation-delay: 80ms; }
+.tut-scraps i:nth-child(9) { left: 52%; animation-delay: 20ms; }
+.tut-scraps i:nth-child(10) { left: 58%; animation-delay: 500ms; }
+.tut-scraps i:nth-child(11) { left: 64%; animation-delay: 700ms; }
+.tut-scraps i:nth-child(12) { left: 70%; animation-delay: 360ms; }
+.tut-scraps i:nth-child(13) { left: 76%; animation-delay: 60ms; }
+.tut-scraps i:nth-child(14) { left: 82%; animation-delay: 280ms; }
+.tut-scraps i:nth-child(15) { left: 88%; animation-delay: 660ms; }
+.tut-scraps i:nth-child(16) { left: 94%; animation-delay: 680ms; }
+
+/* ---- sizes ---- */
+
+@media (min-height: 740px) and (orientation: portrait) {
+  .tut-in { --board: min(100vw, 100dvh - 300px); }
+  .tut-coach { height: 108px; grid-template-columns: 68px minmax(0, 1fr); }
+  .tut-coach > svg { width: 68px; height: 68px; }
+  .tut-coach h2 { font-size: 24px; }
+  .tut-coach p { font-size: 18px; }
+}
+
+@media (orientation: landscape) {
+  .tut-in {
+    --board: min(100dvh - 40px, 100vw - 400px);
+    grid-template: 'board bar' auto 'board coach' auto 'board dock' 1fr / var(--board) minmax(0, 480px);
+    justify-content: center;
+    column-gap: 20px;
+    padding: 8px 12px;
+  }
+  .tut-coach { height: 124px; border: var(--line) solid var(--ink); margin-top: 8px; }
+  .tut-dock { padding: 0; }
+}
+
+@media (min-width: 1000px) and (min-height: 620px) {
+  .tut-in {
+    --board: min(100dvh - 72px, 100vw - 520px);
+    grid-template: 'board bar' auto 'board coach' auto 'board dock' 200px 'board .' 1fr / var(--board) minmax(0, 440px);
+    align-content: center;
+    column-gap: 36px;
+    padding: 28px;
+  }
+  .tut-progress h1 { font-size: 24px; }
+  .tut-coach { height: 176px; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; padding: 0 18px; margin-top: 20px; }
+  .tut-coach > svg { width: 96px; height: 96px; }
+  .tut-coach h2 { font-size: 28px; }
+  .tut-coach p { font-size: 20px; margin-top: 4px; }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .tut-card { padding: 2px 14px; }
+  .tut-card ul { margin: 2px 0; }
+  .tut-finish .label {
+    max-width: 640px;
+    display: grid;
+    grid-template-columns: 150px 1fr;
+    align-items: center;
+    gap: 8px 24px;
+    padding: 14px 20px;
+  }
+  .tut-finish .label > svg { grid-row: 1 / 5; width: 150px; height: 150px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tut *, .tut *::before { animation: none !important; }
+  .tut-scraps { display: none; }
+}

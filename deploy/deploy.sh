@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Builds the client and a static Linux binary on the Mac, then runs them as a
+# locked-down container on joracle. Running games end, because rooms live in memory.
+# Undo: on joracle, unpack the newest ~/trap-ludo.pre_*.tgz and run
+# `docker compose up -d --build` in ~/trap-ludo.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+HOST="${1:-joracle}"
+TARGET=aarch64-unknown-linux-musl
+# cargo-zigbuild compiles the few C parts (TLS). It finds zig through the ziglang package in ~/zigenv.
+export PATH="$HOME/zigenv/bin:$HOME/.cargo/bin:$PATH"
+export CARGO_TARGET_DIR="$PWD/target-deploy"
+
+cargo zigbuild --release --locked -p server --target "$TARGET" &
+rust=$!
+(cd web && npm run build) &
+web=$!
+wait "$rust"
+wait "$web"
+
+ssh "$HOST" 'mkdir -p ~/trap-ludo && cd ~ && if [ -f trap-ludo/server ]; then tar czf "trap-ludo.pre_$(date +%Y_%m_%d_%H%M).tgz" trap-ludo; fi'
+rsync -az deploy/Dockerfile deploy/docker-compose.yml "$CARGO_TARGET_DIR/$TARGET/release/server" "$HOST:trap-ludo/"
+rsync -az --delete web/dist/ "$HOST:trap-ludo/web/"
+ssh "$HOST" 'cd ~/trap-ludo && docker compose up -d --build 2>&1 | tail -3 && for i in $(seq 20); do curl -fsS http://127.0.0.1:5092/healthz && exit 0; sleep 0.5; done; docker logs --tail 30 trap-ludo; exit 1'
+echo

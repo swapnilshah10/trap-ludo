@@ -1,0 +1,33 @@
+services:
+  trap-ludo:
+    build: .
+    image: trap-ludo:latest
+    container_name: trap-ludo
+    restart: unless-stopped
+    ports: ["127.0.0.1:5092:5090"]   # loopback only; the Cloudflare tunnel is the sole way in
+    environment:
+      BIND: 0.0.0.0
+      PORT: "5090"
+      WEB_DIR: /web
+      ALLOWED_ORIGINS: https://ludo.silentkillerop.me
+      PUBLIC_ORIGIN: https://ludo.silentkillerop.me
+    # DATABASE_URL and GOOGLE_CLIENT_ID live outside the repo on the VM (chmod 600).
+    # Without them the game still runs, for guests only and with nothing saved.
+    env_file:
+      - path: /home/ubuntu/.config/trap-ludo/app.env
+        required: false
+    # The shared on-demand Postgres. Only the trapludo role and database are used.
+    volumes:
+      - /run/atom-pg:/run/atom-pg:ro
+    group_add:
+      - "106"   # docker group on the VM: owns the Postgres socket
+    read_only: true
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 300m
+    cpus: 0.5
+    pids_limit: 64
+    stop_grace_period: 20s
+    ulimits: { nofile: { soft: 8192, hard: 8192 }, core: 0 }
+    logging: { driver: json-file, options: { max-size: "5m", max-file: "3" } }

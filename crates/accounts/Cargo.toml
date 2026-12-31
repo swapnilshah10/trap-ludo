@@ -1,0 +1,29 @@
+[package]
+name = "accounts"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+axum.workspace = true
+tracing.workspace = true
+anyhow.workspace = true
+base64 = "0.22"
+ring = "0.17"
+# Local socket only, so no TLS feature. No checked query macros: builds have no database.
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "time", "json", "derive"] }
+time = { version = "0.3", features = ["formatting", "parsing"] }
+unicode-normalization = "0.1"
+unicode-segmentation = "1"
+# rustls with ring (aws-lc is harder to cross-compile) and bundled webpki roots: the
+# production image has no certificate files.
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+tracing-subscriber.workspace = true

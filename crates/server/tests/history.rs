@@ -1,0 +1,305 @@
+//! The game records that the server hands over for storage.
+
+mod common;
+
+use std::sync::{Arc, Mutex};
+
+use accounts::{GameMode, GameRecord, Identity};
+use common::*;
+use engine::{Event, Game, Layout, Move, Phase, Seat};
+use serde_json::json;
+use server::{Config, Services};
+
+type Records = Arc<Mutex<Vec<GameRecord>>>;
+
+/// Keeps the records. The cookie `s=7` is the session hash `[7; 32]`, and `g=7`
+/// the guest hash.
+fn double() -> (Services, Records) {
+    let records = Records::default();
+    let kept = records.clone();
+    let services = Services {
+        identify: Arc::new(|headers| {
+            let cookie = headers.get("cookie").and_then(|c| c.to_str().ok());
+            let hash = |name| Some([cookie?.strip_prefix(name)?.parse().ok()?; 32]);
+            Identity {
+                session_hash: hash("s="),
+                guest_hash: hash("g="),
+            }
+        }),
+        record: Arc::new(move |game| kept.lock().unwrap().push(game)),
+        ..Services::none()
+    };
+    (services, records)
+}
+
+fn session(n: u8) -> Option<Identity> {
+    Some(Identity {
+        session_hash: Some([n; 32]),
+        guest_hash: None,
+    })
+}
+
+async fn wait_for(records: &Records, count: usize) -> Vec<GameRecord> {
+    for _ in 0..500 {
+        if records.lock().unwrap().len() >= count {
+            break;
+        }
+        tokio::time::sleep(ms(10)).await;
+    }
+    // Time for a wrong extra record to show up.
+    tokio::time::sleep(ms(30)).await;
+    let records = records.lock().unwrap().clone();
+    assert_eq!(records.len(), count);
+    records
+}
+
+/// Plays the record again on a new board. The engine must produce the same
+/// events and the same result, so nothing is missing or in the wrong order.
+fn replay(r: &GameRecord) {
+    let seats: Vec<Seat> = r.players.iter().map(|p| p.seat).collect();
+    let is_turn = |e: &&Event| matches!(e, Event::Turn { .. });
+    let mut recorded = r.events.iter().map(|e| &e.event);
+    let Some(Event::Turn { seat: first }) = recorded.clone().find(is_turn) else {
+        panic!("no first turn");
+    };
+    let mut game = Game::new(&seats, *first, Layout::standard());
+    let mut again = Vec::new();
+    while let Some(event) = recorded.next() {
+        let events = match *event {
+            Event::Placed { seat } => {
+                let (_, cells, real) = r.markers.iter().find(|m| m.0 == seat).unwrap();
+                game.place(seat, *cells, *real)
+            }
+            Event::Rolled { seat, dice } => game.roll(seat, dice),
+            Event::Moved {
+                seat, token, die, ..
+            } => game.play(seat, Move { token, die }),
+            _ => panic!("unexpected {event:?}"),
+        }
+        .unwrap();
+        for expected in &events[1..] {
+            assert_eq!(recorded.next(), Some(expected));
+        }
+        again.extend(events);
+    }
+    assert_eq!(again.len(), r.events.len());
+    assert_eq!(game.view(None).ranking, r.ranking);
+    assert_eq!(game.phase() == Phase::Over, r.finished);
+    assert!(r.events.is_sorted_by_key(|e| e.ms));
+    assert!(r.ended_at >= r.started_at);
+}
+
+async fn pair(s: &Server, players: u8, bots: &[&str]) -> Vec<Client> {
+    let mut host = s.client_as("s=1").await;
+    host.create("online", players, bots).await;
+    let mut guest = s.client_as("g=2").await;
+    guest
+        .send(json!({"type": "join", "code": host.code(), "name": "Guest"}))
+        .await;
+    guest.joined().await;
+    vec![host, guest]
+}
+
+#[tokio::test]
+async fn full_game_then_rematch() {
+    let (services, records) = double();
+    let s = start_with(fast(), services).await;
+    let mut all = pair(&s, 3, &["hard"]).await;
+    all[0].send(json!({"type": "start"})).await;
+    let (mut all, _) = play_all(all).await;
+    for c in &mut all {
+        c.send(json!({"type": "rematch"})).await;
+    }
+    let (all, views) = play_all(all).await;
+    // Leaving after the end adds nothing.
+    drop(all);
+    let both = wait_for(&records, 2).await;
+    for (r, no) in both.iter().zip([1, 2]) {
+        assert_eq!(
+            (r.mode, r.game_no, r.finished),
+            (GameMode::Online, no, true)
+        );
+        let players: Vec<_> = r
+            .players
+            .iter()
+            .map(|p| (p.seat, p.name.as_str(), p.bot.as_deref()))
+            .collect();
+        let bot_name = r.players[2].name.as_str();
+        let expected = [
+            (0, "Host", None),
+            (1, "Guest", None),
+            (2, bot_name, Some("hard")),
+        ];
+        assert_eq!(players, expected);
+        assert_eq!(r.players[0].identity, session(1));
+        let guest = r.players[1].identity.clone().unwrap();
+        assert_eq!(
+            (guest.session_hash, guest.guest_hash),
+            (None, Some([2; 32]))
+        );
+        assert_eq!(r.players[2].identity, None);
+        assert!(
+            r.players
+                .iter()
+                .all(|p| !p.left_early && p.autopilot_turns == 0)
+        );
+        assert_eq!(r.markers.len(), 3);
+        replay(r);
+    }
+    assert_eq!(both[1].ranking, views[0].ranking);
+}
+
+#[tokio::test]
+async fn a_player_who_leaves_early_is_kept() {
+    let (services, records) = double();
+    let s = start_with(fast(), services).await;
+    let mut all = pair(&s, 2, &[]).await;
+    all[0].send(json!({"type": "start"})).await;
+    for c in &mut all {
+        let view = c.view_where(|v| v.phase == Phase::Placing).await;
+        c.react_to(&view).await;
+    }
+    let mut guest = all.pop().unwrap();
+    guest.view_where(|v| v.phase == Phase::Rolling).await;
+    guest.send(json!({"type": "leave"})).await;
+    // The leaving repeats the current view, and the host must act on it once.
+    let host = &mut all[0];
+    host.room_where(|r| r.players[1].level.is_some()).await;
+    let view = host.view_where(|_| true).await;
+    host.react_to(&view).await;
+    let (mut all, _) = play_all(all).await;
+    all[0].send(json!({"type": "rematch"})).await;
+    play_all(all).await;
+
+    let both = wait_for(&records, 2).await;
+    let p = &both[0].players[1];
+    assert_eq!(
+        (p.name.as_str(), &p.bot, p.left_early),
+        ("Guest", &None, true)
+    );
+    assert_eq!(p.identity.as_ref().unwrap().guest_hash, Some([2; 32]));
+    assert!(both[0].finished && !both[0].players[0].left_early);
+    replay(&both[0]);
+    // In the rematch the seat belongs to the bot.
+    let p = &both[1].players[1];
+    assert_eq!(p.bot.as_deref(), Some("medium"));
+    assert_eq!((&p.identity, p.left_early), (&None, false));
+}
+
+#[tokio::test]
+async fn abandoned_games_are_recorded_as_not_finished() {
+    let (services, records) = double();
+    let cfg = Config {
+        idle_room: ms(60),
+        ..fast()
+    };
+    let s = start_with(cfg, services).await;
+    // A lobby that never started has no record.
+    let mut lobby = pair(&s, 2, &[]).await;
+    for c in &mut lobby {
+        c.send(json!({"type": "leave"})).await;
+    }
+    s.wait_rooms(0).await;
+
+    // Everybody presses "leave" while placing. One had placed already.
+    let mut all = pair(&s, 2, &[]).await;
+    all[0].send(json!({"type": "start"})).await;
+    let view = all[1].view_where(|v| v.phase == Phase::Placing).await;
+    all[1].react_to(&view).await;
+    all[1].view_where(|v| v.seats[1].placed).await;
+    for c in &mut all {
+        c.send(json!({"type": "leave"})).await;
+    }
+    let r = &wait_for(&records, 1).await[0];
+    assert!(!r.finished && r.ranking.is_empty());
+    assert!(
+        r.players
+            .iter()
+            .all(|p| p.left_early && p.identity.is_some())
+    );
+    assert!(r.markers.iter().any(|m| m.0 == 2));
+
+    // Everybody closes the page, and the room is closed later.
+    let mut all = pair(&s, 2, &[]).await;
+    all[0].send(json!({"type": "start"})).await;
+    for c in &mut all {
+        let view = c.view_where(|v| v.phase == Phase::Placing).await;
+        c.react_to(&view).await;
+    }
+    all[0].view_where(|v| v.phase == Phase::Rolling).await;
+    drop(all);
+    let r = &wait_for(&records, 2).await[1];
+    assert!(!r.finished && r.players.iter().all(|p| p.left_early));
+    assert_eq!(r.markers.len(), 2);
+    replay(r);
+}
+
+#[tokio::test]
+async fn local_games_have_no_identity() {
+    let (services, records) = double();
+    let s = start_with(fast(), services).await;
+    let mut c = s.client_as("s=1").await;
+    c.create("local", 3, &["easy"]).await;
+    c.play_out().await;
+    let r = &wait_for(&records, 1).await[0];
+    assert_eq!((r.mode, r.finished), (GameMode::Local, true));
+    assert!(r.players.iter().all(|p| p.identity.is_none()));
+    assert_eq!(r.players[1].name, "Second");
+    assert_eq!(r.players[2].bot.as_deref(), Some("easy"));
+    replay(r);
+}
+
+#[tokio::test]
+async fn autopilot_turns_and_new_identity() {
+    let (services, records) = double();
+    let cfg = Config {
+        turn: ms(30),
+        place: ms(300),
+        ..fast()
+    };
+    let s = start_with(cfg, services).await;
+    let mut all = pair(&s, 2, &[]).await;
+    // Signing in reconnects the socket. A reconnect without cookies keeps that.
+    for cookie in ["s=9", ""] {
+        let mut again = s.client_as(cookie).await;
+        let (code, key) = (all[1].code(), all[1].key.clone());
+        again
+            .send(json!({"type": "resume", "code": code, "key": key}))
+            .await;
+        again.joined().await;
+        all[1] = again;
+        if cookie == "s=9" {
+            all[0].send(json!({"type": "start"})).await;
+            all[0].view_where(|v| v.phase == Phase::Placing).await;
+        }
+    }
+    // Nobody does anything: the server places and plays for both.
+    all[0].view_where(|v| v.phase == Phase::Over).await;
+    let r = &wait_for(&records, 1).await[0];
+    assert_eq!(r.players[1].identity, session(9));
+    replay(r);
+    for p in &r.players {
+        let turns = r
+            .events
+            .iter()
+            .filter(|e| matches!(e.event, Event::Turn { seat } if seat == p.seat))
+            .count();
+        assert_eq!(p.autopilot_turns as usize, turns);
+    }
+}
+
+#[tokio::test]
+async fn a_failing_record_does_not_hurt_the_room() {
+    let services = Services {
+        record: Arc::new(|_| panic!("expected in this test")),
+        ..Services::none()
+    };
+    let s = start_with(fast(), services).await;
+    let mut all = s.lobby(2, 2, &[]).await;
+    all[0].send(json!({"type": "start"})).await;
+    let (mut all, _) = play_all(all).await;
+    for c in &mut all {
+        c.send(json!({"type": "rematch"})).await;
+    }
+    play_all(all).await;
+}
