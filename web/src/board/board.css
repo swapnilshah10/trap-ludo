@@ -1,11 +1,16 @@
 /* Board, dice and their effects. Every class starts with tl- */
 .tl-board, .tl-dice {
   --tl-bamboo: #ecd48f;
-  --tl-cane: #cfae5c;
-  --tl-rope: #8c3a1f;
-  --tl-leaf: #66792a;
-  --tl-blush: #e9b99a;
-  --tl-thatch: #b98d45;
+  --tl-leaf: #6f8a2f;
+  --tl-lime: #c9d57e;
+  --tl-star: #f3cf7a;
+  --tl-cell: #fbf3df; /* lighter than the page, so that pieces stand out */
+  --tl-blank: #f1e5c9; /* yards and home columns nobody plays */
+  /* seat colours thinned with paper, for the big areas */
+  --tl-tint-0: #f1c9ae;
+  --tl-tint-1: #c5d8c4;
+  --tl-tint-2: #f7dfa9;
+  --tl-tint-3: #cdcddb;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
@@ -22,8 +27,8 @@
 .tl-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 /* slides: ends first, bodies last */
 .tl-links { pointer-events: none; }
-.tl-links.is-calm .tl-bodies { opacity: .42; }
-.tl-links.is-quiet .tl-bodies { opacity: .2; }
+.tl-links.is-calm .tl-bodies { opacity: .5; }
+.tl-links.is-quiet .tl-bodies { opacity: .28; }
 .tl-links.is-quiet .tl-ends { opacity: .5; }
 .tl-inner { position: absolute; inset: 2.6515%; } /* MARGIN / (15 + 2 * MARGIN) */
 .tl-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }

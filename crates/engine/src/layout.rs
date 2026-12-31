@@ -6,10 +6,10 @@ use crate::{Cell, Layout, Progress, SIDE_LEN, Seat, SlideKind, TRACK_LEN};
 const LAST_TRACK: Progress = 50;
 
 /// Per-side offsets from docs/RULES.md. Every side is the same.
-const LADDERS: [(Cell, Cell); 2] = [(1, 7), (2, 11)];
-const SNAKES: [(Cell, Cell); 2] = [(12, 3), (10, 4)];
+const LADDERS: [(Cell, Cell); 1] = [(2, 9)];
+const SNAKES: [(Cell, Cell); 1] = [(12, 5)];
 const SAFE: [Cell; 2] = [0, 8];
-const PLACEABLE: [Cell; 7] = [3, 4, 5, 6, 7, 9, 11];
+const PLACEABLE: [Cell; 4] = [5, 7, 9, 11];
 
 impl Layout {
     /// The v1 board of docs/RULES.md.

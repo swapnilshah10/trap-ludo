@@ -2,6 +2,8 @@
 
 mod common;
 
+use std::{path::PathBuf, sync::LazyLock};
+
 use axum::{Router, routing::get};
 use common::*;
 use server::{Config, Services};
@@ -10,7 +12,13 @@ use tokio_tungstenite::{
     tungstenite::{Error, Message, client::IntoClientRequest},
 };
 
-fn web_dir() -> std::path::PathBuf {
+/// Written once: the tests run at the same time and share the files.
+fn web_dir() -> PathBuf {
+    static DIR: LazyLock<PathBuf> = LazyLock::new(write_web_dir);
+    DIR.clone()
+}
+
+fn write_web_dir() -> PathBuf {
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("web");
     std::fs::create_dir_all(dir.join("assets")).unwrap();
     std::fs::write(dir.join("index.html"), "<h1>Trap Ludo</h1>").unwrap();

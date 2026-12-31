@@ -22,7 +22,7 @@ pub enum Level {
 
 /// How often Easy plays a clumsy move while it is in the lead. When it is not,
 /// it plays ordinary casual moves.
-const EASY_CLUMSY: f64 = 0.4;
+const EASY_CLUMSY: f64 = 0.2;
 
 /// Prepares the Hard bot for a layout: about 15 s of one core and 35 MB that
 /// stay in memory. Blocks until it is done. Calling it is optional. Without it,
@@ -90,7 +90,7 @@ fn marker_weight(view: &GameView, seat: Seat, level: Level, cell: Cell) -> f64 {
             let traffic = 1.0 + slides.filter(|&&(_, to)| to == cell).count() as f64;
             (traffic * (10.0 * opponents + progress)).max(1.0).powi(3)
         }
-        // Fitted to 250,000 games with random markers: a trap costs what the
+        // Fitted to 250,000 games with random markers on the first layout: a trap costs what the
         // token has walked, and catches most tokens at the top of a long
         // ladder. Players avoid snakes, so a snake's tail is a poor place.
         Level::Hard => {

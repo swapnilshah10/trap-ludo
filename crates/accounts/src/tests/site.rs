@@ -269,7 +269,7 @@ pub fn game(players: Vec<PlayerRecord>, ranking: &[Seat]) -> GameRecord {
         ended_at,
         finished: true,
         players,
-        markers: vec![(0, [3, 4, 5], 1), (2, [29, 30, 31], 0)],
+        markers: vec![(0, [5, 7, 9], 1), (2, [31, 33, 35], 0)],
         events: events(&[Event::PlacementDone, Event::Won { seat: ranking[0] }]),
         ranking: ranking.to_vec(),
     }

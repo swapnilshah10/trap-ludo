@@ -19,24 +19,24 @@ const BATCHES: Record<string, (v: GameView) => { events: GameEvent[]; view: Game
   ladder: (v) => ({
     events: [
       { type: 'moved', seat: 0, token: 0, die: 0, from: 11, to: 15 },
-      { type: 'slid', seat: 0, token: 0, kind: 'ladder', from: 15, to: 24 },
+      { type: 'slid', seat: 0, token: 0, kind: 'ladder', from: 15, to: 22 },
     ],
-    view: withToken(v, 0, 0, 24),
+    view: withToken(v, 0, 0, 22),
   }),
   snake: (v) => ({
     events: [
       { type: 'moved', seat: 0, token: 0, die: 0, from: 9, to: 12 },
-      { type: 'slid', seat: 0, token: 0, kind: 'snake', from: 12, to: 3 },
+      { type: 'slid', seat: 0, token: 0, kind: 'snake', from: 12, to: 5 },
     ],
-    view: withToken(v, 0, 0, 3),
+    view: withToken(v, 0, 0, 5),
   }),
   bluff: (v) => ({
     events: [
-      { type: 'moved', seat: 0, token: 0, die: 0, from: 14, to: 17 },
-      { type: 'bluffed', seat: 0, token: 0, cell: 17, owner: 2 },
-      { type: 'markers_removed', ids: [6] },
+      { type: 'moved', seat: 0, token: 0, die: 0, from: 29, to: 33 },
+      { type: 'bluffed', seat: 0, token: 0, cell: 33, owner: 3 },
+      { type: 'markers_removed', ids: [10] },
     ],
-    view: { ...withToken(v, 0, 0, 17), markers: v.markers.filter((m) => m.id !== 6) },
+    view: { ...withToken(v, 0, 0, 33), markers: v.markers.filter((m) => m.id !== 10) },
   }),
   trap: (v) => ({
     events: [
@@ -86,8 +86,8 @@ function Demo() {
   const state = q.get('state') ?? 'play';
   const [view, setView] = useState<GameView>(STATES[state] ?? STATES.play);
   const [batch, setBatch] = useState<EventBatch | null>(null);
-  const [die, setDie] = useState<number | null>(state === 'moving' ? Number(q.get('die') ?? 0) : null);
-  const [cells, setCells] = useState<number[]>(state === 'placing' ? [4, 20, 32] : []);
+  const [die, setDie] = useState<number | null>(state.endsWith('oving') ? Number(q.get('die') ?? 0) : null);
+  const [cells, setCells] = useState<number[]>(state.endsWith('lacing') ? [5, 20, 31] : []);
   const [log, setLog] = useState('');
   const [seq, setSeq] = useState(1);
   const [dice, setDice] = useState<[number, number] | null>(view.dice);
@@ -103,8 +103,8 @@ function Demo() {
         <Board
           view={view} batch={batch} me={me} names={NAMES}
           onBatchDone={(s) => { setLog(`done ${s}`); if (batch) setView(batch.view); setBatch(null); }}
-          moving={state === 'moving' ? { die, onMove: (m) => setLog(`move ${m.token} ${m.die}`) } : null}
-          placing={state === 'placing' ? {
+          moving={state.endsWith('oving') ? { die, onMove: (m) => setLog(`move ${m.token} ${m.die}`) } : null}
+          placing={state.endsWith('lacing') ? {
             cells, real: cells[1] ?? null, seat: me,
             onTapCell: (c) => { setLog(`cell ${c}`); setCells(cells.includes(c) ? cells.filter((x) => x !== c) : [...cells, c].slice(-3)); },
           } : null}
@@ -112,7 +112,7 @@ function Demo() {
       </div>
       <section>
         <Dice
-          dice={dice} seat={me} canRoll={dice === null || state !== 'moving'} selected={die}
+          dice={dice} seat={me} canRoll={dice === null || !state.endsWith('oving')} selected={die}
           usable={dice ? [true, dice[0] !== dice[1] && q.get('off') === null] : [false, false]} onSelect={setDie}
           onRoll={() => { sound.unlock(); setDie(null); setDice(null); setTimeout(() => setDice([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]), 250); }}
         />

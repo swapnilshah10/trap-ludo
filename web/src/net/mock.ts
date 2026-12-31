@@ -6,10 +6,10 @@ import type { ClientMsg, GameEvent, GameView, Layout, Move, Player, RoomInfo, Se
 
 const SIDES = [0, 13, 26, 39];
 const LAYOUT: Layout = {
-  ladders: SIDES.flatMap((s) => [[s + 1, s + 7], [s + 2, s + 11]] as [number, number][]),
-  snakes: SIDES.flatMap((s) => [[s + 12, s + 3], [s + 10, s + 4]] as [number, number][]),
+  ladders: SIDES.flatMap((s) => [[s + 2, s + 9]] as [number, number][]),
+  snakes: SIDES.flatMap((s) => [[s + 12, s + 5]] as [number, number][]),
   safe: SIDES.flatMap((s) => [s, s + 8]),
-  placeable: SIDES.flatMap((s) => [3, 4, 5, 6, 7, 9, 11].map((o) => s + o)),
+  placeable: SIDES.flatMap((s) => [5, 7, 9, 11].map((o) => s + o)),
 };
 const SEATS: Record<number, Seat[]> = { 2: [0, 2], 3: [0, 1, 2], 4: [0, 1, 2, 3] };
 const HOME = 56;

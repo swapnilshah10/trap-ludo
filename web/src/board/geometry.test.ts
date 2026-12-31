@@ -94,7 +94,7 @@ describe('slides can be told apart', () => {
       }
     }
   });
-  it('crosses four times per side, never twice in one place', () => {
+  it('never crosses another slide', () => {
     const cross = (p: typeof all[0]['path'], q: typeof p) => {
       const side = (a: typeof p[0], b: typeof a, c: typeof a) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
       const at = [];
@@ -107,12 +107,7 @@ describe('slides can be told apart', () => {
       return at;
     };
     const points = all.flatMap((l, i) => all.slice(i + 1).flatMap((m) => cross(l.path, m.path)));
-    expect(points).toHaveLength(16);
-    for (let i = 0; i < points.length; i++) {
-      for (let j = i + 1; j < points.length; j++) {
-        expect(Math.hypot(points[i].x - points[j].x, points[i].y - points[j].y)).toBeGreaterThan(1);
-      }
-    }
+    expect(points).toEqual([]);
   });
 });
 
@@ -156,8 +151,8 @@ describe('positions', () => {
   });
   it('previews the end of a slide', () => {
     expect(destination(0, YARD, 6, LAYOUT)).toEqual({ land: 0, final: 0, slide: null });
-    expect(destination(0, 9, 6, LAYOUT)).toEqual({ land: 15, final: 24, slide: 'ladder' });
-    expect(destination(1, 9, 3, LAYOUT)).toEqual({ land: 12, final: 3, slide: 'snake' });
+    expect(destination(0, 9, 6, LAYOUT)).toEqual({ land: 15, final: 22, slide: 'ladder' });
+    expect(destination(1, 9, 3, LAYOUT)).toEqual({ land: 12, final: 5, slide: 'snake' });
     expect(destination(2, 50, 6, LAYOUT)).toEqual({ land: 56, final: 56, slide: null });
   });
   it('picks the nearest target within reach', () => {

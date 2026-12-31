@@ -56,18 +56,18 @@ fn client_messages() {
     client(json!({"type": "leave"}), ClientMsg::Leave);
     client(json!({"type": "start"}), ClientMsg::Start);
     client(
-        json!({"type": "place", "cells": [3, 4, 5], "real": 1}),
+        json!({"type": "place", "cells": [5, 7, 9], "real": 1}),
         ClientMsg::Place {
             seat: None,
-            cells: [3, 4, 5],
+            cells: [5, 7, 9],
             real: 1,
         },
     );
     client(
-        json!({"type": "place", "seat": 2, "cells": [3, 4, 5], "real": 1}),
+        json!({"type": "place", "seat": 2, "cells": [5, 7, 9], "real": 1}),
         ClientMsg::Place {
             seat: Some(2),
-            cells: [3, 4, 5],
+            cells: [5, 7, 9],
             real: 1,
         },
     );
@@ -226,8 +226,8 @@ fn server_messages() {
 #[test]
 fn update_message() {
     let mut game = Game::new(&[0, 2], 0, Layout::standard());
-    game.place(0, [3, 4, 5], 1).unwrap();
-    game.place(2, [6, 7, 9], 0).unwrap();
+    game.place(0, [5, 7, 9], 1).unwrap();
+    game.place(2, [7, 9, 11], 0).unwrap();
     let events = game.roll(0, [2, 6]).unwrap();
     assert_eq!(
         events,
@@ -272,9 +272,9 @@ fn update_message() {
             .unwrap()["real"]
             .clone()
     };
-    assert_eq!(real(0, 4), json!(true));
-    assert_eq!(real(0, 3), json!(false));
-    assert_eq!(real(2, 6), Value::Null);
+    assert_eq!(real(0, 7), json!(true));
+    assert_eq!(real(0, 5), json!(false));
+    assert_eq!(real(2, 7), Value::Null);
 
     let none = ServerMsg::Update {
         seq: 8,

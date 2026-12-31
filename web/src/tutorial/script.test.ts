@@ -2,20 +2,20 @@
 // hand, so that a slip in referee.ts cannot hide itself.
 import { describe, expect, it } from 'vitest';
 import type { GameEvent, GameView } from '../net/protocol';
-import { LAYOUT, legalMoves, newGame, placeAll, play, roll } from './referee';
+import { LAYOUT, legalMoves, newGame, plant, play, roll } from './referee';
 import { RIVAL, STEPS, YOU } from './steps';
 import { type Action, type Tutor, begin, finished, lineOf, markOf, pointsOf, reduce, stepNow } from './tutor';
 
-const HEADS: Record<number, number> = { 12: 3, 10: 4 };
-const FEET: Record<number, number> = { 1: 7, 2: 11 };
-const FLAG_SPOTS = [3, 4, 5, 6, 7, 9, 11];
+const HEADS: Record<number, number> = { 12: 5 };
+const FEET: Record<number, number> = { 2: 9 };
+const FLAG_SPOTS = [5, 7, 9, 11];
 const side = (cell: number) => Math.floor(cell / 13) * 13;
 const cellAt = (seat: number, p: number) => (p < 0 || p > 50 ? null : (13 * seat + p) % 52);
 
 function checkView(v: GameView) {
   expect(v.layout).toEqual({
-    ladders: [[1, 7], [2, 11], [14, 20], [15, 24], [27, 33], [28, 37], [40, 46], [41, 50]],
-    snakes: [[12, 3], [10, 4], [25, 16], [23, 17], [38, 29], [36, 30], [51, 42], [49, 43]],
+    ladders: [[2, 9], [15, 22], [28, 35], [41, 48]],
+    snakes: [[12, 5], [25, 18], [38, 31], [51, 44]],
     safe: [0, 8, 13, 21, 26, 34, 39, 47],
     placeable: [0, 13, 26, 39].flatMap((s) => FLAG_SPOTS.map((o) => s + o)),
   });
@@ -89,7 +89,7 @@ const send = (s: Tutor, a: Action): Tutor => {
   checkView(next.game.view);
   if (next.batch && next.batch !== s.batch) {
     expect(next.batch.view).toBe(next.game.view);
-    if (next.batch.events[0]!.type === 'moved') checkMove(s.game.view, next.game.view, next.batch.events, 19);
+    if (next.batch.events[0]!.type === 'moved') checkMove(s.game.view, next.game.view, next.batch.events, 44);
   }
   const { title, text } = lineOf(next);
   expect(title.length).toBeLessThanOrEqual(30);
@@ -134,21 +134,21 @@ describe('the script', () => {
       [],
       ['rolled', 'moved', 'slid', turn],
       ['rolled', 'moved', turn],
-      ['placed', 'placed', 'placement_done', turn],
+      ['placed'],
       ['rolled', 'moved', 'trapped', 'markers_removed', 'bonus'],
       ['rolled', 'moved', 'bluffed', 'markers_removed', turn],
       ['rolled', 'moved', 'captured', 'bonus'],
       ['rolled', 'moved', 'bonus'],
       ['rolled', 'moved', 'reached_home', 'won'],
     ]);
-    expect(seen[1]).toContainEqual({ type: 'slid', seat: YOU, token: 0, kind: 'ladder', from: 2, to: 11 });
+    expect(seen[1]).toContainEqual({ type: 'slid', seat: YOU, token: 0, kind: 'ladder', from: 2, to: 9 });
     expect(seen[4]).toContainEqual({ type: 'trapped', seat: RIVAL, token: 0, cell: 33, owner: YOU });
     expect(s.game.view.phase).toBe('over');
     expect(s.game.view.ranking).toEqual([YOU, RIVAL]);
   });
 
   it('lets the learner walk past the flag', () => {
-    const { seen } = playThrough([4, 19, 46], 19, 1); // on Bunty's own cells, too
+    const { seen } = playThrough([7, 22, 44], 22, 1); // on the cells of Bunty's flags, too
     expect(kinds(seen[5]!)).toEqual(['rolled', 'moved', 'turn']);
   });
 
@@ -158,15 +158,15 @@ describe('the script', () => {
       if (a === r || b === r) continue;
       let s = begin();
       const at = STEPS.findIndex((x) => x.kind === 'watch');
-      const planted = placeAll(newGame([YOU, RIVAL]), [{ seat: YOU, cells: [spots[a]!, spots[r]!, spots[b]!], real: spots[r]! }, { seat: RIVAL, cells: [4, 19, 46], real: 19 }], YOU).game;
+      const planted = plant(newGame([YOU, RIVAL]), [{ seat: YOU, cells: [spots[a]!, spots[r]!, spots[b]!], real: spots[r]! }], YOU).game;
       s = { ...s, index: at, stage: 'watch', game: STEPS[at]!.start(planted) };
-      if ((a + b) % 9 === 0) checkView(s.game.view);
+      checkView(s.game.view);
       s = reduce(reduce(s, { type: 'rival' }), { type: 'batchDone', seq: s.seq + 1 });
       const before = s.game.view;
       s = reduce(s, { type: 'rival' });
       const trapped = s.batch!.events.find((e) => e.type === 'trapped');
       if (trapped?.type !== 'trapped' || trapped.cell !== spots[r]) throw new Error(`no trap for ${spots[a]},${spots[r]},${spots[b]}`);
-      if ((a + b) % 9 === 0) checkMove(before, s.game.view, s.batch!.events, 19);
+      checkMove(before, s.game.view, s.batch!.events, 44);
     }
   });
 
@@ -174,16 +174,34 @@ describe('the script', () => {
     for (const step of STEPS) {
       if (step.kind !== 'play') continue;
       const lines = [step.roll, step.pick, step.other, step.move(step.want ?? 0), step.done(step.want ?? 0)];
-      if (step.want !== null) expect(step.pick.title.includes(String(step.dice[step.want])) || step.pick.text.includes(String(step.dice[step.want]))).toBe(true);
+      // The die to tap is named before the tap; with only one usable die, the roll line names it.
+      const before = [step.roll, step.pick].map((l) => `${l.title} ${l.text}`).join(' ');
+      if (step.want !== null) expect(before).toContain(String(step.dice[step.want]));
       expect(lines.every((l) => l === undefined || l.title !== '')).toBe(true);
     }
-    // The 5 in the snake step really does reach a head, and the 3 a star.
+    // The 3 in the snake step really does reach the head, and the 5 a plain cell.
     const game = STEPS[2]!.start(newGame([0, 2]));
-    const rolled = roll(game, [5, 3]).game;
+    const rolled = roll(game, [3, 5]).game;
     expect(kinds(play(rolled, { token: 0, die: 0 }).events)).toEqual(['moved', 'slid', 'turn']);
-    expect((18 + 3) % 13).toBe(8);
+    expect(kinds(play(rolled, { token: 0, die: 1 }).events)).toEqual(['moved', 'turn']);
     expect(legalMoves([56, 53], [5, 3])).toEqual([{ token: 1, die: 1 }]);
     expect(side(20)).toBe(side(24)); // Bunty stands 4 steps ahead of token 20, on the same side
+  });
+});
+
+describe('the flags on the board', () => {
+  it('are only those a step needs', () => {
+    const { s } = playThrough([33, 9, 44], 33, 0);
+    const owners = s.starts.map((g) => [...new Set(g.view.markers.map((m) => m.owner))]);
+    expect(owners).toEqual([[], [], [], [], [YOU], [RIVAL], [], [], []]);
+  });
+
+  it('always include the real one: it goes only together with the rest', () => {
+    const { s } = playThrough([33, 9, 44], 33, 0);
+    for (const g of s.starts) for (const seat of [YOU, RIVAL]) {
+      const flags = g.view.markers.filter((m) => m.owner === seat);
+      expect(flags.filter((m) => g.traps.includes(m.id))).toHaveLength(flags.length ? 1 : 0);
+    }
   });
 });
 
@@ -217,11 +235,11 @@ describe('the tutor', () => {
 
   it('does not let the snake bite, but shows it', () => {
     let s = upTo(2, 'pick');
-    expect(markOf(s)).toBe(23);
+    expect(markOf(s)).toBe(12);
     s = send(s, { type: 'die', die: 0 });
     expect(s.die).toBe(0);
     s = send(s, { type: 'move', move: { token: 0, die: 0 } });
-    expect([s.stage, s.hint]).toEqual(['pick', 'Not with this die. Tap the 3 first.']);
+    expect([s.stage, s.hint]).toEqual(['pick', 'Not with this die. Tap the 5 first.']);
     expect(pointsOf(s)).toEqual(['die1']);
   });
 

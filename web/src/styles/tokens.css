@@ -1,4 +1,6 @@
 :root {
+  --snake: #6f8a2f; /* the snakes in pictures, same green as on the board */
+  --snake-spot: #c9d57e;
   --paper: #f3e4c3;
   --paper-deep: #e6d0a0;
   --ink: #1f1a17;

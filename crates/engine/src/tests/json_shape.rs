@@ -163,7 +163,7 @@ fn events_match_protocol_ts() {
 #[test]
 fn view_has_its_exact_json() {
     let mut g = Game::new(&[0, 2], 0, Layout::standard());
-    g.place(0, [11, 3, 7], 0).unwrap();
+    g.place(0, [11, 5, 7], 0).unwrap();
     g.place(2, [5, 7, 9], 0).unwrap();
     g.roll(0, [2, 6]).unwrap();
     let view = g.view(Some(0));
@@ -171,20 +171,17 @@ fn view_has_its_exact_json() {
     let expected = json!({
         "phase": "moving",
         "layout": {
-            "ladders": [[1,7],[2,11],[14,20],[15,24],[27,33],[28,37],[40,46],[41,50]],
-            "snakes": [[12,3],[10,4],[25,16],[23,17],[38,29],[36,30],[51,42],[49,43]],
+            "ladders": [[2,9],[15,22],[28,35],[41,48]],
+            "snakes": [[12,5],[25,18],[38,31],[51,44]],
             "safe": [0,8,13,21,26,34,39,47],
-            "placeable": [
-                3,4,5,6,7,9,11, 16,17,18,19,20,22,24,
-                29,30,31,32,33,35,37, 42,43,44,45,46,48,50
-            ]
+            "placeable": [5,7,9,11, 18,20,22,24, 31,33,35,37, 44,46,48,50]
         },
         "seats": [
             {"seat": 0, "placed": true, "tokens": [0, -1]},
             {"seat": 2, "placed": true, "tokens": [0, -1]}
         ],
         "markers": [
-            {"id": 0, "owner": 0, "cell": 3, "real": false},
+            {"id": 0, "owner": 0, "cell": 5, "real": false},
             {"id": 1, "owner": 0, "cell": 7, "real": false},
             {"id": 2, "owner": 0, "cell": 11, "real": true},
             {"id": 6, "owner": 2, "cell": 5, "real": null},

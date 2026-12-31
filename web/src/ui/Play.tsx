@@ -91,7 +91,7 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
   return (
     <main className="table">
       <div className="table-in" inert={cover !== null}>
-        <Bar view={view} cast={cast} timed={latest.phase === view.phase && latest.turn === view.turn} chat={hasChat(room, you)} onLeave={onLeave} onSettings={onSettings} />
+        <Bar view={view} cast={cast} timed={latest.phase === view.phase && latest.turn === view.turn && (actor !== null || placer !== null)} chat={hasChat(room, you)} onLeave={onLeave} onSettings={onSettings} />
         <Players players={room.players} view={view} you={you} />
         <div className="board-box">
           <Board
@@ -130,7 +130,7 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
             die={die}
             onRoll={() => act({ type: 'roll', ...actorSeat })}
             onDie={(d) => setPicked({ view, die: d })}
-            stickers={room.mode === 'online'}
+            stickers={hasChat(room, you)}
             tip={tip}
             onDismissTip={dismiss}
           />
@@ -144,7 +144,9 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
 
 interface BarProps { view: GameView; cast: Cast; timed: boolean; chat: boolean; onLeave: () => void; onSettings: () => void }
 
-// `timed` is false while the board still shows an earlier step than the clock.
+const CLOCK_FROM = 10; // seconds left; before that a clock only makes people nervous
+
+// `timed`: the clock runs for this player, and the board has caught up with it.
 function Bar({ view, cast, timed, chat, onLeave, onSettings }: BarProps) {
   const deadline = useGame((s) => s.deadline);
   const seconds = useCountdown(deadline);
@@ -153,7 +155,7 @@ function Bar({ view, cast, timed, chat, onLeave, onSettings }: BarProps) {
     <header className="bar">
       <IconButton label="Leave the game" onClick={onLeave}><LeaveIcon /></IconButton>
       <h1>{title}</h1>
-      {timed && seconds !== null && (
+      {timed && seconds !== null && seconds <= CLOCK_FROM && (
         <span className={`clock${seconds <= 5 ? ' late' : ''}`} role="timer" aria-label={`${seconds} seconds left`}>{seconds}</span>
       )}
       {chat && <ChatButton />}
@@ -193,8 +195,7 @@ function PlacingDock({ mine, waitingFor, choice, onChoice, placeable, onConfirm 
   if (!mine) {
     return (
       <section className="dock placing" aria-label="Your flags">
-        <p className="hint" role="status">Flags planted.</p>
-        <p className="ticker">{waitingFor.length > 0 ? `Waiting for ${waitingFor.join(', ')}` : 'Here we go'}</p>
+        <p className="hint" role="status">{waitingFor.length > 0 ? `Waiting for ${waitingFor.join(', ')}` : 'Here we go'}</p>
       </section>
     );
   }
@@ -202,20 +203,17 @@ function PlacingDock({ mine, waitingFor, choice, onChoice, placeable, onConfirm 
   const left = MARKERS - choice.cells.length;
   const hint = {
     pick: left === MARKERS ? 'Tap 3 dotted cells for your flags' : `${left} more ${left === 1 ? 'flag' : 'flags'} to plant`,
-    arm: 'Tap the one to be the real trap',
-    confirm: 'Trap set. Tap another flag to move it',
+    arm: 'Now tap the one with the real trap',
+    confirm: 'Trap set! Tap Hide them',
   }[step];
   return (
     <section className="dock placing" aria-label="Plant your flags">
-      <ol className="steps" aria-hidden="true">
-        {(['pick', 'arm', 'confirm'] as const).map((s, i) => <li key={s} className={s === step ? 'on' : ''}>{i + 1}</li>)}
-      </ol>
       <p className="hint" role="status">{hint}</p>
-      <p className="ticker">Rivals see your flags, but not which one is real.</p>
       <div className="dock-row">
-        <Button onClick={() => onChoice(surprise(placeable))}>Surprise me</Button>
-        <Button disabled={choice.cells.length === 0} onClick={() => onChoice(NO_CHOICE)}>Clear</Button>
-        <Button fill="gold" disabled={step !== 'confirm'} onClick={onConfirm}>Hide them</Button>
+        {choice.cells.length === 0
+          ? <Button key="surprise" onClick={() => onChoice(surprise(placeable))}>Surprise me</Button>
+          : <Button key="clear" onClick={() => onChoice(NO_CHOICE)}>Start again</Button>}
+        {step === 'confirm' && <Button fill="gold" onClick={onConfirm}>Hide them</Button>}
       </div>
     </section>
   );
@@ -270,15 +268,16 @@ function GameDock({ view, cast, canRoll, mine, die, onRoll, onDie, stickers, tip
 
   return (
     <section className="dock" aria-label="Dice">
-      <p className={`ticker${news.verdict ? ' verdict' : ''}`} key={news.headline}>{news.headline}</p>
+      {/* One message at a time: a tip, else what just happened to the player,
+          else what to do now, else what the others do. */}
       {tip ? (
         <div className="tip" role="note">
           <p>{tip.text}</p>
-          <IconButton label="Close the tip" onClick={onDismissTip}><CloseIcon size={18} /></IconButton>
+          <IconButton label="Close the tip" onClick={onDismissTip}><CloseIcon size={16} /></IconButton>
         </div>
-      ) : (
-        <p className={`hint${isBonus ? ' bonus' : ''}`}>{hint}</p>
-      )}
+      ) : news.verdict ? <p className="hint news" key={news.headline}>{news.headline}</p>
+        : mine ? <p className={`hint${isBonus ? ' bonus' : ''}`}>{hint}</p>
+        : <p className="ticker">{news.headline}</p>}
       <div className="dock-row">
         {stickers && <Reactions />}
         <Dice

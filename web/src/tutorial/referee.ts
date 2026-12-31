@@ -10,10 +10,10 @@ export const MAX_ROLLS = 3;
 
 const SIDES = [0, 13, 26, 39];
 export const LAYOUT: Layout = {
-  ladders: SIDES.flatMap((s): [number, number][] => [[s + 1, s + 7], [s + 2, s + 11]]),
-  snakes: SIDES.flatMap((s): [number, number][] => [[s + 12, s + 3], [s + 10, s + 4]]),
+  ladders: SIDES.flatMap((s): [number, number][] => [[s + 2, s + 9]]),
+  snakes: SIDES.flatMap((s): [number, number][] => [[s + 12, s + 5]]),
   safe: SIDES.flatMap((s) => [s, s + 8]),
-  placeable: SIDES.flatMap((s) => [3, 4, 5, 6, 7, 9, 11].map((o) => s + o)),
+  placeable: SIDES.flatMap((s) => [5, 7, 9, 11].map((o) => s + o)),
 };
 
 // `view` is what the learner may see. `traps` holds the ids of all real markers.
@@ -61,23 +61,22 @@ function passTurn(view: GameView, events: GameEvent[]): GameView {
 
 export interface Planting { seat: Seat; cells: readonly number[]; real: number } // real = one of `cells`
 
-/** All seats plant at once. `viewer` keeps sight of its own real trap only. */
-export function placeAll(game: Game, plantings: Planting[], viewer: Seat): Outcome {
+/** Plants for the given seats. The game starts when everybody has; until then `viewer` sees only its own flags. */
+export function plant(game: Game, plantings: Planting[], viewer: Seat): Outcome {
+  const { view } = game;
   const traps: number[] = [];
-  const markers = plantings.flatMap(({ seat, cells, real }) =>
+  const planted = plantings.flatMap(({ seat, cells, real }) =>
     [...cells].sort((a, b) => a - b).map((cell, rank): MarkerView => {
       const id = seat * 3 + rank;
       if (cell === real) traps.push(id);
       return { id, owner: seat, cell, real: seat === viewer ? cell === real : null };
     })).sort((a, b) => a.id - b.id);
-  const { view } = game;
-  return {
-    events: [
-      ...plantings.map(({ seat }): GameEvent => ({ type: 'placed', seat })),
-      { type: 'placement_done' }, { type: 'turn', seat: view.turn },
-    ],
-    game: { traps, view: { ...view, phase: 'rolling', markers, seats: view.seats.map((s) => ({ ...s, placed: true })) } },
-  };
+  const seats = view.seats.map((s) => ({ ...s, placed: plantings.some((p) => p.seat === s.seat) }));
+  const ready = seats.every((s) => s.placed);
+  const events: GameEvent[] = plantings.map(({ seat }) => ({ type: 'placed', seat }));
+  if (ready) events.push({ type: 'placement_done' }, { type: 'turn', seat: view.turn });
+  const markers = ready ? planted : planted.filter((m) => m.owner === viewer);
+  return { events, game: { traps, view: { ...view, phase: ready ? 'rolling' : 'placing', markers, seats } } };
 }
 
 export function roll(game: Game, dice: [number, number]): Outcome {

@@ -15,6 +15,9 @@ const ROLLS: usize = MAX_ROLLS_PER_TURN as usize;
 /// Stop when no chance changes by more than this in one sweep.
 const TOLERANCE: f32 = 1e-3;
 
+/// Value of a face without a legal move. Below every chance.
+const NO_MOVE: f32 = -1.0;
+
 /// Chance of the player to move, at `[mine * PAIRS + theirs]`.
 type Table = Vec<f32>;
 
@@ -98,9 +101,9 @@ impl Duels {
 /// One token move, apart from what it does to the opponent.
 #[derive(Clone, Copy)]
 struct Go {
-    pair: usize,
+    pair: u16,
     /// Track progress where the token ends.
-    at: Option<usize>,
+    at: Option<u8>,
     bonus: bool,
 }
 
@@ -115,8 +118,8 @@ impl Moves {
             let landing = advance(tokens[token], pips)?;
             let to = *slide.get(landing as usize).unwrap_or(&landing);
             Some(Go {
-                pair: pair([to, tokens[1 - token]]),
-                at: Some(to as usize).filter(|&p| p < TRACK),
+                pair: pair([to, tokens[1 - token]]) as u16,
+                at: Some(to as u8).filter(|&p| usize::from(p) < TRACK),
                 bonus: pips == 6 || to == HOME,
             })
         };
@@ -136,7 +139,7 @@ struct Side {
     /// `[r]`: chance before a roll, with `r` rolls already used this turn.
     rolls: [Table; ROLLS],
     /// `[theirs * TRACK + at]`: their pair after the mover lands on `at`.
-    captured: Vec<usize>,
+    captured: Vec<u16>,
 }
 
 impl Side {
@@ -146,7 +149,7 @@ impl Side {
                 let (theirs, at) = (tokens(i / TRACK), (i % TRACK) as u8);
                 let there = ((at + TRACK_LEN - gap) % TRACK_LEN) as Progress;
                 let hit = usize::from(there as u8) < TRACK && !layout.is_safe(at);
-                pair(theirs.map(|t| if hit && t == there { YARD } else { t }))
+                pair(theirs.map(|t| if hit && t == there { YARD } else { t })) as u16
             })
             .collect();
         Self {
@@ -173,18 +176,17 @@ impl Side {
                             1.0 - reply[theirs * PAIRS + mine]
                         }
                     };
-                    let faces = moves.0[mine].map(|by_token| {
-                        by_token
-                            .into_iter()
-                            .flatten()
-                            .map(|go| {
-                                let left = go
-                                    .at
-                                    .map_or(theirs, |at| self.captured[theirs * TRACK + at]);
-                                after(go.pair, left, go.bonus || left != theirs)
-                            })
-                            .reduce(f32::max)
-                    });
+                    let mut faces = [NO_MOVE; 6];
+                    for (best, by_token) in faces.iter_mut().zip(&moves.0[mine]) {
+                        for go in by_token.iter().flatten() {
+                            let left = go.at.map_or(theirs, |at| {
+                                usize::from(self.captured[theirs * TRACK + usize::from(at)])
+                            });
+                            let value =
+                                after(usize::from(go.pair), left, go.bonus || left != theirs);
+                            *best = best.max(value);
+                        }
+                    }
                     let value = better_of_two(faces, || after(mine, theirs, false));
                     let slot = &mut self.rolls[used][mine * PAIRS + theirs];
                     change = change.max((value - *slot).abs());
@@ -198,16 +200,14 @@ impl Side {
 
 /// Mean over two dice when the mover takes the better face. `pass` is the value
 /// when neither face has a move.
-fn better_of_two(mut faces: [Option<f32>; 6], pass: impl Fn() -> f32) -> f32 {
-    faces.sort_unstable_by(|a, b| {
-        let key = |f: &Option<f32>| f.unwrap_or(f32::NEG_INFINITY);
-        key(a).total_cmp(&key(b))
-    });
+fn better_of_two(mut faces: [f32; 6], pass: impl Fn() -> f32) -> f32 {
+    faces.sort_unstable_by(f32::total_cmp);
     // The k-th worst face decides 2k + 1 of the 36 rolls.
-    let sum: f32 = (0u8..)
-        .zip(faces)
-        .map(|(k, f)| f32::from(2 * k + 1) * f.unwrap_or_else(&pass))
-        .sum();
+    let mut sum = 0.0;
+    for (k, face) in (0u8..).zip(faces) {
+        let value = if face == NO_MOVE { pass() } else { face };
+        sum += f32::from(2 * k + 1) * value;
+    }
     sum / 36.0
 }
 
@@ -241,9 +241,9 @@ mod tests {
 
     #[test]
     fn better_die_wins() {
-        let faces = std::array::from_fn(|i| Some(i as f32 + 1.0));
+        let faces = std::array::from_fn(|i| i as f32 + 1.0);
         let mean = better_of_two(faces, || unreachable!());
         assert!((mean - 161.0 / 36.0).abs() < 1e-5);
-        assert_eq!(better_of_two([None; 6], || 7.0), 7.0);
+        assert_eq!(better_of_two([NO_MOVE; 6], || 7.0), 7.0);
     }
 }

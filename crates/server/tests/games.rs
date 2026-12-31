@@ -105,7 +105,7 @@ async fn local_game_with_a_bot() {
     // The bot's seat and a missing seat are refused. A start changes nothing.
     let bot: Seat = room.players[2].seat;
     c.send(json!({"type": "start"})).await;
-    c.send(json!({"type": "place", "seat": bot, "cells": [3, 4, 5], "real": 0}))
+    c.send(json!({"type": "place", "seat": bot, "cells": [5, 7, 9], "real": 0}))
         .await;
     assert_eq!(c.error().await, ErrorCode::UnknownSeat);
     c.send(json!({"type": "roll"})).await;

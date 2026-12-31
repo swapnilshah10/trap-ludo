@@ -76,10 +76,10 @@ export const SnakeLadderArt = () => (
     <Line w={7} d="M15 45H29M19 32H33M23 19H37" /><Line w={2.6} color={GOLD} d="M15.6 45H28.6M19.6 32H32.6M23.6 19H36.6" />
     <g fill="none" strokeLinecap="round">
       <path d="M46 52C66 52 68 42 56 36C44 30 50 18 60 18" stroke={INK} strokeWidth="13" />
-      <path d="M46 52C66 52 68 42 56 36C44 30 50 18 60 18" stroke={TEAL} strokeWidth="8.4" />
-      <path d="M46 52C66 52 68 42 56 36C44 30 50 18 60 18" stroke={GOLD} strokeWidth="3" strokeDasharray="1 8" />
+      <path d="M46 52C66 52 68 42 56 36C44 30 50 18 60 18" stroke="var(--snake)" strokeWidth="8.4" />
+      <path d="M46 52C66 52 68 42 56 36C44 30 50 18 60 18" stroke="var(--snake-spot)" strokeWidth="3" strokeDasharray="1 8" />
     </g>
-    <Inked fill={TEAL} d={circle(60, 13, 9.5, 8)} />
+    <Inked fill="var(--snake)" d={circle(60, 13, 9.5, 8)} />
     <path d={circle(57, 11, 2.8) + circle(64, 11, 2.8)} fill={PAPER} stroke={INK} strokeWidth="1.2" />
     <Dot x={57} y={11.6} r={1.3} /><Dot x={64} y={11.6} r={1.3} />
     <Line w={1.8} d="M56 16.4Q60 19 65 16.4" />

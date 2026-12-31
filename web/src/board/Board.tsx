@@ -214,7 +214,7 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
   }));
   const picked = tapped && !busy && targets.length === 0 ? tapped.link : null;
   const lit = onOffer.length > 0 ? onOffer : picked ? [picked] : [];
-  const strength = lit.length > 0 ? 'quiet' : !busy && (moving || placing) ? 'calm' : 'full';
+  const strength = lit.length > 0 || targets.length > 0 ? 'quiet' : !busy && (moving || placing) ? 'calm' : 'full';
 
   /** The slide under a tap, unless a token or a marker cell lies there. */
   const linkAt = (p: Pt): LinkRef | null => {
@@ -320,9 +320,8 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
           )}
           {spots.map((s) => (
             <g key={s.cell} transform={`translate(${s.x} ${s.y})`}>
-              <rect x="-.44" y="-.44" width=".88" height=".88" rx=".16" fill="var(--paper)" opacity=".3" />
-              <circle r=".39" fill="none" stroke="var(--paper)" strokeWidth=".18" />
-              <circle r=".39" fill="none" stroke="var(--ink)" strokeWidth=".085" strokeDasharray=".16 .1" />
+              <rect x="-.47" y="-.47" width=".94" height=".94" rx=".14" fill="var(--seat-2)" opacity=".55" />
+              <circle r=".33" fill="var(--paper)" stroke="var(--ink)" strokeWidth=".09" strokeDasharray=".16 .1" />
             </g>
           ))}
           <Markers markers={markers} me={me} vanishing={cue?.kind === 'vanish' ? cue.ids.join() : ''} />
@@ -415,7 +414,7 @@ function Preview({ target, me, strong }: { target: Target; me: Seat | null; stro
           <rect x={entry.x - 0.52} y={entry.y - 0.52} width="1.04" height="1.04" rx=".12" stroke={colour} strokeWidth=".12" />
         </g>
       )}
-      {dots.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r=".13" fill={colour} stroke="var(--ink)" strokeWidth=".07" />)}
+      {dots.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r=".17" fill={colour} stroke="var(--ink)" strokeWidth=".07" />)}
       <g transform={`translate(${end.x} ${end.y})`}>
         <circle r=".54" fill="var(--paper)" stroke="var(--ink)" strokeWidth=".26" />
         <circle r=".54" fill="none" stroke={colour} strokeWidth=".13" strokeDasharray=".24 .1" />

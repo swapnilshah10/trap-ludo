@@ -13,7 +13,7 @@ use tracing_subscriber::EnvFilter;
 /// Longest wait for accounts at startup. The game must come up without them.
 const ACCOUNTS_START: Duration = Duration::from_secs(3);
 /// Longest wait for unsaved games. Closing the sockets takes up to 3 seconds
-/// before this, and the container is killed after 10.
+/// before this, and the container is killed after 20.
 const ACCOUNTS_STOP: Duration = Duration::from_secs(5);
 
 fn main() -> Result<()> {
@@ -51,6 +51,12 @@ async fn run() -> Result<()> {
         }
     };
     tracing::info!(address = %listener.local_addr()?, web_dir = %cfg.web_dir.display(), "listening");
+
+    // Until this is done, Hard bots play like Medium ones.
+    std::thread::spawn(|| {
+        bot::prepare(&engine::Layout::standard());
+        tracing::info!("hard bots are ready");
+    });
 
     let services = accounts
         .as_ref()

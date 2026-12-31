@@ -3,8 +3,8 @@ import type { EventBatch } from '../board';
 import type { Move } from '../net/protocol';
 import { type Choice, MARKERS, NO_CHOICE, stepOf, tapCell } from '../ui/logic/placement';
 import { onlyDie } from '../ui/logic/turn';
-import { type Game, type Outcome, placeAll, play, roll } from './referee';
-import { type Line, RIVAL, RIVAL_FLAGS, STEPS, type Step, YOU, realCell } from './steps';
+import { type Game, type Outcome, plant, play, roll } from './referee';
+import { type Line, STEPS, type Step, YOU, realCell } from './steps';
 
 // roll, pick, place: the learner acts. watch: Bunty is about to act.
 // busy: the board is animating. done: the step is explained, Next goes on.
@@ -83,7 +83,7 @@ export function reduce(s: Tutor, a: Action): Tutor {
     case 'plant': {
       const { cells, real } = s.choice;
       if (s.stage !== 'place' || real === null || cells.length !== MARKERS) return s;
-      return run(s, placeAll(s.game, [{ seat: YOU, cells, real }, { seat: RIVAL, ...RIVAL_FLAGS }], YOU));
+      return run(s, plant(s.game, [{ seat: YOU, cells, real }], YOU));
     }
     case 'rival':
       if (s.stage !== 'watch' || step.kind !== 'watch') return s;

@@ -108,7 +108,7 @@ fn position_does_not_reveal_the_real_marker() {
             "{by_rank:?}"
         );
         assert!(
-            used.len() >= 20,
+            used.len() >= 10,
             "only {} cells hold a real trap",
             used.len()
         );

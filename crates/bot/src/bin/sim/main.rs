@@ -17,7 +17,7 @@ use rand::{Rng, SeedableRng};
 const HELP: &str = "\
 Usage: sim [options]
   --players 2,3,4        player counts, one column each (default 2,3,4)
-  --layout NAME,...      standard, light, none, custom (default standard)
+  --layout NAME,...      standard, first, none, custom (default standard)
   --levels LEVEL,...     easy, medium, hard, old-medium (the first version of
                          medium), casual and random (simulated beginners).
                          Dealt to seats in turn and rotated so that no level
@@ -181,10 +181,11 @@ fn layout(name: &str, opts: &Options) -> Result<Layout, String> {
     let mut layout = Layout::standard();
     match name {
         "standard" => {}
-        // The longer ladder and the longer snake, both nine cells.
-        "light" => {
-            layout.ladders = slides(&[(2, 11)]);
-            layout.snakes = slides(&[(12, 3)]);
+        // The first version, which looked too crowded.
+        "first" => {
+            layout.ladders = slides(&[(1, 7), (2, 11)]);
+            layout.snakes = slides(&[(12, 3), (10, 4)]);
+            layout.placeable = cells(&[3, 4, 5, 6, 7, 9, 11]);
         }
         "none" => {
             layout.ladders.clear();

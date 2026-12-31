@@ -7,21 +7,21 @@ import { funnyLine } from './results';
 import { readCode } from './code';
 import { reachOf, tipFor } from './tips';
 
-const placeable = [0, 13, 26, 39].flatMap((s) => [3, 4, 5, 6, 7, 9, 11].map((o) => s + o));
+const placeable = [0, 13, 26, 39].flatMap((s) => [5, 7, 9, 11].map((o) => s + o));
 const tapAll = (...cells: number[]) => cells.reduce((c, cell) => tapCell(c, cell, placeable), NO_CHOICE);
 const cast: Cast = { names: { 0: 'Asha', 2: 'Ravi' }, you: 0 };
 
 describe('placement', () => {
   it('picks three cells, then arms one of them', () => {
-    expect(stepOf(tapAll(3, 4))).toBe('pick');
-    expect(stepOf(tapAll(3, 4, 16))).toBe('arm');
-    expect(tapAll(3, 4, 16, 4)).toEqual({ cells: [3, 4, 16], real: 4 });
-    expect(tapAll(3, 4, 16, 4, 16).real).toBe(16);
+    expect(stepOf(tapAll(5, 7))).toBe('pick');
+    expect(stepOf(tapAll(5, 7, 18))).toBe('arm');
+    expect(tapAll(5, 7, 18, 7)).toEqual({ cells: [5, 7, 18], real: 7 });
+    expect(tapAll(5, 7, 18, 7, 18).real).toBe(18);
   });
-  it('takes a cell back while picking', () => expect(tapAll(3, 4, 3).cells).toEqual([4]));
+  it('takes a cell back while picking', () => expect(tapAll(5, 7, 5).cells).toEqual([7]));
   it('ignores cells that cannot hold a marker, and a fourth cell', () => {
     expect(tapAll(0, 12).cells).toEqual([]);
-    expect(tapAll(3, 4, 16, 5)).toEqual({ cells: [3, 4, 16], real: null });
+    expect(tapAll(5, 7, 18, 9)).toEqual({ cells: [5, 7, 18], real: null });
   });
   it('surprise always gives a legal, complete choice', () => {
     for (let i = 0; i < 300; i++) {
@@ -53,7 +53,7 @@ describe('results line', () => {
   it('mentions fakes and snakes when nothing worse happened', () => {
     const t = addEvents(emptyTally(), [
       { type: 'bluffed', seat: 0, token: 0, cell: 4, owner: 2 },
-      { type: 'slid', seat: 2, token: 0, kind: 'snake', from: 12, to: 3 },
+      { type: 'slid', seat: 2, token: 0, kind: 'snake', from: 12, to: 5 },
     ]);
     expect(funnyLine(t, cast)).toBe('You stepped on a fake once and lived to tell it. The snakes had Ravi for lunch once.');
   });
@@ -66,7 +66,7 @@ describe('results line', () => {
 
 const viewWith = (over: Partial<GameView>): GameView => ({
   phase: 'moving', seats: [{ seat: 0, placed: true, tokens: [0, -1] }], markers: [], turn: 0, dice: [4, 2], legal: [],
-  rolls_used: 1, ranking: [], layout: { ladders: [[1, 7], [2, 11]], snakes: [[12, 3], [10, 4]], safe: [0, 8], placeable }, ...over,
+  rolls_used: 1, ranking: [], layout: { ladders: [[2, 9]], snakes: [[12, 5]], safe: [0, 8], placeable }, ...over,
 });
 
 describe('ticker', () => {
@@ -80,7 +80,7 @@ describe('ticker', () => {
       headline: 'Trapped by Ravi. Back to the yard. Roll again.', verdict: true,
       full: 'You moved 4 cells. Trapped by Ravi. Back to the yard. Roll again.',
     });
-    expect(tell([{ type: 'slid', seat: 0, token: 0, kind: 'snake', from: 12, to: 3 }]).headline).toBe('Snake! Back 9 cells.');
+    expect(tell([{ type: 'slid', seat: 0, token: 0, kind: 'snake', from: 12, to: 5 }]).headline).toBe('Snake! Back 7 cells.');
     expect(tell([{ type: 'bluffed', seat: 0, token: 0, cell: 4, owner: 2 }]).headline).toBe('Ravi’s flag was a fake. You are safe.');
   });
   it('promises another roll only when there is one', () => {
@@ -110,12 +110,12 @@ describe('tips', () => {
   });
   it('warns of a flag, a snake or a ladder at the end of a legal move', () => {
     const seen = ['pick', 'token'] as const;
-    const markers = [{ id: 0, owner: 2, cell: 11, real: null }];
+    const markers = [{ id: 0, owner: 2, cell: 9, real: null }];
     const legal = [{ token: 0, die: 1 }];
     // Two cells lead to a ladder whose top holds the flag.
     expect(tipFor(viewWith({ legal, markers }), 1, names, seen)?.text).toContain('Ravi’s flag');
     expect(tipFor(viewWith({ legal }), 1, names, seen)?.id).toBe('ladder');
-    expect(reachOf(viewWith({ dice: [6, 4], seats: [{ seat: 0, placed: true, tokens: [4, -1] }] }), { token: 0, die: 0 }).slide).toBe('snake');
+    expect(reachOf(viewWith({ dice: [6, 4], seats: [{ seat: 0, placed: true, tokens: [6, -1] }] }), { token: 0, die: 0 }).slide).toBe('snake');
   });
   it('finds nothing in the home column', () => {
     expect(reachOf(viewWith({ dice: [6, 4], seats: [{ seat: 0, placed: true, tokens: [47, -1] }] }), { token: 0, die: 0 }))

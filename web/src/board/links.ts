@@ -7,12 +7,10 @@ import { type Pt, offsetOf, quarterOf, sideOf, sidePoint, turn } from './geometr
 // bottom-left side: "from offset > to offset". They bend over the free strip
 // next to the yard plate. Any other link gets a generic curve.
 const WAYPOINTS: Record<string, [number, number][]> = {
-  // Short ladder: leaves sideways, so that its foot is clear of the long one.
-  '1>7': [[5.35, 11.95], [4.45, 10.6], [3.75, 9.3]],
-  '2>11': [[5.2, 11.3], [3.4, 10.66], [2.05, 9.6], [1.3, 8.45]],
-  // Long snake: keeps out of the yard strip, along the neighbour's home column.
-  '12>3': [[1.25, 7.12], [2.2, 7.6], [3.4, 7.72], [4.5, 7.95], [5.1, 8.8], [5.3, 9.8], [5.75, 10.45]],
-  '10>4': [[0.5, 9.4], [1.05, 10.3], [2.0, 10.25], [2.9, 9.7], [3.9, 9.75], [4.8, 9.95], [5.6, 9.55]],
+  // The ladder leans across the yard corner, the snake keeps to the inner side
+  // along the neighbour's home column, so the two never meet.
+  '2>9': [[4.1, 10.45], [2.35, 9.5]],
+  '12>5': [[1.25, 7.2], [2.15, 7.68], [3.1, 7.36], [4.05, 7.5], [4.9, 7.8]],
 };
 
 function fallback(a: Pt, b: Pt, wavy: boolean): Pt[] {

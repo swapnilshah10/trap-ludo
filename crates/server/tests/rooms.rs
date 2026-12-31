@@ -285,9 +285,9 @@ async fn bad_input_never_breaks_the_server() {
     c.send(json!({"type": "start"})).await;
     for (cells, real) in [
         ([255, 254, 253], 0),
-        ([3, 3, 4], 0),
-        ([3, 4, 5], 9),
-        ([0, 3, 4], 1),
+        ([5, 5, 7], 0),
+        ([5, 7, 9], 9),
+        ([0, 5, 7], 1),
     ] {
         c.send(json!({"type": "place", "cells": cells, "real": real}))
             .await;
@@ -300,7 +300,7 @@ async fn bad_input_never_breaks_the_server() {
     assert_eq!(c.recv().await, ServerMsg::Pong);
 
     // Wild numbers in the right phase and turn.
-    c.send(json!({"type": "place", "cells": [3, 4, 5], "real": 0}))
+    c.send(json!({"type": "place", "cells": [5, 7, 9], "real": 0}))
         .await;
     let view = all[1].view_where(|v| v.phase == Phase::Placing).await;
     all[1].react_to(&view).await;

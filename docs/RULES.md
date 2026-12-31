@@ -8,10 +8,10 @@
 - Track cell of a token: `(13*seat + progress) % 52`. A seat never visits the cell just before its own start.
 - Safe cells: offsets 0 (start) and 8 (star) of each 13-cell side. No captures and no markers there.
 - Every side has the same layout, as offsets from that side's start:
-  - Ladders: 1 to 7, 2 to 11.
-  - Snakes: 12 to 3, 10 to 4.
+  - One ladder: 2 to 9.
+  - One snake: 12 to 5.
   - No snake or ladder crosses a side boundary, so progress never goes below 0 or into a home column.
-- Marker cells: offsets 3, 4, 5, 6, 7, 9, 11 of each side (28 cells). Snake tails and ladder tops are allowed on purpose. Snake heads, ladder bottoms and safe cells are not.
+- Marker cells: offsets 5, 7, 9, 11 of each side (16 cells). The snake tail (5) and the ladder top (9) are allowed on purpose. Snake heads, ladder bottoms and safe cells are not.
 
 ## Setup
 - 2 players use seats 0 and 2. 3 players use 0, 1, 2. 4 players use all.

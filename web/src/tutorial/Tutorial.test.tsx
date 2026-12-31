@@ -35,11 +35,11 @@ async function playToEnd() {
 describe('Tutorial', () => {
   it('plays the first move and lands on the next control', async () => {
     setup();
-    click('Show me how');
+    click('Start');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Roll' }));
     click('Roll');
     await wait(1200);
-    expect(says()).toContain('tap the 2');
+    expect(says()).toContain('Tap the 2');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Die 1: 2' }));
     click('Die 1: 2');
     click(/Move token 1/);
@@ -51,16 +51,16 @@ describe('Tutorial', () => {
     const onStep = vi.fn();
     const { onFinish } = setup({ onStep });
     expect(onStep.mock.calls).toEqual([[1]]);
-    click('Show me how');
+    click('Start');
     click('Previous step');
-    click('Show me how');
+    click('Start');
     expect(onStep.mock.calls).toEqual([[1], [2]]);
     await playToEnd();
     const all = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n]);
     expect(onStep.mock.calls).toEqual(all);
     expect(screen.getByText('Now try it for real, against an Easy bot.')).toBeTruthy();
     click('Repeat the lesson');
-    click('Show me how');
+    click('Start');
     expect(onStep.mock.calls).toEqual(all);
     await playToEnd();
     click('Play my first game');
@@ -91,14 +91,14 @@ describe('Tutorial', () => {
     expect(table.hasAttribute('data-strong')).toBe(false);
     await wait(6100);
     expect(table.hasAttribute('data-strong')).toBe(true);
-    click('Show me how');
+    click('Start');
     expect(table.hasAttribute('data-strong')).toBe(false);
   });
 
   it('leaves no timer behind when it closes midway', async () => {
     const { unmount } = setup();
     const error = vi.spyOn(console, 'error');
-    click('Show me how');
+    click('Start');
     click('Roll');
     await wait(200);
     unmount();

@@ -15,36 +15,17 @@ impl Dice {
     }
 }
 
-fn layout() -> Layout {
-    let sides = |cells: &[u8]| -> Vec<u8> {
-        (0..4u8)
-            .flat_map(|s| cells.iter().map(move |c| s * 13 + c))
-            .collect()
-    };
-    let pairs = |list: &[(u8, u8)]| -> Vec<(u8, u8)> {
-        (0..4u8)
-            .flat_map(|s| list.iter().map(move |(a, b)| (s * 13 + a, s * 13 + b)))
-            .collect()
-    };
-    Layout {
-        ladders: pairs(&[(1, 7), (2, 11)]),
-        snakes: pairs(&[(12, 3), (10, 4)]),
-        safe: sides(&[0, 8]),
-        placeable: sides(&[3, 4, 5, 6, 7, 9, 11]),
-    }
-}
-
 #[test]
 fn real_games_add_up() {
     let mut seen_trap = 0;
     for seed in 0..60 {
         let mut dice = Dice(seed);
         let seats = [0, 1, 2, 3];
-        let layout = layout();
+        let layout = Layout::standard();
         let mut game = Game::new(&seats, 0, layout.clone());
         let mut log = Vec::new();
         for seat in seats {
-            let first = dice.next(9) * 3;
+            let first = dice.next(layout.placeable.len() as u64 - 2);
             let cells = [0, 1, 2].map(|i| layout.placeable[first + i]);
             log.extend(game.place(seat, cells, dice.next(3) as u8).unwrap());
         }
@@ -93,18 +74,18 @@ fn one_landing_counts_once() {
         token: 0,
         die: 0,
         from: 0,
-        to: 4,
+        to: 7,
     };
     let fake = |owner| Event::Bluffed {
         seat: 0,
         token: 0,
-        cell: 4,
+        cell: 7,
         owner,
     };
     let real = |owner| Event::Trapped {
         seat: 0,
         token: 0,
-        cell: 4,
+        cell: 7,
         owner,
     };
     let gone = Event::MarkersRemoved { ids: vec![1] };
@@ -112,7 +93,7 @@ fn one_landing_counts_once() {
     // Two fakes on the cell: one bluff called.
     let log = [moved.clone(), fake(1), fake(2), gone.clone()];
     let c = count(0, log.iter());
-    assert_eq!((c.fakes, c.times_trapped, c.progress()), (1, 0, 3));
+    assert_eq!((c.fakes, c.times_trapped, c.progress()), (1, 0, 6));
 
     // A fake and two real traps: trapped once, no bluff called.
     let log = [moved.clone(), fake(1), real(2), real(3), gone.clone()];
@@ -147,14 +128,14 @@ fn sixes_are_single_dice() {
             token: 0,
             kind: SlideKind::Snake,
             from: 12,
-            to: 3,
+            to: 5,
         },
         Event::Slid {
             seat: 0,
             token: 0,
             kind: SlideKind::Ladder,
-            from: 1,
-            to: 7,
+            from: 2,
+            to: 9,
         },
         Event::Bonus {
             seat: 0,

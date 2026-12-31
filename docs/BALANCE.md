@@ -1,79 +1,76 @@
 # Trap Ludo balance
 
-These numbers come from bot games, not from people. The tool is `crates/bot/src/bin/sim.rs`, and it plays on the real engine. Game length assumes 6 seconds per roll, which is a guess that we should replace with a measured value after real play.
+All players in these numbers are programs, not people. The tool is `crates/bot/src/bin/sim/`, and it plays on the real engine with fair dice. Game length assumes 6 seconds per roll, which is a guess that we should replace with a measured value after real play.
 
-## Result
+## The standard layout
 
-The standard layout meets every goal with three and four players. With two players it meets the goals for length and fairness, but too few games have a trap that fires when the bots avoid markers.
+Each side of the board has one ladder (2 to 9), one snake (12 to 5) and four marker cells (5, 7, 9 and 11). The first version had two ladders (1 to 7, 2 to 11), two snakes (12 to 3, 10 to 4) and seven marker cells per side. We replaced it because the board looked too crowded to understand quickly. The game plays almost the same on the lighter board.
 
-We recommend one change, for two-player games only: allow markers on offsets 4, 7 and 11 of each side instead of all seven offsets. Keep two snakes and two ladders per side, and keep two dice.
+Each column is 20,000 games between Medium bots. The standard error of every percentage is at most 0.4 points.
 
-## Layouts compared
+| | Standard 2p | Standard 3p | Standard 4p | First version 2p | First version 3p | First version 4p |
+|---|---|---|---|---|---|---|
+| Turns, median (10th to 90th percentile) | 35 (26-48) | 58 (42-80) | 83 (58-115) | 33 (23-47) | 56 (39-80) | 81 (55-116) |
+| Minutes, median (10th to 90th percentile) | 5.0 (3.8-6.9) | 8.7 (6.4-11.9) | 12.7 (9.0-17.5) | 4.8 (3.5-6.8) | 8.5 (5.9-12.0) | 12.7 (8.6-18.1) |
+| Wins of the first mover | 52.3% | 35.0% | 26.1% | 52.4% | 35.4% | 26.2% |
+| Lowest and highest seat win rate | 49.7-50.3% | 30.8-35.2% | 24.8-25.3% | 49.7-50.3% | 31.8-34.4% | 24.5-25.3% |
+| Games with a trap fired | 49.3% | 89.8% | 99.5% | 45.1% | 89.9% | 99.5% |
+| Traps fired per game | 0.59 | 1.66 | 3.09 | 0.53 | 1.67 | 3.15 |
+| Bluffs called per game | 1.06 | 2.52 | 3.85 | 0.98 | 2.49 | 3.85 |
+| Snakes per game | 0.6 | 1.4 | 2.4 | 1.7 | 3.6 | 5.9 |
+| Ladders per game | 9.1 | 13.0 | 17.1 | 12.3 | 19.5 | 27.2 |
+| Captures per game | 1.5 | 4.8 | 9.7 | 1.6 | 5.7 | 11.6 |
+| Tokens sent home per player | 1.0 | 2.2 | 3.2 | 1.1 | 2.5 | 3.7 |
+| Lead changes per game | 4.3 | 7.0 | 9.4 | 4.4 | 7.1 | 9.8 |
 
-Each column is 20,000 games between Medium bots. The standard error of every percentage is at most 0.4 points. "Light" keeps one ladder (2 to 11) and one snake (12 to 3) per side. "None" has traps only. All three use the same marker cells.
+- **Length** meets the goals: 4 to 8 minutes with two players, and under 15 minutes with four. One four-player game in ten takes more than 17.5 minutes.
+- **Fairness** is good with two and four players. The first mover wins 1 to 2.5 points more than a fair share, and a rematch starts with the next seat. With three players, the second seat wins 30.8% and the third 35.2%, where 33.3% is fair.
+- **Traps** fire in most games with three and four players. With two Medium bots a trap fires in about half of the games. With an Easy bot and a simulated beginner it is 69.4%, because both take less care.
 
-| | Standard 2p | Standard 3p | Standard 4p | Light 2p | Light 3p | Light 4p | None 2p | None 3p | None 4p |
-|---|---|---|---|---|---|---|---|---|---|
-| Turns, median | 34 | 58 | 86 | 34 | 57 | 83 | 39 | 65 | 95 |
-| Turns, 10th to 90th percentile | 24-48 | 39-84 | 56-127 | 25-46 | 40-79 | 57-120 | 32-50 | 50-86 | 71-129 |
-| Minutes, median | 4.7 | 8.5 | 13.0 | 4.7 | 8.2 | 12.3 | 5.5 | 9.3 | 13.8 |
-| Minutes, 10th to 90th percentile | 3.5-6.7 | 5.8-12.2 | 8.5-19.1 | 3.6-6.4 | 5.8-11.5 | 8.4-17.8 | 4.7-6.8 | 7.4-12.3 | 10.4-18.7 |
-| Wins of the first mover | 52.4% | 35.0% | 26.4% | 52.1% | 34.7% | 26.0% | 52.4% | 34.5% | 26.3% |
-| Lowest and highest seat win rate | 49.3-50.7% | 32.3-34.4% | 24.8-25.1% | 49.9-50.1% | 32.6-34.5% | 24.7-25.2% | 49.5-50.5% | 31.3-37.1% | 24.5-25.5% |
-| Games with a trap fired | 26.6% | 71.4% | 93.6% | 23.1% | 65.3% | 90.8% | 10.0% | 45.6% | 80.1% |
-| Traps fired per game | 0.29 | 1.05 | 2.12 | 0.25 | 0.92 | 1.87 | 0.10 | 0.57 | 1.39 |
-| Bluffs called per game | 0.53 | 1.73 | 3.09 | 0.48 | 1.58 | 2.89 | 0.20 | 1.04 | 2.30 |
-| Snakes per game | 2.0 | 3.9 | 6.0 | 0.5 | 1.2 | 2.0 | 0 | 0 | 0 |
-| Ladders per game | 12.0 | 20.9 | 31.9 | 8.1 | 13.8 | 21.0 | 0 | 0 | 0 |
-| Captures per game | 1.8 | 7.0 | 14.7 | 1.5 | 5.9 | 12.5 | 0.5 | 3.8 | 8.7 |
-| Tokens sent home per player | 1.1 | 2.7 | 4.2 | 0.9 | 2.3 | 3.6 | 0.3 | 1.5 | 2.5 |
-| Lead changes per game | 4.5 | 7.3 | 10.3 | 4.4 | 7.0 | 9.9 | 5.2 | 7.7 | 10.1 |
+## The first games of a new player
 
-A few points follow from this table.
+A new player should win 80 to 90% of games against the Easy bot. We have no games of real beginners yet, so the simulator has two stand-ins. **These are simulated beginners, not real people.**
 
-- **Length.** The median meets the goal for every layout. A four-player game is long at the slow end: one standard game in ten takes more than 19 minutes.
-- **Fairness.** The first mover wins 1 to 2.5 points more than a fair share. A rematch starts with the next seat, which evens this out. Without snakes and ladders, the third seat of a three-player game wins 37.1% instead of 33.3%, so that layout is less fair.
-- **Snakes and ladders help the traps.** They lead tokens onto marker cells. Without them, traps fire much less often between Medium or Hard bots. This is a good reason to keep the standard layout over the light one.
-- **Ladders are used five to six times as often as snakes.** Players can choose between two dice and two tokens, so they usually avoid a snake.
+- **Casual** takes a home move, a capture or a yard exit when it can. Otherwise it usually moves the front token with the bigger die. It overlooks snakes and ladders in one turn out of five, and it rarely minds markers.
+- **Random** plays any legal move. We use it as a lower limit.
 
-## The two-player trap problem
+Each row is 20,000 games (10,000 for the Hard bot), with seats and first turn rotated. The standard error is at most 0.4 points.
 
-How often a trap fires depends mostly on how carefully the players avoid markers. Easy bots ignore markers, Medium bots fear every marker the same, and Hard bots weigh the chance that a marker is real. We expect people to fall somewhere in this range, but we have not measured it.
-
-The next table shows two-player games only. We tested two smaller sets of marker cells, and a rule with one die instead of a choice between two. Medium columns are 20,000 games, and Easy and Hard columns are 10,000 games. The standard error is at most 0.5 points.
-
-| Two-player variant | Trap fired, Easy | Trap fired, Medium | Trap fired, Hard | Median minutes, Medium |
+| Game | The beginner wins | Fair share | Minutes, median | Trap fired |
 |---|---|---|---|---|
-| Standard (offsets 3, 4, 5, 6, 7, 9, 11) | 73.1% | 26.6% | 45.0% | 4.7 |
-| Markers on 4, 7, 11 (recommended) | 85.9% | 36.9% | 53.9% | 4.9 |
-| Markers on 7, 11 | 91.0% | 44.3% | 62.1% | 5.1 |
-| One die, standard markers | 78.5% | 57.4% | 66.8% | 7.0 |
+| Casual against Easy | **88.6%** | 50% | 5.7 | 69.4% |
+| Casual against 2 Easy bots | 78.8% | 33% | 9.4 | 95.7% |
+| Casual against 3 Easy bots | 71.5% | 25% | 13.7 | 99.6% |
+| Random against Easy | 36.6% | 50% | 7.4 | 81.2% |
+| Casual against Medium | 24.0% | 50% | 5.1 | 60.4% |
+| Casual against Hard | 16.9% | 50% | 5.3 | 68.2% |
 
-The recommended change brings Hard games above half and adds about 0.2 minutes. Medium games stay below half, so it improves the problem but does not fully solve it. First-mover wins stay at 51.8%.
+Easy reaches this only through its own choices. The dice and the rules are the same for everybody. It mostly plays random moves with a light preference for progress. While it is in the lead, one move in five is clumsy: a short step, a missed capture or ladder, or a walk onto a snake or a marker. So it eases off when it is ahead, which also helps weak players to catch up. A clumsy move never skips a home move.
 
-- **Markers on 7 and 11 only** fire more often, but leave 8 cells for 3 markers. Placement would then offer little choice.
-- **One die** is the only variant that brings Medium games above half. It also removes the main decision of each turn, and a four-player game grows to a median of 16.8 minutes, which misses the goal.
-
-Three-player and four-player games do not need the change. With markers on 4, 7 and 11, a four-player game grows from 13.0 to 13.5 minutes.
-
-A second real trap per player in two-player games may work better. The engine does not support it, so we did not test it. We suggest that you first watch how often traps fire between real people.
+Check this goal again with real games. If new players win less than 80%, raise `EASY_CLUMSY` in `crates/bot/src/lib.rs`. At 0.4, Casual wins 91.2% and Random 43.9%.
 
 ## Bot strength
 
-Each pairing is 10,000 two-player games, with seats and first turn rotated. The standard error is at most 0.5 points.
+Medium is now exactly the bot that used to be Hard, and Hard is new. "Old Medium" is the first Medium, kept in the simulator as a baseline. Seats and first turn rotate. The standard error is at most 0.4 points.
 
-- Hard beats Medium in 67.6% of games.
-- Hard beats Easy in 95.2% of games.
-- Medium beats Easy in 90.5% of games.
+| Pairing | Games | Result |
+|---|---|---|
+| Medium against old Medium, 2 players | 20,000 | Medium wins 64.6% |
+| Hard against Medium (the old Hard), 2 players | 20,000 | Hard wins 62.2% |
+| Medium against Easy, 2 players | 20,000 | Medium wins 96.5% |
+| 2 Medium and 2 old Medium, 4 players | 20,000 | 32.8% per Medium seat, 17.2% per old Medium seat |
+| 2 Hard and 2 Medium, 4 players | 10,000 | 28.5% per Hard seat, 21.5% per Medium seat |
 
-In 12,000 three-player games with one bot of each level, Hard won 63.9%, Medium 33.8% and Easy 2.4%. The step from Easy to Medium is much larger than the step from Medium to Hard.
+- **What makes Hard stronger.** It looks up the exact win chance of a two-player race with captures, and searches a short way ahead over the dice. It also puts its markers where they hurt most, usually at the top of a ladder late in the opponent's lap. On the first layout, the exact chances and the search gave about 7 points in two-player games, and the markers gave about 6 more.
+- **The real trap stays secret.** Every level draws it with equal chance from its three markers, so the cells never show which one is real.
+- **Limits.** Dice luck decides many games, and Hard gains less with four players.
 
 ## Run it again
 
 ```
-cargo run --release -p bot --bin sim -- --layout standard,light,none --players 2,3,4 --games 20000
-cargo run --release -p bot --bin sim -- --players 2 --markers 4,7,11 --games 20000
-cargo run --release -p bot --bin sim -- --players 2 --levels hard,medium --games 10000
+cargo run --release -p bot --bin sim -- --layout standard,first --players 2,3,4 --games 20000
+cargo run --release -p bot --bin sim -- --players 2 --levels casual,easy --games 20000
+cargo run --release -p bot --bin sim -- --players 2 --levels hard,medium --games 20000
 ```
 
 All runs here use seed 1. The same seed gives the same table for any number of threads. `--help` lists the other options.

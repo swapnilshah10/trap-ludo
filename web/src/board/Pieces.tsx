@@ -9,7 +9,7 @@ const PAPER = 'var(--paper)';
 
 /** A flat printed counter with a paper rim, so that it stands out on every colour. */
 export const TokenArt = memo(({ seat }: { seat: Seat }) => (
-  <svg viewBox="-11.6 -11.6 23.2 23.2" aria-hidden="true">
+  <svg viewBox="-10.9 -10.9 21.8 21.8" aria-hidden="true">
     <path d="M-11.9-.3A11.9 11.9 0 0 1 11.9-.3V1.5A11.9 11.9 0 0 1-11.9 1.5Z" fill={PAPER} />
     <circle cy="1.5" r="10.6" fill={INK} />
     <circle cy="-.3" r="10.6" fill={INK} />
@@ -39,15 +39,15 @@ export interface Marker { key: string; owner: Seat; cell: number; real: boolean 
 
 // Flag positions (foot of the pole) for 1 to 4 markers on a cell.
 const SPOTS: [number, number, number][][] = [
-  [[-0.16, 0.24, 1]],
-  [[-0.38, 0.12, 0.84], [0.04, 0.3, 0.84]],
+  [[-0.2, 0.28, 1.25]],
+  [[-0.42, 0.14, 0.95], [0.04, 0.32, 0.95]],
   [[-0.4, 0, 0.78], [0.06, 0, 0.78], [-0.16, 0.38, 0.78]],
   [[-0.42, 0, 0.76], [0.06, 0, 0.76], [-0.42, 0.4, 0.76], [0.06, 0.4, 0.76]],
 ];
 
 const Flag = ({ owner }: { owner: Seat }) => (
   <g strokeLinejoin="round" strokeLinecap="round">
-    <path d={`M0 .04V-.44${FLAGS[owner % 4]}`} fill="none" stroke={PAPER} strokeWidth=".2" />
+    <path d={`M0-.06V-.44${FLAGS[owner % 4]}`} fill="none" stroke={PAPER} strokeWidth=".17" />
     <path d={FLAGS[owner % 4]} fill={seatColour(owner)} stroke={INK} strokeWidth=".06" />
     <path d="M0 .04V-.46" stroke={INK} strokeWidth=".085" />
   </g>
@@ -55,20 +55,10 @@ const Flag = ({ owner }: { owner: Seat }) => (
 
 function Pit({ real }: { real: boolean }) {
   return (
-    <g strokeLinejoin="round" strokeLinecap="round">
-      <ellipse cy=".25" rx=".45" ry=".21" fill={INK} />
-      {real ? (
-        // tooth mark: only ever drawn for the owner
-        <>
-          <path d="M-.4 .2L-.27 .38-.14 .15 0 .39 .14 .15 .27 .38 .4 .2 .3 .1Q0-.02-.3 .1Z" fill={PAPER} stroke={INK} strokeWidth=".035" />
-          <path d="M-.3 .43L-.2 .31-.1 .45M.1 .45L.2 .31 .3 .43" fill={PAPER} stroke={PAPER} strokeWidth=".03" />
-        </>
-      ) : (
-        <>
-          <ellipse cy=".225" rx=".385" ry=".155" fill="var(--tl-thatch)" />
-          <path d="M-.3 .18L.12 .35M-.14 .1L.3 .28M.3 .16L-.12 .35M.12 .1L-.3 .28" stroke={INK} strokeWidth=".045" />
-        </>
-      )}
+    <g strokeLinejoin="round">
+      <ellipse cy=".3" rx=".42" ry=".17" fill={INK} />
+      {/* tooth mark: only ever drawn for the owner */}
+      {real && <path d="M-.44 .2H.44L.3 .48 .15 .26 0 .5-.15 .26-.3 .48Z" fill={PAPER} stroke={INK} strokeWidth=".06" />}
     </g>
   );
 }

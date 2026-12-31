@@ -255,8 +255,8 @@ describe('plan', () => {
   it('covers slides, captures, home and win', () => {
     expect(kinds([
       { type: 'moved', seat: 0, token: 0, die: 0, from: 14, to: 15 },
-      { type: 'slid', seat: 0, token: 0, kind: 'ladder', from: 15, to: 24 },
-      { type: 'captured', by: 0, seat: 1, token: 0, cell: 24 },
+      { type: 'slid', seat: 0, token: 0, kind: 'ladder', from: 15, to: 22 },
+      { type: 'captured', by: 0, seat: 1, token: 0, cell: 22 },
       { type: 'reached_home', seat: 0, token: 1 },
       { type: 'won', seat: 0 },
     ], shownOf(base), base)).toEqual(['hop', 'slide', 'capture', 'home', 'win']);
@@ -267,7 +267,7 @@ describe('input', () => {
   it('offers movable tokens as named buttons', () => {
     const onMove = vi.fn();
     render(<Board {...props({ view: STATES.moving, moving: { die: 0, onMove } })} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Move token 1 from Sun side, step 10 to Fish side, step 12, up a ladder' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move token 1 from Sun side, step 10 to Fish side, step 10, up a ladder' }));
     expect(onMove).toHaveBeenCalledWith({ token: 0, die: 0 });
     expect(screen.getAllByRole('button')).toHaveLength(2);
   });
@@ -288,12 +288,12 @@ describe('input', () => {
 
   it('names placeable cells and says which trap is real', () => {
     const onTapCell = vi.fn();
-    render(<Board {...props({ view: STATES.placing, placing: { cells: [4, 20], real: 20, seat: 0, onTapCell } })} />);
-    expect(screen.getAllByRole('button')).toHaveLength(28);
+    render(<Board {...props({ view: STATES.placing, placing: { cells: [5, 20], real: 20, seat: 0, onTapCell } })} />);
+    expect(screen.getAllByRole('button')).toHaveLength(16);
     expect(screen.getByRole('button', { name: 'Fish side, step 8, real trap' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Sun side, step 5, fake trap' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Sun side, step 4' }));
-    expect(onTapCell).toHaveBeenCalledWith(3);
+    expect(screen.getByRole('button', { name: 'Sun side, step 6, fake trap' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sun side, step 8' }));
+    expect(onTapCell).toHaveBeenCalledWith(7);
   });
 
   it('draws a real marker differently only for its owner', () => {
@@ -323,8 +323,8 @@ describe('snakes and ladders on demand', () => {
   it('a tap picks one out for two seconds', async () => {
     const b = board({ view: base });
     expect(b.strength()).toBe('is-full');
-    await b.tap(1.05, 10.3); // body of the short snake, in the yard strip
-    expect(b.lit()).toEqual(['snake-10']);
+    await b.tap(3.1, 7.4); // body of the snake
+    expect(b.lit()).toEqual(['snake-12']);
     expect(b.strength()).toBe('is-quiet');
     await run(1900);
     expect(b.lit()).toHaveLength(1);
@@ -335,8 +335,8 @@ describe('snakes and ladders on demand', () => {
   it('never takes a tap from a token, a marker or a placeable cell', async () => {
     const onTapCell = vi.fn();
     const idle = board({ view: { ...base, seats: [{ seat: 0, placed: true, tokens: [11, -1] }, ...base.seats.slice(1)] } });
-    await idle.tap(0.6, 7.6); // a token on the top of the long ladder
-    await idle.tap(3.5, 8.6); // a marker on the top of the short ladder
+    await idle.tap(0.6, 7.4); // a token next to the snake
+    await idle.tap(3.5, 8.0); // a marker next to the snake
     expect(idle.lit()).toEqual([]);
     idle.unmount();
     const b = board({ view: STATES.placing, placing: { cells: [], real: null, seat: 0, onTapCell } });
@@ -351,11 +351,11 @@ describe('snakes and ladders on demand', () => {
     const b = board({ view: STATES.moving, moving });
     expect(b.lit()).toEqual(['ladder-15']);
     expect(b.strength()).toBe('is-quiet');
-    await b.tap(1.05, 11); // near another slide: a move is on offer, so nothing changes
+    await b.tap(4.1, 10.4); // near another slide: a move is on offer, so nothing changes
     expect(b.lit()).toEqual(['ladder-15']);
     b.rerender(<Board {...props({ view: STATES.moving, moving: { ...moving, die: 1 } })} />);
     expect(b.lit()).toEqual([]);
-    expect(b.strength()).toBe('is-calm');
+    expect(b.strength()).toBe('is-quiet'); // only the token, its path and its goal stand out
   });
 });
 
