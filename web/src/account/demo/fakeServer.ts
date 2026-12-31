@@ -1,5 +1,6 @@
 // A pretend /api and a pretend Google for the demo page. Nothing leaves the browser.
-import type { HistoryGame, HistoryPage, Me, Stats } from '../api-types';
+import { boardEnds, boardNumber } from '../daily';
+import type { Daily, HistoryGame, HistoryPage, Me, Rival, Stats } from '../api-types';
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
 const NAMES = ['Ada', 'Rob', 'Mia', 'Kit'];
@@ -9,12 +10,12 @@ export const STATS: Stats = {
   vs_people: { games: 12, wins: 5 },
   vs_bots: { easy: { games: 15, wins: 13 }, medium: { games: 8, wins: 4 }, hard: { games: 7, wins: 1 } },
   current_streak: 3, best_streak: 6, traps_landed: 31, bluffs_called: 18, times_trapped: 14,
-  captures: 57, times_captured: 49, snakes: 38, ladders: 44, play_seconds: 30360, fastest_win_seconds: 372,
+  captures: 57, times_captured: 49, snakes: 38, ladders: 44, fakes_believed: 26, play_seconds: 30360, fastest_win_seconds: 372,
 };
 const none = { games: 0, wins: 0 };
 const NO_STATS: Stats = {
   total: none, vs_people: none, vs_bots: { easy: none, medium: none, hard: none }, current_streak: 0, best_streak: 0,
-  traps_landed: 0, bluffs_called: 0, times_trapped: 0, captures: 0, times_captured: 0, snakes: 0, ladders: 0,
+  traps_landed: 0, bluffs_called: 0, times_trapped: 0, captures: 0, times_captured: 0, snakes: 0, ladders: 0, fakes_believed: 0,
   play_seconds: 0, fastest_win_seconds: null,
 };
 
@@ -33,6 +34,26 @@ export const GAMES: HistoryGame[] = Array.from({ length: 27 }, (_, i) => {
   };
 });
 
+export const RIVALS: Rival[] = [
+  { name: 'Rob', games: 12, wins: 7, losses: 3, trapped_them: 9, trapped_me: 4 },
+  { name: 'Maximiliana-Josephine the Great', games: 8, wins: 2, losses: 5, trapped_them: 1, trapped_me: 6 },
+  { name: '👨‍👩‍👧‍👦 Mia', games: 5, wins: 2, losses: 2, trapped_them: 0, trapped_me: 0 },
+  ...['Kit', 'Leo', 'Zoe', 'Sam'].map((name) => ({ name, games: 1, wins: 0, losses: 1, trapped_them: 1, trapped_me: 0 })),
+];
+
+function daily(): Daily {
+  const today = boardNumber() + 40; // so that there is a past
+  const mine = has('played') || has('finished') ? 23 : null;
+  const past = [31, 27, null, 24, 35, 29];
+  return {
+    number: today, resets_at: new Date(boardEnds(boardNumber())).toISOString(), mine,
+    streak: has('new') ? (mine ? 1 : 0) : mine ? 4 : 3, best_streak: has('new') ? 1 : 9,
+    players: has('few') ? 3 : has('first') ? 1 : 212, better_than: mine === null || has('few') || has('first') ? null : has('worst') ? 0 : 75,
+    recent: [...(has('new') ? [] : past.map((rolls, i) => ({ number: today - 6 + i, rolls }))), { number: today, rolls: mine }],
+  };
+}
+const NOTHING = (): Daily => ({ ...daily(), mine: null, streak: 0, best_streak: 0, players: 0, better_than: null, recent: [{ number: boardNumber() + 40, rolls: null }] });
+
 // A made-up picture, so the demo needs no network.
 const PICTURE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2e77f0"/><circle cx="32" cy="26" r="13" fill="#ffffff"/><path d="M8 64C8 44 56 44 56 64Z" fill="#ffb51f"/></svg>')}`;
 
@@ -44,6 +65,7 @@ export const FLAGS: [flag: string, what: string][] = [
   ['guest', 'guest with games'], ['new', 'no games yet'], ['noclient', 'no Google client id'], ['nosaving', 'no database'],
   ['asleep', 'database wakes after 5 s'], ['down', 'server never answers'], ['badtoken', 'sign-in refused'], ['blocked', 'Google blocked'],
   ['faildelete', 'delete fails'], ['nopicture', 'no picture'],
+  ['played', 'daily board done earlier'], ['finished', 'daily board finished now'], ['few', '3 players today'], ['first', 'first today'], ['worst', 'nobody was slower'],
 ];
 
 export function installFakes(): void {
@@ -75,6 +97,8 @@ export function installFakes(): void {
         me = { ...me, user: null };
         return reply(null, 204);
       case 'GET /me/stats': return reply(has('new') ? NO_STATS : STATS);
+      case 'GET /me/rivals': return reply(has('new') ? [] : RIVALS);
+      case 'GET /daily': return reply(has('nosaving') ? NOTHING() : daily());
       case 'GET /me/games': {
         const from = GAMES.findIndex((g) => g.id === url.searchParams.get('before')) + 1;
         const size = Number(url.searchParams.get('limit') ?? 20);
@@ -93,7 +117,7 @@ export function installFakes(): void {
     renderButton: (box, options) => {
       const b = document.createElement('button');
       b.textContent = 'Demo stand-in for Google’s button';
-      b.style.cssText = `width:${String(options.width)}px;height:44px;background:#fff;border:1px solid #747775;border-radius:4px;font:500 14px sans-serif`;
+      b.style.cssText = `width:${String(options.width)}px;height:44px;background:#fff;color:#1f1f1f;border:1px solid #747775;border-radius:4px;font:500 14px sans-serif`;
       b.onclick = () => { (options.click_listener as () => void)(); if (!has('popupclosed')) setTimeout(() => answer({ credential: 'demo' }), 400); };
       box.append(b);
     },

@@ -1,0 +1,21 @@
+.share-dialog { width: min(420px, calc(100vw - 16px)); }
+.share-body, .share-side { display: grid; gap: 12px; align-content: center; }
+.share-side > .link { justify-self: center; }
+/* The whole dialog fits a small phone without scrolling. */
+.share-picture {
+  --high: clamp(200px, 100dvh - 380px, min(calc((100vw - 56px) * 1.25), 475px));
+  display: grid;
+  place-items: center;
+  min-height: var(--high);
+}
+.share-picture img, .share-wait { height: var(--high); aspect-ratio: 4 / 5; border-radius: var(--radius); background: var(--raised); }
+.share-picture img { display: block; }
+.share-wait { display: grid; place-items: center; font-weight: 600; text-align: center; }
+.share-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.share-pair .btn { padding-inline: 8px; }
+.share-said { min-height: 1.4em; font-weight: 600; font-size: 15px; text-align: center; overflow-wrap: anywhere; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .share-dialog { width: min(640px, calc(100vw - 16px)); }
+  .share-body { grid-template-columns: auto 1fr; gap: 20px; }
+  .share-picture { --high: calc(100dvh - 124px); }
+}

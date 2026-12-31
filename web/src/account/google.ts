@@ -1,3 +1,5 @@
+import { language } from '../i18n';
+
 // Google Identity Services, loaded only when the player opens the sign-in dialog.
 // https://developers.google.com/identity/gsi/web/reference/js-reference
 const SRC = 'https://accounts.google.com/gsi/client';
@@ -57,7 +59,7 @@ export async function showGoogleButton(clientId: string, box: HTMLElement, hooks
   }
   box.replaceChildren();
   id.renderButton(box, {
-    type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'left',
-    locale: 'en', width: Math.min(400, Math.max(200, Math.floor(box.clientWidth))), click_listener: hooks.onClick,
+    type: 'standard', theme: document.documentElement.dataset.theme === 'dark' ? 'filled_black' : 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'left',
+    locale: language(), width: Math.min(400, Math.max(200, Math.floor(box.clientWidth))), click_listener: hooks.onClick,
   });
 }

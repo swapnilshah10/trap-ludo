@@ -81,3 +81,20 @@ export const PeopleFace = ({ size = 44 }: { size?: number }) => (
 export const StreakFlag = ({ up }: { up: boolean }) => (
   <Art box="0 0 16 30">{up ? <Flag x={3} y={28} fill={GOLD} h={24} /> : <Dot x={5} y={27} r={2.6} fill={SLATE} />}</Art>
 );
+
+// A rival looks at a flag and goes around it.
+export const DodgeArt = () => (
+  <Art box="0 0 76 60">
+    <Flag x={50} y={52} fill={GOLD} h={40} />
+    <Head seat={3} x={24} y={30} size={42} mood="sad" turn={-8} />
+    <Line w={3} color={SLATE} d="M12 56Q30 62 44 57" />
+  </Art>
+);
+
+// Milo and the six flags of the daily board.
+export const MiloArt = () => (
+  <Art box="0 0 240 104" className="acc-milo">
+    {[[8, 84, 34], [32, 98, 38], [58, 82, 30], [168, 82, 30], [190, 98, 38], [216, 84, 34]].map(([x, y, h]) => <Flag key={x} x={x!} y={y!} fill={GOLD} h={h!} />)}
+    <Head seat={2} x={120} y={52} size={88} mood="laugh" />
+  </Art>
+);

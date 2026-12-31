@@ -1,5 +1,6 @@
 import './account.css';
 import { useEffect, useState } from 'react';
+import { t } from '../i18n';
 import { MedalArt } from './art';
 import { Button } from '../ui/controls';
 import { useMe } from './me';
@@ -22,14 +23,14 @@ export function SignInPrompt() {
   }, [visible]);
 
   if (!visible) return null;
-  if (state === 'done') return <p className="acc-prompt-done" role="status">Signed in. Your stats are safe.</p>;
+  if (state === 'done') return <p className="acc-prompt-done" role="status">{t('Signed in. Your stats are safe.')}</p>;
   return (
-    <aside className="acc-prompt" aria-label="Sign in">
+    <aside className="acc-prompt" aria-label={t('Sign in')}>
       <MedalArt />
-      <p><strong>Keep your stats on every device</strong></p>
+      <p><strong>{t('Keep your stats on every device')}</strong></p>
       <div>
-        <Button onClick={() => setState('open')}>Sign in</Button>
-        <button type="button" className="link" onClick={() => setState('gone')}>Not now</button>
+        <Button onClick={() => setState('open')}>{t('Sign in')}</Button>
+        <button type="button" className="link" onClick={() => setState('gone')}>{t('Not now')}</button>
       </div>
       {state === 'open' && <SignInDialog onClose={() => setState('ask')} onSignedIn={() => setState('done')} />}
     </aside>

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
-import type { HistoryGame, HistoryPage, Stats } from './api-types';
+import type { HistoryGame, HistoryPage, Rival, Stats } from './api-types';
 
 const PAGE = 10;
-type Loaded = { stats: Stats; games: HistoryGame[]; next: string | null };
+type Loaded = { stats: Stats; rivals: Rival[]; games: HistoryGame[]; next: string | null };
 export type RecordState = { kind: 'loading' } | { kind: 'failed' } | ({ kind: 'ready' } & Loaded);
 
-// Stats and the first page of games come together: the same database holds both.
+// Everything on the page comes together: the same database holds both.
 export function useRecord() {
   const [state, setState] = useState<RecordState>({ kind: 'loading' });
   const [more, setMore] = useState<'idle' | 'loading' | 'failed'>('idle');
@@ -16,8 +16,8 @@ export function useRecord() {
     stop.current?.abort();
     const { signal } = (stop.current = new AbortController());
     setState({ kind: 'loading' });
-    Promise.all([api<Stats>('/me/stats', { signal }), api<HistoryPage>(`/me/games?limit=${PAGE}`, { signal })]).then(
-      ([stats, page]) => { if (!signal.aborted) setState({ kind: 'ready', stats, ...page }); },
+    Promise.all([api<Stats>('/me/stats', { signal }), api<Rival[]>('/me/rivals', { signal }), api<HistoryPage>(`/me/games?limit=${PAGE}`, { signal })]).then(
+      ([stats, rivals, page]) => { if (!signal.aborted) setState({ kind: 'ready', stats, rivals, ...page }); },
       () => { if (!signal.aborted) setState({ kind: 'failed' }); },
     );
   }, []);

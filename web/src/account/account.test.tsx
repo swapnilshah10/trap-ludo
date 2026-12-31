@@ -8,7 +8,7 @@ const none = { games: 0, wins: 0 };
 const STATS: Stats = {
   total: { games: 9, wins: 4 }, vs_people: none, vs_bots: { easy: { games: 9, wins: 4 }, medium: none, hard: none },
   current_streak: 1, best_streak: 2, traps_landed: 7, bluffs_called: 1, times_trapped: 1, captures: 1, times_captured: 1,
-  snakes: 1, ladders: 1, play_seconds: 3700, fastest_win_seconds: null,
+  snakes: 1, ladders: 1, fakes_believed: 5, play_seconds: 3700, fastest_win_seconds: null,
 };
 const game = (id: string): HistoryGame => ({
   id, ended_at: '2026-12-20T10:00:00Z', seconds: 300, finished: true, won: false, traps_landed: 0, times_trapped: 0, captures: 0,
@@ -32,7 +32,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; };
   calls = [];
-  answers = { 'GET /me': [200, ADA], 'GET /me/stats': [200, STATS], 'GET /me/games': [200, { games: [game('1')], next: null }], 'POST /track': [204] };
+  answers = { 'GET /me': [200, ADA], 'GET /me/stats': [200, STATS], 'GET /me/rivals': [200, []], 'GET /me/games': [200, { games: [game('1')], next: null }], 'POST /track': [204] };
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${url.replace('/api', '')}`;
     calls.push({ key, init });
@@ -138,7 +138,7 @@ describe('the stats page', () => {
     expect(screen.getByText(/Waking the scorekeeper/)).toBeTruthy();
     asleep = false;
     await run(4000);
-    expect(screen.getByText('wins in 9 games')).toBeTruthy();
+    expect(screen.getByText('9 games played')).toBeTruthy();
     expect(screen.getByText('against Rival 1 (easy bot)')).toBeTruthy();
   });
 
@@ -149,7 +149,7 @@ describe('the stats page', () => {
     expect(screen.getByText(/cannot reach the scorekeeper/).getAttribute('role')).toBe('alert');
     answers['GET /me/stats'] = [200, STATS];
     await press('Try again');
-    expect(screen.getByText('wins in 9 games')).toBeTruthy();
+    expect(screen.getByText('9 games played')).toBeTruthy();
   });
 
   it('treats an HTML answer as no answer', async () => {

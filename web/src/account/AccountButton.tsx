@@ -1,5 +1,6 @@
 import './account.css';
 import { useState } from 'react';
+import { t } from '../i18n';
 import { go } from '../ui/router';
 import { Avatar } from './Avatar';
 import { useMe } from './me';
@@ -18,7 +19,7 @@ export function AccountButton() {
     <>
       <button type="button" className="link acc-button" onClick={() => (canSignIn ? setOpen(true) : go('/me'))}>
         {user && <Avatar name={user.name} picture={user.picture} size={32} />}
-        {user ? <span className="acc-button-name">{user.name}<span className="sr-only">, my stats</span></span> : canSignIn ? 'Sign in' : 'My stats'}
+        {user ? <span className="acc-button-name">{user.name}<span className="sr-only"> {t('My stats')}</span></span> : canSignIn ? t('Sign in') : t('My stats')}
       </button>
       {open && <SignInDialog onClose={() => setOpen(false)} statsLink />}
     </>

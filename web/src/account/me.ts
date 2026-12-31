@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { api } from './api';
 import type { Me } from './api-types';
+import { keepDaily } from './daily';
 
 interface MeState { me: Me | null; loading: boolean }
 
@@ -41,10 +42,12 @@ export function useMe(): MeState {
 
 export async function signIn(credential: string): Promise<void> {
   put(await api<Me>('/auth/google', { method: 'POST', body: { credential } }));
+  keepDaily(null); // the streak now belongs to somebody else, and the server knows it
 }
 
 export async function signOut(): Promise<void> {
   put(await api<Me>('/auth/logout', { method: 'POST' }));
+  keepDaily(null);
 }
 
 export async function rename(name: string): Promise<void> {
@@ -55,5 +58,6 @@ export async function deleteAccount(): Promise<void> {
   await api<void>('/me', { method: 'DELETE' });
   const { me } = useStore.getState();
   if (me) put({ ...me, user: null });
+  keepDaily(null);
   void loadMe(); // the server gives this browser a new guest id
 }

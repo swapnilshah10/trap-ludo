@@ -6,7 +6,8 @@ import '../../styles/tokens.css';
 import '../../styles/app.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AccountButton, MePage, PrivacyPage, SignInPrompt } from '../index';
+import { AccountButton, DailyPage, MePage, PrivacyPage, SignInPrompt } from '../index';
+import { boardNumber } from '../daily';
 import { FLAGS, installFakes } from './fakeServer';
 
 if (new URLSearchParams(location.search).has('blocked')) {
@@ -15,11 +16,14 @@ if (new URLSearchParams(location.search).has('blocked')) {
   policy.content = "script-src 'self' 'unsafe-inline'";
   document.head.append(policy);
 }
+document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') ?? 'light';
 installFakes();
 
 const back = () => { location.search = ''; };
+const finished = new URLSearchParams(location.search).has('finished') ? { number: boardNumber() + 40, rolls: 23 } : null;
 const PAGES: Record<string, React.ReactNode> = {
   me: <MePage onBack={back} onPlay={back} />,
+  daily: <DailyPage onBack={back} onPlay={back} finished={finished} />,
   privacy: <PrivacyPage onBack={back} />,
   button: (
     <main className="page"><div className="label home">
