@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use accounts::{GameMode, GameRecord, Identity};
 use common::*;
-use engine::{Event, Game, Layout, Move, Phase, Seat};
+use engine::{Event, Game, Layout, Length, Move, Options, Phase, Seat, Traps};
 use serde_json::json;
 use server::{Config, Services};
 
@@ -62,14 +62,15 @@ fn replay(r: &GameRecord) {
     let Some(Event::Turn { seat: first }) = recorded.clone().find(is_turn) else {
         panic!("no first turn");
     };
-    let mut game = Game::new(&seats, *first, Layout::standard());
+    let mut game = Game::with_options(&seats, *first, Layout::standard(), r.options).unwrap();
     let mut again = Vec::new();
     while let Some(event) = recorded.next() {
         let events = match *event {
             Event::Placed { seat } => {
-                let (_, cells, real) = r.markers.iter().find(|m| m.0 == seat).unwrap();
-                game.place(seat, *cells, *real)
+                let (_, cells, real, kind) = r.markers.iter().find(|m| m.0 == seat).unwrap();
+                game.place_trap(seat, *cells, *real, *kind)
             }
+            Event::TimeUp => game.time_up(),
             Event::Rolled { seat, dice } => game.roll(seat, dice),
             Event::Moved {
                 seat, token, die, ..
@@ -84,6 +85,7 @@ fn replay(r: &GameRecord) {
     }
     assert_eq!(again.len(), r.events.len());
     assert_eq!(game.view(None).ranking, r.ranking);
+    assert_eq!(game.view(None).winners, r.winners);
     assert_eq!(game.phase() == Phase::Over, r.finished);
     assert!(r.events.is_sorted_by_key(|e| e.ms));
     assert!(r.ended_at >= r.started_at);
@@ -302,4 +304,69 @@ async fn a_failing_record_does_not_hurt_the_room() {
         c.send(json!({"type": "rematch"})).await;
     }
     play_all(all).await;
+}
+
+/// Whole games with every combination of the room options, some with bots.
+/// Every frame goes through `Client::check_secrets`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn all_options_from_start_to_rematch() {
+    let (services, records) = double();
+    let cfg = Config {
+        blitz_clock: ms(40),
+        ..fast()
+    };
+    let s = start_with(cfg, services).await;
+    let games = (0..16).map(|i| {
+        let s = &s;
+        async move {
+            let options = Options {
+                length: [Length::Normal, Length::Blitz][i & 1],
+                teams: i & 2 != 0,
+                traps: [Traps::Classic, Traps::Mixed][i >> 2 & 1],
+            };
+            let bots: &[&str] = if i < 8 { &[] } else { &["easy", "hard"] };
+            let mut all = vec![s.client().await];
+            all[0].create_with("online", 4, bots, options).await;
+            for _ in 1..4 - bots.len() {
+                let mut c = s.client().await;
+                c.join(&all[0].code()).await;
+                all.push(c);
+            }
+            all[0].send(json!({"type": "start"})).await;
+            let (mut all, first) = play_all(all).await;
+            for c in &mut all {
+                c.send(json!({"type": "rematch"})).await;
+            }
+            let (all, second) = play_all(all).await;
+            let mut wins = [0; 4];
+            for view in [&first[0], &second[0]] {
+                assert_eq!(view.options, options, "a rematch keeps the options");
+                assert_eq!(view.winners.len(), if options.teams { 2 } else { 1 });
+                for &seat in &view.winners {
+                    wins[usize::from(seat)] += 1;
+                }
+            }
+            for mut c in all {
+                let room = c
+                    .room_where(|r| r.players.iter().map(|p| p.wins).eq(wins))
+                    .await;
+                assert_eq!(room.options, options);
+            }
+        }
+    });
+    futures_util::future::join_all(games).await;
+    let records = wait_for(&records, 32).await;
+    for r in &records {
+        replay(r);
+        assert_eq!(r.markers.len(), 4);
+    }
+    let kinds = |traps| {
+        let all = records.iter().filter(move |r| r.options.traps == traps);
+        all.flat_map(|r| r.markers.iter().map(|m| m.3))
+            .collect::<std::collections::HashSet<_>>()
+    };
+    assert_eq!(kinds(Traps::Classic).len(), 1);
+    assert_eq!(kinds(Traps::Mixed).len(), 4);
+    let timed_out = |r: &&GameRecord| r.events.iter().any(|e| e.event == Event::TimeUp);
+    assert!(records.iter().filter(timed_out).count() > 0);
 }

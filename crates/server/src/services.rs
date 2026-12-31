@@ -5,11 +5,14 @@ use std::{
     sync::Arc,
 };
 
-use accounts::{Accounts, GameRecord, Identity};
+use accounts::{Accounts, DailyRun, DailyStatus, GameRecord, Identity};
 use axum::{Router, http::HeaderMap};
+use futures_util::future::BoxFuture;
 
 type Identify = dyn Fn(&HeaderMap) -> Identity + Send + Sync;
 type Record = dyn Fn(GameRecord) + Send + Sync;
+type AskDaily = dyn Fn(Identity, u32) -> BoxFuture<'static, DailyStatus> + Send + Sync;
+type SaveDaily = dyn Fn(DailyRun) + Send + Sync;
 
 #[derive(Clone)]
 pub struct Services {
@@ -17,6 +20,9 @@ pub struct Services {
     pub api: Router,
     pub identify: Arc<Identify>,
     pub record: Arc<Record>,
+    /// Has this person finished this daily board? May be slow.
+    pub daily_status: Arc<AskDaily>,
+    pub save_daily: Arc<SaveDaily>,
 }
 
 impl Services {
@@ -26,6 +32,8 @@ impl Services {
             api: Router::new(),
             identify: Arc::new(|_| Identity::default()),
             record: Arc::new(|_| {}),
+            daily_status: Arc::new(|_, _| Box::pin(async { DailyStatus::Unknown })),
+            save_daily: Arc::new(|_| {}),
         }
     }
 
@@ -35,15 +43,31 @@ impl Services {
             tracing::error!("could not hand over a game record");
         }
     }
+
+    pub(crate) fn save_run(&self, run: DailyRun) {
+        if catch_unwind(AssertUnwindSafe(|| (self.save_daily)(run))).is_err() {
+            tracing::error!("could not hand over a daily run");
+        }
+    }
 }
 
 impl From<&Accounts> for Services {
     fn from(accounts: &Accounts) -> Self {
-        let (a, b) = (accounts.clone(), accounts.clone());
+        let (a, b, c, d) = (
+            accounts.clone(),
+            accounts.clone(),
+            accounts.clone(),
+            accounts.clone(),
+        );
         Self {
             api: accounts.router(),
             identify: Arc::new(move |headers| a.identify(headers)),
             record: Arc::new(move |game| b.record(game)),
+            daily_status: Arc::new(move |who, number| {
+                let accounts = c.clone();
+                Box::pin(async move { accounts.daily_status(&who, number).await })
+            }),
+            save_daily: Arc::new(move |run| d.save_daily(run)),
         }
     }
 }

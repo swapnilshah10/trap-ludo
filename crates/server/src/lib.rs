@@ -6,6 +6,7 @@ mod hub;
 mod limit;
 pub mod proto;
 mod room;
+mod runs;
 mod services;
 mod text;
 mod web;
@@ -17,7 +18,7 @@ use axum::{Json, Router, extract::State, middleware::map_response, routing::get}
 use tokio::{net::TcpListener, sync::watch};
 use tower_http::compression::CompressionLayer;
 
-pub use config::Config;
+pub use config::{Config, Seed};
 pub use hub::CLOSE_REPLACED;
 use hub::Hub;
 pub use services::Services;

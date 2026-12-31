@@ -10,6 +10,8 @@ use crate::old_medium;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Player {
     Bot(Level),
+    /// Medium that does not know about the options of the game.
+    Plain,
     /// Medium of the first version.
     OldMedium,
     /// A simulated beginner. See `casual_move`.
@@ -19,11 +21,12 @@ pub enum Player {
 }
 
 impl Player {
-    pub const NAMES: [(&'static str, Self); 6] = [
+    pub const NAMES: [(&'static str, Self); 7] = [
         ("easy", Self::Bot(Level::Easy)),
         ("medium", Self::Bot(Level::Medium)),
         ("hard", Self::Bot(Level::Hard)),
         ("old-medium", Self::OldMedium),
+        ("plain", Self::Plain),
         ("casual", Self::Casual),
         ("random", Self::Random),
     ];
@@ -42,6 +45,7 @@ impl Player {
     pub fn place<R: Rng>(self, view: &GameView, seat: Seat, rng: &mut R) -> ([Cell; 3], u8) {
         match self {
             Self::Bot(level) => bot::choose_markers(view, seat, level, rng),
+            Self::Plain => bot::choose_markers(&classic(view), seat, Level::Medium, rng),
             Self::OldMedium => old_medium::place(view, seat, rng),
             Self::Casual | Self::Random => {
                 let picked: Vec<Cell> = view
@@ -58,10 +62,18 @@ impl Player {
     pub fn play<R: Rng>(self, view: &GameView, seat: Seat, rng: &mut R) -> Move {
         match self {
             Self::Bot(level) => bot::choose_move(view, seat, level, rng),
+            Self::Plain => bot::choose_move(&classic(view), seat, Level::Medium, rng),
             Self::OldMedium => old_medium::play(view, seat, rng),
             Self::Casual => casual_move(view, seat, rng),
             Self::Random => *view.legal.choose(rng).expect("a legal move"),
         }
+    }
+}
+
+fn classic(view: &GameView) -> GameView {
+    GameView {
+        options: engine::Options::default(),
+        ..view.clone()
     }
 }
 
@@ -79,6 +91,8 @@ fn casual_move<R: Rng>(view: &GameView, seat: Seat, rng: &mut R) -> Move {
         .iter()
         .find(|s| s.seat == seat)
         .expect("own seat");
+    let teams = view.options.teams;
+    let same_side = |a: Seat, b: Seat| a == b || (teams && a % 2 == b % 2);
     let rank = |mv: &Move| -> (u8, i8, u8, Progress) {
         let from = mine.tokens[usize::from(mv.token)];
         let pips = dice[usize::from(mv.die)];
@@ -92,13 +106,14 @@ fn casual_move<R: Rng>(view: &GameView, seat: Seat, rng: &mut R) -> Move {
         let captures = cell.is_some_and(|c| {
             !view.layout.is_safe(c)
                 && view.seats.iter().any(|s| {
-                    s.seat != seat && s.tokens.iter().any(|&t| cell_of(s.seat, t) == Some(c))
+                    !same_side(s.seat, seat)
+                        && s.tokens.iter().any(|&t| cell_of(s.seat, t) == Some(c))
                 })
         });
         let marked = view
             .markers
             .iter()
-            .any(|m| m.owner != seat && Some(m.cell) == cell);
+            .any(|m| !same_side(m.owner, seat) && Some(m.cell) == cell);
         let class = match () {
             () if to == HOME => 5,
             () if captures => 4,

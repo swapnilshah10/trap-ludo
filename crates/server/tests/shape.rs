@@ -1,7 +1,7 @@
 //! The JSON shape of every message, against web/src/net/protocol.ts.
 
 use bot::Level;
-use engine::{Event, Game, Layout, Move};
+use engine::{Event, Game, Layout, Length, Move, Options, TrapKind, Traps};
 use serde_json::{Value, json};
 use server::proto::*;
 
@@ -27,8 +27,45 @@ fn client_messages() {
             name: "A".into(),
             names: None,
             bots: vec![Level::Easy, Level::Hard],
+            options: None,
         },
     );
+    client(
+        json!({"type": "create", "mode": "online", "players": 4, "name": "A", "bots": [],
+            "options": {"length": "blitz", "teams": true, "traps": "mixed"}}),
+        ClientMsg::Create {
+            mode: RoomMode::Online,
+            players: 4,
+            name: "A".into(),
+            names: None,
+            bots: vec![],
+            options: Some(Options {
+                length: Length::Blitz,
+                teams: true,
+                traps: Traps::Mixed,
+            }),
+        },
+    );
+    client(
+        json!({"type": "daily", "name": "A"}),
+        ClientMsg::Daily { name: "A".into() },
+    );
+    for (name, kind) in [
+        ("home", TrapKind::Home),
+        ("freeze", TrapKind::Freeze),
+        ("swap", TrapKind::Swap),
+        ("steal", TrapKind::Steal),
+    ] {
+        client(
+            json!({"type": "place", "cells": [3, 4, 5], "real": 1, "trap": name}),
+            ClientMsg::Place {
+                seat: None,
+                cells: [3, 4, 5],
+                real: 1,
+                trap: Some(kind),
+            },
+        );
+    }
     client(
         json!({"type": "create", "mode": "local", "players": 2, "name": "A", "names": ["A", "B"], "bots": []}),
         ClientMsg::Create {
@@ -37,6 +74,7 @@ fn client_messages() {
             name: "A".into(),
             names: Some(vec!["A".into(), "B".into()]),
             bots: vec![],
+            options: None,
         },
     );
     client(
@@ -53,6 +91,10 @@ fn client_messages() {
             key: "k".into(),
         },
     );
+    client(
+        json!({"type": "swap_seats", "a": 0, "b": 2}),
+        ClientMsg::SwapSeats { a: 0, b: 2 },
+    );
     client(json!({"type": "leave"}), ClientMsg::Leave);
     client(json!({"type": "start"}), ClientMsg::Start);
     client(
@@ -61,6 +103,7 @@ fn client_messages() {
             seat: None,
             cells: [5, 7, 9],
             real: 1,
+            trap: None,
         },
     );
     client(
@@ -69,6 +112,7 @@ fn client_messages() {
             seat: Some(2),
             cells: [5, 7, 9],
             real: 1,
+            trap: None,
         },
     );
     client(json!({"type": "roll"}), ClientMsg::Roll { seat: None });
@@ -129,6 +173,8 @@ fn room() -> (RoomInfo, Value) {
         mode: RoomMode::Online,
         host: 0,
         started: false,
+        options: Options::default(),
+        daily: Some(3),
         players,
     };
     let player = |seat: u8, kind: &str, level: Value| {
@@ -139,7 +185,8 @@ fn room() -> (RoomInfo, Value) {
         })
     };
     let json = json!({
-        "code": "ABCDE", "mode": "online", "host": 0, "started": false,
+        "code": "ABCDE", "mode": "online", "host": 0, "started": false, "daily": 3,
+        "options": {"length": "normal", "teams": false, "traps": "classic"},
         "players": [
             player(0, "human", Value::Null),
             player(1, "bot", json!("medium")),
@@ -214,6 +261,9 @@ fn server_messages() {
         (ErrorCode::BadDice, "bad_dice"),
         (ErrorCode::IllegalMove, "illegal_move"),
         (ErrorCode::UnknownSeat, "unknown_seat"),
+        (ErrorCode::BadOptions, "bad_options"),
+        (ErrorCode::AlreadyPlayed, "already_played"),
+        (ErrorCode::DailyOff, "daily_off"),
     ];
     for (code, name) in codes {
         server(
@@ -241,11 +291,13 @@ fn update_message() {
         events,
         view: game.view(Some(0)),
         ms_left: Some(900),
+        clock_ms: Some(0),
     };
     let json = serde_json::to_value(&update).unwrap();
     assert_eq!(json["type"], "update");
     assert_eq!(json["seq"], 7);
     assert_eq!(json["ms_left"], 900);
+    assert_eq!(json["clock_ms"], 0);
     assert_eq!(
         json["events"],
         json!([{"type": "rolled", "seat": 0, "dice": [2, 6]}])
@@ -281,6 +333,9 @@ fn update_message() {
         events: game.play(0, Move { token: 0, die: 0 }).unwrap(),
         view: game.view(None),
         ms_left: None,
+        clock_ms: None,
     };
-    assert_eq!(serde_json::to_value(&none).unwrap()["ms_left"], Value::Null);
+    let json = serde_json::to_value(&none).unwrap();
+    assert_eq!(json["ms_left"], Value::Null);
+    assert_eq!(json["clock_ms"], Value::Null);
 }

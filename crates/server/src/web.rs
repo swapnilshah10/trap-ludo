@@ -14,14 +14,16 @@ use tower_http::services::{ServeDir, ServeFile};
 
 use crate::hub::Hub;
 
-/// Only this site, plus what Google sign-in needs. React sets inline styles, and
-/// Vite puts small images into the bundle as `data:`.
+/// Only this site, plus what Google sign-in needs. React sets inline styles, Vite
+/// puts small images into the bundle as `data:`, the share card is a `blob:`
+/// image, and the offline game is WebAssembly (which does not allow `eval`).
 const CSP: &str = "default-src 'self'; \
-    script-src 'self' https://accounts.google.com/gsi/; \
+    script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/; \
     style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; \
-    img-src 'self' data: https://*.googleusercontent.com; \
+    img-src 'self' data: blob: https://*.googleusercontent.com; \
     connect-src 'self' https://accounts.google.com/gsi/; \
     frame-src https://accounts.google.com/gsi/; \
+    worker-src 'self'; manifest-src 'self'; \
     object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
 pub async fn security_headers(mut res: Response) -> Response {
@@ -65,15 +67,17 @@ pub async fn serve(State(hub): State<std::sync::Arc<Hub>>, req: Request) -> Resp
         is_page = true;
     }
 
-    let cache =
-        if !(res.status().is_success() || res.status() == StatusCode::NOT_MODIFIED) || is_page {
-            "no-cache"
-        } else if path.starts_with("/assets/") {
-            // Vite puts a content hash in these names.
-            "public, max-age=31536000, immutable"
-        } else {
-            "public, max-age=3600"
-        };
+    let cache = if !(res.status().is_success() || res.status() == StatusCode::NOT_MODIFIED)
+        || is_page
+        || controls_updates(&path)
+    {
+        "no-cache"
+    } else if path.starts_with("/assets/") {
+        // Vite puts a content hash in these names.
+        "public, max-age=31536000, immutable"
+    } else {
+        "public, max-age=3600"
+    };
     res.headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     res
@@ -87,6 +91,11 @@ where
         Ok(res) => res.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
+}
+
+/// An old copy of these would keep an installed app on an old version.
+fn controls_updates(path: &str) -> bool {
+    matches!(path, "/sw.js" | "/manifest.json") || path.ends_with(".webmanifest")
 }
 
 /// A missing script or image must be a 404, not the HTML page.

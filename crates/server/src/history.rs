@@ -3,7 +3,7 @@
 use std::time::SystemTime;
 
 use accounts::{GameMode, GameRecord, Identity, PlayerRecord, TimedEvent};
-use engine::{Cell, Event, Game, Phase, Seat};
+use engine::{Cell, Event, Game, Phase, Seat, TrapKind};
 use tokio::time::Instant;
 
 pub struct History {
@@ -13,7 +13,7 @@ pub struct History {
     started: Instant,
     /// In the order of the room's slots.
     players: Vec<PlayerRecord>,
-    markers: Vec<(Seat, [Cell; 3], u8)>,
+    markers: Vec<(Seat, [Cell; 3], u8, TrapKind)>,
     events: Vec<TimedEvent>,
     /// The current turn is already counted as an autopilot turn.
     turn_counted: bool,
@@ -60,7 +60,12 @@ impl History {
                 let own: Vec<_> = view.markers.iter().filter(|m| m.owner == p.seat).collect();
                 let cells = own.iter().map(|m| m.cell).collect::<Vec<_>>();
                 let real = own.iter().position(|m| m.real == Some(true))?;
-                Some((p.seat, cells.try_into().ok()?, u8::try_from(real).ok()?))
+                Some((
+                    p.seat,
+                    cells.try_into().ok()?,
+                    u8::try_from(real).ok()?,
+                    own[real].kind.unwrap_or_default(),
+                ))
             })
             .collect();
     }
@@ -93,6 +98,7 @@ impl History {
                 p.left_early = true;
             }
         }
+        let view = game.view(None);
         GameRecord {
             mode: self.mode,
             game_no: self.game_no,
@@ -103,7 +109,9 @@ impl History {
             players: self.players,
             markers: self.markers,
             events: self.events,
-            ranking: game.view(None).ranking,
+            ranking: view.ranking,
+            options: view.options,
+            winners: view.winners,
         }
     }
 }

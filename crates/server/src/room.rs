@@ -6,7 +6,10 @@ use std::{collections::VecDeque, future::pending, sync::Arc, time::Duration};
 
 use accounts::{GameMode, Identity, PlayerRecord};
 use bot::Level;
-use engine::{Event, Game, Layout, Move, Phase, RuleError, Seat, seats_for};
+use engine::{
+    Daily, Event, Game, Layout, Length, Move, Options, Phase, RuleError, Seat, TrapKind, Traps,
+    seats_for,
+};
 use rand::{Rng, seq::IndexedRandom};
 use subtle::ConstantTimeEq;
 use tokio::{
@@ -23,9 +26,16 @@ use crate::{
         CHAT_KEEP, ChatLine, ClientMsg, ErrorCode, Player, PlayerKind, RoomInfo, RoomMode,
         ServerMsg,
     },
+    runs::{Opening, Progress, RunId},
     text::{clean_chat, clean_name},
 };
 
+const ALL_TRAPS: [TrapKind; 4] = [
+    TrapKind::Home,
+    TrapKind::Freeze,
+    TrapKind::Swap,
+    TrapKind::Steal,
+];
 const TIMEOUTS_BEFORE_AUTOPILOT: u8 = 2;
 /// Plays for absent humans and fills open seats.
 const STAND_IN: Level = Level::Medium;
@@ -63,6 +73,8 @@ pub struct NewRoom {
     seats: &'static [Seat],
     humans: Vec<String>,
     bots: Vec<Level>,
+    options: Options,
+    daily: Option<(Daily, Opening)>,
 }
 
 impl NewRoom {
@@ -72,11 +84,17 @@ impl NewRoom {
         name: &str,
         names: &[String],
         bots: Vec<Level>,
+        options: Options,
     ) -> Result<Self, ErrorCode> {
         if !(2..=4).contains(&players) || bots.len() >= usize::from(players) {
             return Err(ErrorCode::BadMessage);
         }
+        if options.teams && players != 4 {
+            return Err(ErrorCode::BadOptions);
+        }
         let humans = match mode {
+            // That has its own message.
+            RoomMode::Daily => return Err(ErrorCode::BadMessage),
             RoomMode::Online => vec![clean_name(name).unwrap_or_else(|| "Player".into())],
             RoomMode::Local => (0..usize::from(players) - bots.len())
                 .map(|i| {
@@ -93,7 +111,24 @@ impl NewRoom {
             seats: seats_for(players),
             humans,
             bots,
+            options,
+            daily: None,
         })
+    }
+
+    pub fn daily(board: Daily, run: Opening) -> Self {
+        Self {
+            mode: RoomMode::Daily,
+            seats: &[0],
+            humans: vec![run.name.clone()],
+            bots: Vec::new(),
+            options: Options::default(),
+            daily: Some((board, run)),
+        }
+    }
+
+    pub fn is_daily(&self) -> bool {
+        self.daily.is_some()
     }
 }
 
@@ -106,6 +141,8 @@ enum Kind {
 
 struct Slot {
     seat: Seat,
+    /// Another number for everybody who takes a seat.
+    person: u64,
     name: String,
     kind: Kind,
     /// The seat's secret. In local mode only the first slot has one, and that
@@ -132,6 +169,7 @@ impl Slot {
     fn new(seat: Seat, name: String, kind: Kind) -> Self {
         Self {
             seat,
+            person: 0,
             name,
             kind,
             key: None,
@@ -149,6 +187,10 @@ impl Slot {
         }
     }
 
+    fn is_bot(&self) -> bool {
+        matches!(self.kind, Kind::Bot(_))
+    }
+
     fn is_human(&self) -> bool {
         self.kind == Kind::Human
     }
@@ -163,11 +205,33 @@ impl Slot {
     }
 }
 
+/// The game clock of blitz.
+#[derive(Clone, Copy)]
+enum Clock {
+    Off,
+    /// Starts when all markers are placed.
+    Waiting(Duration),
+    Running(Instant),
+    /// The game waits for its only player.
+    Paused(Duration),
+    /// Zero in the last round, or what was left at the end of the game.
+    Stopped(Duration),
+}
+
+/// The run that a daily room plays.
+struct DailyGame {
+    id: RunId,
+    board: Daily,
+    progress: Progress,
+}
+
 pub struct Room {
     hub: Arc<Hub>,
     code: String,
     rx: mpsc::Receiver<Cmd>,
     mode: RoomMode,
+    options: Options,
+    daily: Option<DailyGame>,
     host: Seat,
     slots: Vec<Slot>,
     game: Option<Game>,
@@ -175,9 +239,11 @@ pub struct Room {
     history: Option<History>,
     games_played: usize,
     seq: u64,
-    /// The last `CHAT_KEEP` lines, oldest first.
-    chat: VecDeque<ChatLine>,
+    /// The last `CHAT_KEEP` lines, oldest first, with the `person` who wrote each.
+    chat: VecDeque<(u64, ChatLine)>,
+    next_person: u64,
     next_chat_id: u64,
+    clock: Clock,
     /// When the next bot action is due.
     bot_at: Option<Instant>,
     /// When the server acts for a human who did not.
@@ -214,7 +280,18 @@ impl Room {
                 }
             })
             .collect();
-        slots[0].key = Some(random_key());
+        let (daily, key) = match new.daily {
+            None => (None, random_key()),
+            Some((board, run)) => {
+                let game = DailyGame {
+                    id: run.id,
+                    board,
+                    progress: run.progress,
+                };
+                (Some(game), run.key)
+            }
+        };
+        slots[0].key = Some(key);
         slots[0].identity = conn.identity.clone();
         slots[0].conn = Some(conn);
         Self {
@@ -222,6 +299,8 @@ impl Room {
             code,
             rx,
             mode: new.mode,
+            options: new.options,
+            daily,
             host: slots[0].seat,
             slots,
             game: None,
@@ -229,7 +308,9 @@ impl Room {
             games_played: 0,
             seq: 0,
             chat: VecDeque::new(),
+            next_person: 1,
             next_chat_id: 1,
+            clock: Clock::Off,
             bot_at: None,
             deadline: None,
             empty_since: None,
@@ -240,8 +321,8 @@ impl Room {
 
     pub async fn run(mut self) {
         tracing::info!(room = %self.code, mode = ?self.mode, "room opened");
-        // Nobody else can join a local room, so there is no lobby to wait in.
-        if self.mode == RoomMode::Local {
+        // Nobody else can join other rooms, so there is no lobby to wait in.
+        if self.mode != RoomMode::Online {
             self.new_game();
         }
         self.greet(0);
@@ -292,6 +373,15 @@ impl Room {
         only.filter(|_| self.mode == RoomMode::Online)
     }
 
+    /// The player for whom the whole game waits: the only human online, or the
+    /// one connection of a local or daily room.
+    fn owner(&self) -> Option<usize> {
+        match self.mode {
+            RoomMode::Online => self.solo_human(),
+            RoomMode::Local | RoomMode::Daily => Some(0),
+        }
+    }
+
     // ---- commands ----
 
     fn on_cmd(&mut self, cmd: Cmd) {
@@ -323,7 +413,7 @@ impl Room {
                 if let Some(i) = self.slot_of_conn(conn_id) {
                     self.detach(i);
                     self.broadcast_room(None);
-                    if self.solo_human().is_some() {
+                    if self.owner().is_some() {
                         self.schedule(Duration::ZERO); // pauses the game
                     }
                 }
@@ -340,12 +430,19 @@ impl Room {
                 self.leave(i);
                 Ok(())
             }
+            ClientMsg::SwapSeats { a, b } => self.swap_seats(i, a, b),
             ClientMsg::Start => self.start(i),
-            ClientMsg::Place { seat, cells, real } => {
-                self.act(i, seat, |game, seat| game.place(seat, cells, real))
-            }
+            ClientMsg::Place {
+                seat,
+                cells,
+                real,
+                trap,
+            } => self.act(i, seat, |game, seat| {
+                game.place_trap(seat, cells, real, trap.unwrap_or_default())
+            }),
             ClientMsg::Roll { seat } => {
-                self.act(i, seat, |game, seat| game.roll(seat, random_dice()))
+                let dice = self.next_dice();
+                self.act(i, seat, |game, seat| game.roll(seat, dice))
             }
             ClientMsg::Move { seat, token, die } => {
                 self.act(i, seat, |game, seat| game.play(seat, Move { token, die }))
@@ -363,6 +460,7 @@ impl Room {
                 Ok(())
             }
             ClientMsg::Chat { text } => self.say(i, &text),
+            ClientMsg::Rematch if self.mode == RoomMode::Daily => Err(ErrorCode::AlreadyPlayed),
             ClientMsg::Rematch => {
                 if self.phase() != Some(Phase::Over) {
                     return Err(ErrorCode::WrongPhase);
@@ -375,6 +473,7 @@ impl Room {
             }
             // The connection handles these itself.
             ClientMsg::Create { .. }
+            | ClientMsg::Daily { .. }
             | ClientMsg::Join { .. }
             | ClientMsg::Resume { .. }
             | ClientMsg::Ping => Ok(()),
@@ -382,7 +481,7 @@ impl Room {
     }
 
     fn say(&mut self, i: usize, text: &str) -> Result<(), ErrorCode> {
-        if self.mode == RoomMode::Local {
+        if self.mode != RoomMode::Online {
             return Err(ErrorCode::BadMessage);
         }
         let text = clean_chat(text).ok_or(ErrorCode::BadMessage)?;
@@ -394,6 +493,7 @@ impl Room {
         if !limit.take(Instant::now()) {
             return Err(ErrorCode::RateLimited);
         }
+        let person = slot.person;
         let line = ChatLine {
             id: self.next_chat_id,
             seat: slot.seat,
@@ -404,7 +504,7 @@ impl Room {
         if self.chat.len() == CHAT_KEEP {
             self.chat.pop_front();
         }
-        self.chat.push_back(line.clone());
+        self.chat.push_back((person, line.clone()));
         self.broadcast(&ServerMsg::Chat { line }, None);
         Ok(())
     }
@@ -418,13 +518,18 @@ impl Room {
         if self.game.is_some() {
             return Err(ErrorCode::AlreadyStarted);
         }
-        let i = self
-            .slots
-            .iter()
-            .position(|s| s.kind == Kind::Open)
+        let open = |s: &Slot| s.kind == Kind::Open;
+        // In teams, the host plays with the first friend who comes.
+        let partner = self
+            .slot_of_seat((self.host + 2) % 4)
+            .filter(|&i| self.options.teams && open(&self.slots[i]));
+        let i = partner
+            .or_else(|| self.slots.iter().position(open))
             .ok_or(ErrorCode::RoomFull)?;
         let name = clean_name(name).unwrap_or_else(|| "Player".into());
         let mut slot = Slot::new(self.slots[i].seat, name, Kind::Human);
+        slot.person = self.next_person;
+        self.next_person += 1;
         slot.key = Some(random_key());
         slot.identity = conn.identity.clone();
         self.slots[i] = slot;
@@ -459,6 +564,9 @@ impl Room {
             if let Some(history) = &mut self.history {
                 history.identified(i, &conn.identity);
             }
+            if let Some(daily) = &self.daily {
+                self.hub.runs.identify(daily.id, &conn.identity);
+            }
         }
         let was_autopilot = std::mem::take(&mut self.slots[i].autopilot);
         if was_autopilot {
@@ -466,7 +574,7 @@ impl Room {
             self.hand_back(i);
         }
         self.attach(i, conn);
-        if self.solo_human().is_some() {
+        if self.owner().is_some() {
             self.schedule(Duration::ZERO); // goes on after a pause
         }
         Ok(())
@@ -499,11 +607,11 @@ impl Room {
         }
         let seat = self.slots[i].seat;
         self.slots[i] = if self.game.is_some() {
-            Slot::new(seat, BOT_NAMES[i].into(), Kind::Bot(STAND_IN))
+            Slot::new(seat, self.bot_name(i), Kind::Bot(STAND_IN))
         } else {
             Slot::new(seat, String::new(), Kind::Open)
         };
-        if self.mode == RoomMode::Local || !self.slots.iter().any(Slot::is_human) {
+        if self.mode != RoomMode::Online || !self.slots.iter().any(Slot::is_human) {
             self.closing = true;
             return;
         }
@@ -548,20 +656,82 @@ impl Room {
 
     // ---- game flow ----
 
+    /// Everything of the two seats changes places, except the seat number.
+    fn swap_seats(&mut self, i: usize, a: Seat, b: Seat) -> Result<(), ErrorCode> {
+        // Not `already_started`: that tells a client that it cannot come in.
+        if self.game.is_some() {
+            return Err(ErrorCode::WrongPhase);
+        }
+        let (Some(x), Some(y)) = (self.slot_of_seat(a), self.slot_of_seat(b)) else {
+            return Err(ErrorCode::UnknownSeat);
+        };
+        if x == y {
+            return Err(ErrorCode::BadMessage);
+        }
+        let to_open = |own: usize, other: usize| own == i && self.slots[other].kind == Kind::Open;
+        if self.slots[i].seat != self.host && !to_open(x, y) && !to_open(y, x) {
+            return Err(ErrorCode::NotHost);
+        }
+        let host = self.slot_of_seat(self.host).map(|h| self.slots[h].person);
+        self.slots.swap(x, y);
+        self.slots[x].seat = a;
+        self.slots[y].seat = b;
+        let mut moved_lines = false;
+        for slot in [&self.slots[x], &self.slots[y]] {
+            if !slot.is_human() {
+                continue;
+            }
+            if Some(slot.person) == host {
+                self.host = slot.seat;
+            }
+            for (_, line) in self.chat.iter_mut().filter(|(p, _)| *p == slot.person) {
+                line.seat = slot.seat;
+                moved_lines = true;
+            }
+        }
+        for (i, slot) in self.slots.iter().enumerate() {
+            if i == x || i == y {
+                self.greet(i);
+            } else if let Some(conn) = slot.conn.as_ref().filter(|_| moved_lines) {
+                conn.send(&self.chat_log());
+            }
+        }
+        self.broadcast_room(None);
+        Ok(())
+    }
+
+    fn chat_log(&self) -> ServerMsg {
+        let lines = self.chat.iter().map(|(_, line)| line.clone()).collect();
+        ServerMsg::ChatLog { lines }
+    }
+
+    /// Bots can have changed seats, so the name of this seat may be in use.
+    fn bot_name(&self, i: usize) -> String {
+        let used = |name: &&str| self.slots.iter().any(|s| s.is_bot() && s.name == *name);
+        let mut names = BOT_NAMES
+            .iter()
+            .copied()
+            .cycle()
+            .skip(i)
+            .take(BOT_NAMES.len());
+        names.find(|n| !used(n)).unwrap_or(BOT_NAMES[i]).into()
+    }
+
     fn start(&mut self, i: usize) -> Result<(), ErrorCode> {
         if self.game.is_some() {
-            // A local game starts by itself, so this is not worth an error.
+            // These games start by themselves, so this is not worth an error.
             return match self.mode {
-                RoomMode::Local => Ok(()),
+                RoomMode::Local | RoomMode::Daily => Ok(()),
                 RoomMode::Online => Err(ErrorCode::AlreadyStarted),
             };
         }
         if self.slots[i].seat != self.host {
             return Err(ErrorCode::NotHost);
         }
-        for (i, slot) in self.slots.iter_mut().enumerate() {
-            if slot.kind == Kind::Open {
-                *slot = Slot::new(slot.seat, BOT_NAMES[i].into(), Kind::Bot(STAND_IN));
+        for i in 0..self.slots.len() {
+            if self.slots[i].kind == Kind::Open {
+                let name = self.bot_name(i);
+                self.slots[i] = Slot::new(self.slots[i].seat, name, Kind::Bot(STAND_IN));
             }
         }
         self.new_game();
@@ -574,7 +744,22 @@ impl Room {
         let seats: Vec<Seat> = self.slots.iter().map(|s| s.seat).collect();
         let first = seats[self.games_played % seats.len()];
         self.games_played += 1;
-        self.game = Some(Game::new(&seats, first, Layout::standard()));
+        let game = match &self.daily {
+            Some(daily) => replay(daily),
+            None => Game::with_options(&seats, first, Layout::standard(), self.options),
+        };
+        match game {
+            Ok(game) => self.game = Some(game),
+            Err(e) => {
+                tracing::error!(room = %self.code, error = ?e, "could not start, closing room");
+                self.closing = true;
+                return;
+            }
+        }
+        self.clock = match self.options.length {
+            Length::Blitz => Clock::Waiting(self.cfg().blitz_clock),
+            Length::Normal => Clock::Off,
+        };
         let timed = self.mode == RoomMode::Online && self.solo_human().is_none();
         for slot in &mut self.slots {
             slot.autopilot = slot.absent && timed;
@@ -582,10 +767,10 @@ impl Room {
             slot.covered = false;
             slot.wants_rematch = false;
         }
-        self.history = Some(self.new_history());
+        self.history = (self.mode != RoomMode::Daily).then(|| self.new_history());
         self.finished_at = None;
         self.bot_at = None;
-        self.deadline = timed.then(|| Instant::now() + self.cfg().place);
+        self.deadline = timed.then(|| Instant::now() + self.place_time());
         self.schedule(Duration::ZERO);
         tracing::info!(room = %self.code, game = self.games_played, "game started");
     }
@@ -593,7 +778,7 @@ impl Room {
     fn new_history(&self) -> History {
         let mode = match self.mode {
             RoomMode::Online => GameMode::Online,
-            RoomMode::Local => GameMode::Local,
+            RoomMode::Local | RoomMode::Daily => GameMode::Local,
         };
         let players = self
             .slots
@@ -644,7 +829,7 @@ impl Room {
         action: impl FnOnce(&mut Game, Seat) -> Result<Vec<Event>, RuleError>,
     ) -> Result<(), ErrorCode> {
         let i = match self.mode {
-            RoomMode::Online => i,
+            RoomMode::Online | RoomMode::Daily => i,
             RoomMode::Local => seat
                 .and_then(|seat| self.slot_of_seat(seat))
                 .filter(|&i| self.slots[i].is_human())
@@ -691,15 +876,38 @@ impl Room {
         if let (Some(history), Some(game)) = (&mut self.history, &self.game) {
             history.add(game, &events);
         }
+        if let Some(daily) = &mut self.daily {
+            daily
+                .progress
+                .moves
+                .extend(events.iter().filter_map(|e| match *e {
+                    Event::Moved { token, die, .. } => Some(Move { token, die }),
+                    _ => None,
+                }));
+            daily.progress.rolls = self.game.as_ref().map_or(0, Game::rolls_total);
+        }
+        if let Clock::Waiting(time) = self.clock
+            && events.contains(&Event::PlacementDone)
+        {
+            self.clock = Clock::Running(Instant::now() + time);
+        }
+        if self.phase() == Some(Phase::Over)
+            && let Some(left) = self.clock_left()
+        {
+            self.clock = Clock::Stopped(left);
+        }
         let anim = animation_time(&events) * self.cfg().anim_percent / 100;
         self.schedule(anim);
-        let winner = events.iter().find_map(|e| match e {
-            Event::Won { seat } => self.slot_of_seat(*seat),
+        let winners = events.iter().find_map(|e| match e {
+            Event::Won { seats, .. } => Some(seats.clone()),
             _ => None,
         });
         self.broadcast_update(events);
-        if let Some(i) = winner {
-            self.slots[i].wins += 1;
+        if let Some(winners) = winners {
+            for slot in &mut self.slots {
+                slot.wins += u32::from(winners.contains(&slot.seat));
+            }
+            self.finish_daily();
             self.finished_at = Some(Instant::now());
             tracing::info!(room = %self.code, updates = self.seq, "game finished");
             self.broadcast_room(None);
@@ -707,13 +915,82 @@ impl Room {
         }
     }
 
+    fn finish_daily(&self) {
+        if let (Some(daily), Some(game)) = (&self.daily, &self.game) {
+            self.hub
+                .finish_run(daily.id, daily.board.number(), game.rolls_total());
+        }
+    }
+
+    /// Blitz: the last round begins. The step under way keeps its time.
+    fn time_up(&mut self) {
+        self.clock = Clock::Stopped(Duration::ZERO);
+        let Some(game) = &mut self.game else { return };
+        let events = game.time_up().unwrap_or_default();
+        if events.is_empty() {
+            return;
+        }
+        if let (Some(history), Some(game)) = (&mut self.history, &self.game) {
+            history.add(game, &events);
+        }
+        self.broadcast_update(events);
+    }
+
+    fn clock_left(&self) -> Option<Duration> {
+        match self.clock {
+            Clock::Off => None,
+            Clock::Running(end) => Some(end.saturating_duration_since(Instant::now())),
+            Clock::Waiting(left) | Clock::Paused(left) | Clock::Stopped(left) => Some(left),
+        }
+    }
+
+    fn is_blitz(&self) -> bool {
+        self.options.length == Length::Blitz
+    }
+
+    fn place_time(&self) -> Duration {
+        if self.is_blitz() {
+            self.cfg().blitz_place
+        } else {
+            self.cfg().place
+        }
+    }
+
+    fn turn_time(&self) -> Duration {
+        if self.is_blitz() {
+            self.cfg().blitz_turn
+        } else {
+            self.cfg().turn
+        }
+    }
+
+    fn bot_delay(&self, normal: Duration) -> Duration {
+        if self.is_blitz() {
+            normal * self.cfg().blitz_bot_percent / 100
+        } else {
+            normal
+        }
+    }
+
+    fn next_dice(&self) -> [u8; 2] {
+        match (&self.daily, &self.game) {
+            (Some(daily), Some(game)) => daily.board.dice(game.rolls_total()),
+            _ => random_dice(),
+        }
+    }
+
     /// Sets the timers for the step that begins now.
     fn schedule(&mut self, anim: Duration) {
         let solo = self.solo_human();
-        let paused = solo.is_some_and(|i| self.slots[i].conn.is_none());
+        let paused = self.owner().is_some_and(|i| self.slots[i].conn.is_none());
         let timed = self.mode == RoomMode::Online && solo.is_none();
         let Some(game) = &self.game else { return };
         let now = Instant::now();
+        self.clock = match self.clock {
+            Clock::Running(end) if paused => Clock::Paused(end.saturating_duration_since(now)),
+            Clock::Paused(left) if !paused => Clock::Running(now + left),
+            clock => clock,
+        };
         let phase = game.phase();
         if phase != Phase::Moving {
             for slot in &mut self.slots {
@@ -726,7 +1003,9 @@ impl Room {
                     .slots
                     .iter()
                     .any(|s| s.played_by().is_some() && !game.has_placed(s.seat));
-                let at = self.bot_at.unwrap_or(now + self.cfg().bot_place_delay);
+                let at = self
+                    .bot_at
+                    .unwrap_or(now + self.bot_delay(self.cfg().bot_place_delay));
                 // The placement deadline is set once, when the game starts.
                 (waiting.then_some(at), self.deadline.filter(|_| timed))
             }
@@ -742,8 +1021,8 @@ impl Room {
                     self.cfg().bot_move_delay
                 };
                 (
-                    by_bot.then_some(now + anim + delay),
-                    (timed && !by_bot).then_some(now + anim + self.cfg().turn),
+                    by_bot.then_some(now + anim + self.bot_delay(delay)),
+                    (timed && !by_bot).then_some(now + anim + self.turn_time()),
                 )
             }
             Phase::Over => (None, None),
@@ -766,7 +1045,11 @@ impl Room {
             self.bot_at,
             self.deadline,
             grace,
-            self.empty_since.map(|t| t + cfg.idle_room),
+            self.empty_since.map(|t| t + self.idle_time()),
+            match self.clock {
+                Clock::Running(end) => Some(end),
+                _ => None,
+            },
             self.finished_at.map(|t| t + cfg.finished_room),
         ]
         .into_iter()
@@ -774,12 +1057,24 @@ impl Room {
         .min()
     }
 
+    fn idle_time(&self) -> Duration {
+        match self.mode {
+            RoomMode::Daily => self.cfg().daily_idle,
+            _ => self.cfg().idle_room,
+        }
+    }
+
     fn on_timer(&mut self, now: Instant) {
         let due = |t: Option<Instant>| t.is_some_and(|t| t <= now);
-        let (idle, finished) = (self.cfg().idle_room, self.cfg().finished_room);
+        let (idle, finished) = (self.idle_time(), self.cfg().finished_room);
         if due(self.empty_since.map(|t| t + idle)) || due(self.finished_at.map(|t| t + finished)) {
             self.closing = true;
             return;
+        }
+        if let Clock::Running(end) = self.clock
+            && end <= now
+        {
+            self.time_up();
         }
         self.mark_absent(now);
         if due(self.bot_at) {
@@ -792,7 +1087,7 @@ impl Room {
     }
 
     fn mark_absent(&mut self, now: Instant) {
-        if self.mode == RoomMode::Local {
+        if self.mode != RoomMode::Online {
             return;
         }
         let grace = self.cfg().disconnect_grace;
@@ -872,8 +1167,11 @@ impl Room {
         let mut rng = rand::rng();
         let view = game.view(Some(seat));
         let result = level
-            .map(|level| bot::choose_markers(&view, seat, level, &mut rng))
-            .and_then(|(cells, real)| game.place(seat, cells, real).ok())
+            .map(|level| {
+                let (cells, real) = bot::choose_markers(&view, seat, level, &mut rng);
+                (cells, real, bot::choose_trap(&view, seat, level, &mut rng))
+            })
+            .and_then(|(cells, real, kind)| game.place_trap(seat, cells, real, kind).ok())
             .map_or_else(
                 || {
                     let mut cells = [0; 3];
@@ -881,7 +1179,11 @@ impl Room {
                     for (to, from) in cells.iter_mut().zip(picked) {
                         *to = *from;
                     }
-                    game.place(seat, cells, rng.random_range(0..3))
+                    let kind = match view.options.traps {
+                        Traps::Classic => TrapKind::Home,
+                        Traps::Mixed => ALL_TRAPS[rng.random_range(0..ALL_TRAPS.len())],
+                    };
+                    game.place_trap(seat, cells, rng.random_range(0..3), kind)
                 },
                 Ok,
             );
@@ -947,7 +1249,7 @@ impl Room {
                     (Kind::Open, _) => false,
                     (Kind::Bot(_), _) => true,
                     (Kind::Human, RoomMode::Local) => local_connected,
-                    (Kind::Human, RoomMode::Online) => s.conn.is_some(),
+                    (Kind::Human, _) => s.conn.is_some(),
                 };
                 Player {
                     seat: s.seat,
@@ -966,6 +1268,8 @@ impl Room {
             mode: self.mode,
             host: self.host,
             started: self.game.is_some(),
+            options: self.options,
+            daily: self.daily.as_ref().map(|d| d.board.number()),
             players,
         }
     }
@@ -974,7 +1278,7 @@ impl Room {
     /// could leak. A viewer is the slot's own seat, or nobody on a shared screen.
     fn update_for(&self, i: usize, events: Vec<Event>) -> Option<ServerMsg> {
         let viewer = match self.mode {
-            RoomMode::Online => Some(self.slots[i].seat),
+            RoomMode::Online | RoomMode::Daily => Some(self.slots[i].seat),
             RoomMode::Local => None,
         };
         let ms_left = self
@@ -985,6 +1289,7 @@ impl Room {
             events,
             view: self.game.as_ref()?.view(viewer),
             ms_left,
+            clock_ms: self.clock_left().map(|t| t.as_millis() as u64),
         })
     }
 
@@ -994,12 +1299,11 @@ impl Room {
         let Some(conn) = &slot.conn else { return };
         conn.send(&ServerMsg::Joined {
             room: self.info(),
-            you: (self.mode == RoomMode::Online).then_some(slot.seat),
+            you: (self.mode != RoomMode::Local).then_some(slot.seat),
             key: slot.key.clone().unwrap_or_default(),
         });
         if self.mode == RoomMode::Online {
-            let lines = self.chat.iter().cloned().collect();
-            conn.send(&ServerMsg::ChatLog { lines });
+            conn.send(&self.chat_log());
         }
         if let Some(update) = self.update_for(i, Vec::new()) {
             conn.send(&update);
@@ -1034,9 +1338,31 @@ impl Room {
 impl Drop for Room {
     fn drop(&mut self) {
         self.hub.remove(&self.code);
+        if let Some(daily) = &mut self.daily {
+            // Only after the room is gone, because this allows the next one.
+            self.hub
+                .runs
+                .park(daily.id, std::mem::take(&mut daily.progress));
+        }
         self.broadcast(&ServerMsg::Left, None);
         tracing::info!(room = %self.code, "room closed");
     }
+}
+
+/// The daily game as its player left it. The dice are the same again.
+fn replay(daily: &DailyGame) -> Result<Game, RuleError> {
+    let mut game = daily.board.game();
+    let roll = |game: &mut Game| game.roll(0, daily.board.dice(game.rolls_total()));
+    for mv in &daily.progress.moves {
+        while game.phase() == Phase::Rolling {
+            roll(&mut game)?;
+        }
+        game.play(0, *mv)?;
+    }
+    while game.phase() == Phase::Rolling && game.rolls_total() < daily.progress.rolls {
+        roll(&mut game)?;
+    }
+    Ok(game)
 }
 
 fn random_dice() -> [u8; 2] {
@@ -1054,6 +1380,9 @@ fn animation_time(events: &[Event]) -> Duration {
             Event::Slid { .. } => 780,
             Event::Bluffed { .. } => 820,
             Event::Trapped { .. } => 1600,
+            Event::Swapped { .. } => 900,
+            Event::Skipped { .. } | Event::Stolen { .. } => 700,
+            Event::TimeUp => 0,
             Event::MarkersRemoved { .. } => 220,
             Event::Captured { .. } => 520,
             Event::ReachedHome { .. } => 620,
@@ -1070,7 +1399,9 @@ mod tests {
 
     #[test]
     fn create_is_checked() {
-        let parse = |players, bots| NewRoom::parse(RoomMode::Local, players, "", &[], bots);
+        let parse = |players, bots| {
+            NewRoom::parse(RoomMode::Local, players, "", &[], bots, Options::default())
+        };
         assert!(parse(1, vec![]).is_err());
         assert!(parse(5, vec![]).is_err());
         assert!(parse(2, vec![Level::Easy; 2]).is_err());

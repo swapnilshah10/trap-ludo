@@ -6,7 +6,7 @@ mod medium;
 mod model;
 mod race;
 
-use engine::{Cell, GameView, Layout, Move, SIDE_LEN, Seat, TRACK_LEN};
+use engine::{Cell, GameView, Layout, Move, SIDE_LEN, Seat, TRACK_LEN, TrapKind, Traps};
 use model::{Model, Step};
 use rand::Rng;
 use rand::seq::{IndexedRandom, SliceRandom};
@@ -56,7 +56,12 @@ pub fn choose_markers<R: Rng + ?Sized>(
         .layout
         .placeable
         .iter()
-        .map(|&c| (c, marker_weight(view, seat, level, c)))
+        .map(|&c| {
+            // In teams, two markers of partners on one cell waste one of them.
+            let taken = view.markers.iter().any(|m| m.owner != seat && m.cell == c);
+            let share = if taken { 0.1 } else { 1.0 };
+            (c, share * marker_weight(view, seat, level, c))
+        })
         .collect();
     pool.sort_by_key(|&(c, _)| c);
     pool.dedup_by_key(|&mut (c, _)| c);
@@ -73,11 +78,31 @@ pub fn choose_markers<R: Rng + ?Sized>(
     (cells, rng.random_range(0..3))
 }
 
+/// Chooses what the real trap does. Always `Home` in a classic game. In the
+/// simulator every kind wins about the same, so each is equally likely. That
+/// also gives nothing away.
+pub fn choose_trap<R: Rng + ?Sized>(
+    view: &GameView,
+    _seat: Seat,
+    _level: Level,
+    rng: &mut R,
+) -> TrapKind {
+    match view.options.traps {
+        Traps::Classic => TrapKind::Home,
+        Traps::Mixed => *model::KINDS.choose(rng).unwrap_or(&TrapKind::Home),
+    }
+}
+
 /// How much a level likes a marker on `cell`.
 fn marker_weight(view: &GameView, seat: Seat, level: Level, cell: Cell) -> f64 {
     let mut opponents = 0.0;
     let mut progress = 0.0;
-    for s in view.seats.iter().filter(|s| s.seat != seat) {
+    let teams = view.options.teams;
+    for s in view
+        .seats
+        .iter()
+        .filter(|s| s.seat != seat && !(teams && s.seat % 2 == seat % 2))
+    {
         let start = u16::from(s.seat) * u16::from(SIDE_LEN);
         let track = u16::from(TRACK_LEN);
         opponents += 1.0;
@@ -140,6 +165,10 @@ pub fn choose_move<R: Rng + ?Sized>(
             }
         }
         Level::Medium => medium_move(&model, view, &steps),
+        // The tables know neither teams nor clocks nor other trap kinds.
+        Level::Hard if view.options != engine::Options::default() => {
+            medium_move(&model, view, &steps)
+        }
         Level::Hard => duel::Duels::with(&view.layout, |duels| {
             let eval = hard::Hard::new(&model, duels, view);
             best(

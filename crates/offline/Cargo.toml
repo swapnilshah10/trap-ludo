@@ -1,0 +1,21 @@
+[package]
+name = "offline"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+engine.workspace = true
+bot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# No default features: they need the random source of an operating system.
+rand = { version = "0.9", default-features = false, features = ["std"] }
+# Same version as in crates/server, for the shared text.rs.
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+rand = { version = "0.9", default-features = false, features = ["std", "std_rng"] }

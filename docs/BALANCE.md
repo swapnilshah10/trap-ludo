@@ -49,6 +49,53 @@ Easy reaches this only through its own choices. The dice and the rules are the s
 
 Check this goal again with real games. If new players win less than 80%, raise `EASY_CLUMSY` in `crates/bot/src/lib.rs`. At 0.4, Casual wins 91.2% and Random 43.9%.
 
+## Room options
+
+Each column is 40,000 games between Medium bots, seed 1, with the first turn rotated. The standard error is at most 0.4 points. For blitz the simulator assumes 4 seconds per roll, so about 30 rolls fit into the 2 minutes.
+
+| | Blitz 2p | Blitz 3p | Blitz 4p | Mixed 2p | Mixed 3p | Mixed 4p | Teams | Teams, blitz |
+|---|---|---|---|---|---|---|---|---|
+| Minutes, median | 2.1 | 2.1 | 2.2 | 4.8 | 8.2 | 12.0 | 12.0 | 2.2 |
+| Minutes, 90th percentile | 2.2 | 2.3 | 2.4 | 6.6 | 11.2 | 16.7 | 15.6 | 2.4 |
+| Fair share | 50% | 33.3% | 25% | 50% | 33.3% | 25% | 50% | 50% |
+| Wins of the first mover | 49.7% | 31.8% | 24.1% | 52.2% | 34.2% | 26.1% | 50.9% | 49.0% |
+| Wins of the last mover | 50.3% | 36.1% | 28.4% | 47.8% | 32.7% | 24.7% | 49.1% | 51.0% |
+| Games with a trap fired | 37.3% | 72.0% | 92.1% | 55.6% | 90.5% | 99.2% | 98.7% | 86.3% |
+| Traps fired per game | 0.41 | 1.03 | 1.92 | 0.68 | 1.69 | 2.95 | 2.70 | 1.52 |
+
+- **Length** is fine everywhere. Teams take as long as a normal game with four players. Minutes do not include placement.
+- **Blitz** favours the last mover with three and four players by about 3 points, because nobody can answer the last move. The rematch rotates the first turn, so this evens out over a few games. Slower or faster play (3 or 6 seconds per roll) changes the shares by less than half a point.
+- **Teams** are fair: seats and turn order stay within about 1 point of 50%.
+
+### Trap types
+
+Wins of players who chose a type, in mixed games between Medium bots that choose at random. In brackets: how often that effect happens per game.
+
+| Type | 2 players | 3 players | 4 players | Teams |
+|---|---|---|---|---|
+| Fair share | 50% | 33.3% | 25% | 50% |
+| Home | 52.0% (0.31) | 33.0% (0.75) | 24.3% (1.34) | 50.3% (1.08) |
+| Freeze | 48.5% (0.17) | 32.3% (0.42) | 24.8% (0.73) | 49.9% (0.61) |
+| Swap | 50.9% (0.03) | 34.1% (0.10) | 24.6% (0.14) | 49.8% (0.16) |
+| Steal | 48.6% (0.17) | 33.9% (0.42) | 26.2% (0.74) | 50.0% (0.61) |
+
+Every type stays within 2 points of a fair share, so all four are worth choosing and none is always best. Bots choose each with equal chance, which also gives nothing away. A swap often finds no token to change with and then acts as Home; the brackets count it as Home. So a real swap is rare.
+
+### Bots with options
+
+| Game | Result |
+|---|---|
+| Casual against Easy, blitz | Casual wins 79.8% |
+| Casual against Easy, mixed traps | Casual wins 88.0% |
+| Casual against Easy, blitz and mixed traps | Casual wins 81.3% |
+| Casual team against Easy team | Casual wins 95.3% |
+| Medium against Easy, blitz | Medium wins 93.5% |
+| Medium against Easy, mixed traps | Medium wins 95.6% |
+| Medium team against Easy team | Medium wins 99.5% |
+| Medium team against Medium that ignores its partner | Medium wins 72% |
+
+In rooms with any option, Hard thinks like Medium, because its tables describe the classic game only. An evaluation made for blitz gained at most 1.7 points with two players and lost a little with four, so we left it out.
+
 ## Bot strength
 
 Medium is now exactly the bot that used to be Hard, and Hard is new. "Old Medium" is the first Medium, kept in the simulator as a baseline. Seats and first turn rotate. The standard error is at most 0.4 points.
@@ -71,6 +118,9 @@ Medium is now exactly the bot that used to be Hard, and Hard is new. "Old Medium
 cargo run --release -p bot --bin sim -- --layout standard,first --players 2,3,4 --games 20000
 cargo run --release -p bot --bin sim -- --players 2 --levels casual,easy --games 20000
 cargo run --release -p bot --bin sim -- --players 2 --levels hard,medium --games 20000
+cargo run --release -p bot --bin sim -- --length blitz --games 40000
+cargo run --release -p bot --bin sim -- --traps mixed --games 40000
+cargo run --release -p bot --bin sim -- --teams on --players 4 --games 40000
 ```
 
 All runs here use seed 1. The same seed gives the same table for any number of threads. `--help` lists the other options.

@@ -6,7 +6,8 @@ publish.workspace = true
 
 [dependencies]
 engine.workspace = true
-rand.workspace = true
+# No default features, so that it also builds for the browser.
+rand = { version = "0.9", default-features = false, features = ["std", "std_rng"] }
 serde.workspace = true
 
 [[bin]]

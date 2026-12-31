@@ -1,7 +1,7 @@
 //! Wire messages. The source of truth is web/src/net/protocol.ts.
 
 use bot::Level;
-use engine::{Event, GameView, RuleError, Seat};
+use engine::{Event, GameView, Options, RuleError, Seat, TrapKind};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -9,6 +9,8 @@ use serde::{Deserialize, Serialize};
 pub enum RoomMode {
     Online,
     Local,
+    /// One player on the board of the day.
+    Daily,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -37,6 +39,9 @@ pub struct RoomInfo {
     pub mode: RoomMode,
     pub host: Seat,
     pub started: bool,
+    pub options: Options,
+    /// Number of the daily board.
+    pub daily: Option<u32>,
     pub players: Vec<Player>,
 }
 
@@ -75,6 +80,12 @@ pub enum ClientMsg {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         names: Option<Vec<String>>,
         bots: Vec<Level>,
+        /// Missing in clients from before the options existed.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        options: Option<Options>,
+    },
+    Daily {
+        name: String,
     },
     Join {
         code: String,
@@ -85,12 +96,18 @@ pub enum ClientMsg {
         key: String,
     },
     Leave,
+    SwapSeats {
+        a: Seat,
+        b: Seat,
+    },
     Start,
     Place {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seat: Option<Seat>,
         cells: [u8; 3],
         real: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        trap: Option<TrapKind>,
     },
     Roll {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -131,6 +148,9 @@ pub enum ErrorCode {
     BadDice,
     IllegalMove,
     UnknownSeat,
+    BadOptions,
+    AlreadyPlayed,
+    DailyOff,
 }
 
 impl From<RuleError> for ErrorCode {
@@ -143,12 +163,15 @@ impl From<RuleError> for ErrorCode {
             RuleError::BadDice => Self::BadDice,
             RuleError::IllegalMove => Self::IllegalMove,
             RuleError::UnknownSeat => Self::UnknownSeat,
+            RuleError::BadOptions => Self::BadOptions,
         }
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+// A message is encoded at once and never stored, so its size does not matter.
+#[allow(clippy::large_enum_variant)]
 pub enum ServerMsg {
     Joined {
         room: RoomInfo,
@@ -163,6 +186,8 @@ pub enum ServerMsg {
         events: Vec<Event>,
         view: GameView,
         ms_left: Option<u64>,
+        /// Blitz only.
+        clock_ms: Option<u64>,
     },
     Reaction {
         seat: Seat,

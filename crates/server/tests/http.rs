@@ -24,6 +24,9 @@ fn write_web_dir() -> PathBuf {
     std::fs::write(dir.join("index.html"), "<h1>Trap Ludo</h1>").unwrap();
     std::fs::write(dir.join("assets/app-abc123.js"), "let x = 1;".repeat(200)).unwrap();
     std::fs::write(dir.join("icon.svg"), "<svg/>").unwrap();
+    for name in ["sw.js", "manifest.webmanifest", "assets/engine-abc.wasm"] {
+        std::fs::write(dir.join(name), "x").unwrap();
+    }
     dir
 }
 
@@ -54,6 +57,19 @@ async fn static_files() {
     assert!(head.contains("content-encoding: gzip"), "{head}");
     let (head, _) = s.get("/icon.svg", "").await;
     assert!(head.contains("max-age=3600"), "{head}");
+    for (path, kind, cache) in [
+        ("/sw.js", "text/javascript", "no-cache"),
+        (
+            "/manifest.webmanifest",
+            "application/manifest+json",
+            "no-cache",
+        ),
+        ("/assets/engine-abc.wasm", "application/wasm", "immutable"),
+    ] {
+        let (head, _) = s.get(path, "").await;
+        assert!(head.contains(&format!("content-type: {kind}")), "{head}");
+        assert!(head.contains(cache), "{head}");
+    }
     for path in [
         "/assets/gone.js",
         "/gone.png",
@@ -101,7 +117,9 @@ async fn security_headers() {
     ] {
         let (head, _) = s.get(path, "").await;
         for line in [
-            "content-security-policy: default-src 'self'; script-src 'self' https://accounts.google.com/gsi/; style-src",
+            "content-security-policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/; style-src",
+            "img-src 'self' data: blob: https://*.googleusercontent.com; ",
+            "worker-src 'self'; manifest-src 'self'; object-src 'none'",
             "frame-ancestors 'self'\r",
             "x-content-type-options: nosniff",
             "referrer-policy: strict-origin-when-cross-origin",

@@ -4,13 +4,13 @@
 
 use std::{net::SocketAddr, time::Duration};
 
-use engine::{GameView, Phase, Seat};
+use engine::{Event, GameView, Options, Phase, Seat, Traps};
 use futures_util::{SinkExt, StreamExt};
 use rand::{Rng, seq::IndexedRandom};
 use serde_json::{Value, json};
 use server::{
     Config, Services,
-    proto::{ChatLine, ErrorCode, RoomInfo, ServerMsg},
+    proto::{ChatLine, ErrorCode, RoomInfo, RoomMode, ServerMsg},
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -169,6 +169,27 @@ impl Client {
         self.joined().await;
     }
 
+    pub async fn create_with(&mut self, mode: &str, players: u8, bots: &[&str], options: Options) {
+        self.send(json!({
+            "type": "create", "mode": mode, "players": players, "name": "Host",
+            "bots": bots, "options": options,
+        }))
+        .await;
+        self.joined().await;
+    }
+
+    pub async fn join(&mut self, code: &str) {
+        self.send(json!({"type": "join", "code": code, "name": "Guest"}))
+            .await;
+        self.joined().await;
+    }
+
+    pub async fn resume(&mut self, code: &str, key: &str) {
+        self.send(json!({"type": "resume", "code": code, "key": key}))
+            .await;
+        self.joined().await;
+    }
+
     pub async fn raw(&mut self) -> Option<Message> {
         timeout(PATIENCE, self.ws.next())
             .await
@@ -225,7 +246,12 @@ impl Client {
     fn check_secrets(&self, raw: &Value, view: &GameView) {
         let markers = raw["view"]["markers"].as_array().unwrap();
         for m in markers {
-            let own = self.you.is_some_and(|you| m["owner"] == you);
+            // Partners share their secrets. On a daily board nobody knows any.
+            let own = !self.room.as_ref().is_some_and(|r| r.daily.is_some())
+                && self.you.is_some_and(|you| {
+                    m["owner"] == you || view.options.teams && m["owner"] == (you + 2) % 4
+                });
+            assert_eq!(!m["kind"].is_null(), m["real"] == true, "kind of {m}");
             assert_eq!(
                 own,
                 !m["real"].is_null(),
@@ -247,8 +273,7 @@ impl Client {
             ServerMsg::Joined { .. } => {}
             other => panic!("expected joined, got {other:?}"),
         }
-        // Local rooms have no chat.
-        if self.you.is_some() {
+        if self.room.as_ref().unwrap().mode == RoomMode::Online {
             let next = self.recv().await;
             assert!(matches!(next, ServerMsg::ChatLog { .. }), "{next:?}");
         }
@@ -306,8 +331,12 @@ impl Client {
             let cells: Vec<u8> = picked.copied().collect();
             (cells, rng.random_range(0..3))
         };
-        self.send(json!({"type": "place", "seat": seat, "cells": cells, "real": real}))
-            .await;
+        let mut msg = json!({"type": "place", "seat": seat, "cells": cells, "real": real});
+        if view.options.traps == Traps::Mixed {
+            let kinds = ["home", "freeze", "swap", "steal"];
+            msg["trap"] = json!(kinds[rand::rng().random_range(0..4)]);
+        }
+        self.send(msg).await;
         self.placed.push(seat);
     }
 
@@ -348,6 +377,8 @@ impl Client {
     pub async fn play_out(&mut self) -> GameView {
         loop {
             match self.recv().await {
+                // The same state as before, to which this client has reacted.
+                ServerMsg::Update { events, .. } if events == [Event::TimeUp] => {}
                 ServerMsg::Update { view, .. } => {
                     if view.phase == Phase::Over {
                         return view;

@@ -1,7 +1,7 @@
 //! Medium bot: estimate the win chance after a move, looking ahead over the
 //! bot's own bonus roll or over one roll of every opponent.
 
-use engine::{GameView, MAX_ROLLS_PER_TURN, YARD};
+use engine::{GameView, HOME, MAX_ROLLS_PER_TURN, YARD};
 use std::sync::Arc;
 
 use crate::model::{MAX_SEATS, Model, Pos, Step};
@@ -13,6 +13,8 @@ const SPREAD: f32 = 1.0;
 const CAPTURE_RISK: f32 = 0.16;
 /// Chance to step on a marker that is one die ahead, after some dodging.
 const MARKER_RISK: f32 = 0.05;
+/// Teams: how much the work that is not the bottleneck counts.
+const HELP: f32 = 0.2;
 
 pub struct Medium<'a> {
     model: &'a Model,
@@ -32,7 +34,7 @@ impl<'a> Medium<'a> {
         let me = self.model.me;
         let used = usize::from(rolls_used.clamp(1, MAX_ROLLS_PER_TURN));
         self.expect(step, |pos, bonus| {
-            if pos.tokens[me] == [engine::HOME; 2] {
+            if self.has_won(pos, me) {
                 return 1.0;
             }
             if bonus && used < usize::from(MAX_ROLLS_PER_TURN) {
@@ -49,7 +51,9 @@ impl<'a> Medium<'a> {
             total += (1.0 - step.trap_chance) * value(&step.clear, step.bonus);
         }
         if step.trap_chance > 0.0 {
-            total += step.trap_chance * value(&step.trapped, true);
+            self.model.for_each_trap(step, |share, pos, bonus| {
+                total += step.trap_chance * share * value(pos, bonus);
+            });
         }
         total
     }
@@ -84,7 +88,9 @@ impl<'a> Medium<'a> {
                         add(1.0 - s.trap_chance, &s.clear, s.bonus);
                     }
                     if s.trap_chance > 0.0 {
-                        add(s.trap_chance, &s.trapped, true);
+                        self.model.for_each_trap(&s, |share, pos, bonus| {
+                            add(s.trap_chance * share, pos, bonus);
+                        });
                     }
                     mix
                 })
@@ -111,6 +117,17 @@ impl<'a> Medium<'a> {
         mean
     }
 
+    fn has_won(&self, pos: &Pos, who: usize) -> bool {
+        if !self.model.teams {
+            return pos.tokens[who] == [HOME; 2];
+        }
+        let team = (0..self.model.players).filter(|&i| self.model.same_side(who, i));
+        team.flat_map(|i| pos.tokens[i])
+            .filter(|&t| t == HOME)
+            .count()
+            >= 3
+    }
+
     /// Win chance of every player from the expected turns each still needs.
     /// `pending` names a player who still has a bonus roll this turn.
     fn chances(&self, pos: &Pos, pending: Option<(usize, usize)>) -> [f32; MAX_SEATS] {
@@ -120,7 +137,7 @@ impl<'a> Medium<'a> {
             let tokens = pos.tokens[i];
             let used = pending.filter(|p| p.0 == i).map_or(0, |p| p.1);
             *t = self.race.turns(tokens, used);
-            if *t == 0.0 && tokens == [engine::HOME; 2] {
+            if !self.model.teams && *t == 0.0 && tokens == [HOME; 2] {
                 let mut won = [0.0; MAX_SEATS];
                 won[i] = 1.0;
                 return won;
@@ -134,6 +151,12 @@ impl<'a> Medium<'a> {
                 }
             }
         }
+        for (t, delay) in turns.iter_mut().zip(pos.delay).take(n) {
+            *t += delay;
+        }
+        if self.model.teams {
+            return self.team_chances(pos, turns);
+        }
         let fastest = turns[..n].iter().copied().fold(f32::INFINITY, f32::min);
         let mean = turns[..n].iter().sum::<f32>() / n as f32;
         let scale = SPREAD * (mean + 1.0).sqrt();
@@ -144,5 +167,37 @@ impl<'a> Medium<'a> {
         let sum: f32 = chance[..n].iter().sum();
         chance.iter_mut().for_each(|c| *c /= sum);
         chance
+    }
+
+    /// Partners play at the same time, and their team needs three tokens home:
+    /// both of one player and the better one of the other. `turns` holds what
+    /// each player needs for both tokens.
+    fn team_chances(&self, pos: &Pos, turns: [f32; MAX_SEATS]) -> [f32; MAX_SEATS] {
+        // Risks and delays count for one token as much as for both.
+        let one = |i: usize| {
+            let tokens = pos.tokens[i];
+            let best = tokens[0].max(tokens[1]);
+            let extra = turns[i] - self.race.turns(tokens, 0);
+            (self.race.turns([best, HOME], 0) + extra).max(0.0)
+        };
+        let need = |a: usize, b: usize| {
+            if self.has_won(pos, a) {
+                return 0.0;
+            }
+            let plan = |both: f32, single: f32| both.max(single) + HELP * both.min(single);
+            let first = plan(turns[a], one(b));
+            let second = plan(turns[b], one(a));
+            first.min(second) + HELP * first.max(second)
+        };
+        let teams = [need(0, 2), need(1, 3)];
+        let chance = if teams[0] == 0.0 {
+            1.0
+        } else if teams[1] == 0.0 {
+            0.0
+        } else {
+            let scale = SPREAD * ((teams[0] + teams[1]) / 2.0 + 1.0).sqrt();
+            1.0 / (1.0 + ((teams[0] - teams[1]) / scale).exp())
+        };
+        [chance, 1.0 - chance, chance, 1.0 - chance]
     }
 }

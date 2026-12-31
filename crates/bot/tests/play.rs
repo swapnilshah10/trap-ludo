@@ -1,5 +1,5 @@
-use bot::{Level, choose_markers, choose_move};
-use engine::{Game, HOME, Layout, Phase, Seat, seats_for};
+use bot::{Level, choose_markers, choose_move, choose_trap};
+use engine::{Game, HOME, Layout, Length, Options, Phase, Seat, TrapKind, Traps, seats_for};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
@@ -113,4 +113,104 @@ fn position_does_not_reveal_the_real_marker() {
             used.len()
         );
     }
+}
+
+#[test]
+fn every_option_is_played_to_the_end() {
+    let teams = |players: u8| {
+        if players == 4 {
+            vec![false, true]
+        } else {
+            vec![false]
+        }
+    };
+    let mut kinds = std::collections::HashSet::new();
+    for players in 2..=4 {
+        for (length, traps, teams) in [Length::Normal, Length::Blitz]
+            .into_iter()
+            .flat_map(|l| [Traps::Classic, Traps::Mixed].map(|t| (l, t)))
+            .flat_map(|(l, t)| teams(players).into_iter().map(move |x| (l, t, x)))
+        {
+            let options = Options {
+                length,
+                teams,
+                traps,
+            };
+            for seed in 0..45 {
+                let level = LEVELS[seed as usize % 3];
+                let mut rng = StdRng::seed_from_u64(seed);
+                let seats = seats_for(players);
+                let mut game =
+                    Game::with_options(seats, seats[0], Layout::standard(), options).unwrap();
+                for &s in seats {
+                    let view = game.view(Some(s));
+                    let (cells, real) = choose_markers(&view, s, level, &mut rng);
+                    let kind = choose_trap(&view, s, level, &mut rng);
+                    assert!(traps == Traps::Mixed || kind == TrapKind::Home);
+                    kinds.insert(format!("{kind:?}"));
+                    game.place_trap(s, cells, real, kind).expect("valid trap");
+                }
+                let mut steps = 0;
+                while game.phase() != Phase::Over {
+                    steps += 1;
+                    assert!(steps < 5_000, "{options:?} with seed {seed} did not end");
+                    if length == Length::Blitz && steps == 50 {
+                        game.time_up().unwrap();
+                    }
+                    let turn = game.turn();
+                    if game.phase() == Phase::Rolling {
+                        let dice = [rng.random_range(1..=6), rng.random_range(1..=6)];
+                        game.roll(turn, dice).expect("roll");
+                    } else {
+                        let mv = choose_move(&game.view(Some(turn)), turn, level, &mut rng);
+                        game.play(turn, mv).expect("legal move");
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(kinds.len(), 4);
+}
+
+/// One team of Medium that knows its partner, against one that plays alone.
+#[test]
+fn medium_helps_its_partner() {
+    let options = Options {
+        teams: true,
+        ..Options::default()
+    };
+    let games = 200;
+    let mut wins = 0;
+    for seed in 0..games {
+        let mut rng = StdRng::seed_from_u64(seed);
+        let helps = |s: Seat| u64::from(s) % 2 == seed % 2;
+        let first = (seed / 2 % 4) as Seat;
+        let mut game =
+            Game::with_options(seats_for(4), first, Layout::standard(), options).unwrap();
+        while game.phase() != Phase::Over {
+            let seat = (0..4).find(|&s| !game.has_placed(s)).unwrap_or(game.turn());
+            let mut view = game.view(Some(seat));
+            if !helps(seat) {
+                view.options = Options::default();
+            }
+            match game.phase() {
+                Phase::Placing => {
+                    let (cells, real) = choose_markers(&view, seat, Level::Medium, &mut rng);
+                    game.place(seat, cells, real).unwrap();
+                }
+                Phase::Rolling => {
+                    let dice = [rng.random_range(1..=6), rng.random_range(1..=6)];
+                    game.roll(seat, dice).unwrap();
+                }
+                _ => {
+                    let mv = choose_move(&view, seat, Level::Medium, &mut rng);
+                    game.play(seat, mv).unwrap();
+                }
+            }
+        }
+        let view = game.view(None);
+        wins += u32::from(helps(view.winners[0]));
+    }
+    // The simulator gives 72%.
+    assert!(wins >= 120, "won {wins} of {games}");
 }

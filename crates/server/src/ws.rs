@@ -2,10 +2,10 @@
 
 use std::{
     sync::{Arc, atomic::Ordering},
-    time::Duration,
+    time::{Duration, SystemTime},
 };
 
-use accounts::Identity;
+use accounts::{DailyStatus, Identity, daily_number};
 use axum::{
     extract::{
         State, WebSocketUpgrade,
@@ -20,11 +20,11 @@ use futures_util::{
 };
 use tokio::{
     sync::{Notify, mpsc, oneshot},
-    time::{Instant, interval, timeout},
+    time::{Instant, interval, sleep, timeout},
 };
 
 use crate::{
-    hub::{Conn, Hub, Link, Out},
+    hub::{Conn, DailyStep, Hub, Link, Out},
     limit::Bucket,
     proto::{ClientMsg, ErrorCode, ServerMsg},
     room::{Cmd, NewRoom, Reply},
@@ -32,6 +32,9 @@ use crate::{
 
 /// A client that keeps sending after this many refused messages in a row is cut off.
 const MAX_REFUSED: u32 = 100;
+/// Searches for a daily run, per second and at once. They may ask the database.
+const DAILY_PER_SEC: u32 = 1;
+const DAILY_BURST: u32 = 5;
 
 type Close = (u16, &'static str);
 
@@ -110,6 +113,7 @@ async fn serve_socket(hub: Arc<Hub>, socket: WebSocket, identity: Identity) {
             conn: conn.clone(),
             room: None,
             joining: None,
+            daily_limit: Bucket::new(DAILY_PER_SEC, DAILY_BURST),
         };
         let mut shutdown = hub.shutdown.clone();
         let close = tokio::select! {
@@ -165,6 +169,7 @@ struct Session {
     /// Set while a join is under way. `read` can be cancelled at that moment,
     /// and the room must still hear about the disconnect.
     joining: Option<Link>,
+    daily_limit: Bucket,
 }
 
 impl Session {
@@ -221,8 +226,16 @@ impl Session {
                 name,
                 names,
                 bots,
+                options,
             } => {
-                let new = NewRoom::parse(mode, players, &name, &names.unwrap_or_default(), bots)?;
+                let new = NewRoom::parse(
+                    mode,
+                    players,
+                    &name,
+                    &names.unwrap_or_default(),
+                    bots,
+                    options.unwrap_or_default(),
+                )?;
                 let link = self.hub.create(self.conn.clone(), new)?;
                 self.switch_to(link).await;
                 Ok(())
@@ -232,7 +245,15 @@ impl Session {
                 self.enter(&code, |reply| Cmd::Join { conn, name, reply })
                     .await
             }
+            ClientMsg::Daily { name } => self.daily(&name).await,
             ClientMsg::Resume { code, key } => {
+                if self.hub.find(&code).is_none()
+                    && self.daily_limit.take(Instant::now())
+                    && let Some(link) = self.hub.reopen(&self.conn, &code, &key)
+                {
+                    self.switch_to(link).await;
+                    return Ok(());
+                }
                 let conn = self.conn.clone();
                 self.enter(&code, |reply| Cmd::Resume { conn, key, reply })
                     .await
@@ -253,6 +274,41 @@ impl Session {
                 sent.map_err(|_| ErrorCode::NotInRoom)
             }
         }
+    }
+
+    async fn daily(&mut self, name: &str) -> Result<(), ErrorCode> {
+        if !self.daily_limit.take(Instant::now()) {
+            return Err(ErrorCode::RateLimited);
+        }
+        let number = daily_number(SystemTime::now());
+        let mut asked = false;
+        for _ in 0..50 {
+            match self.hub.daily(&self.conn, name, number, asked)? {
+                DailyStep::Opened(link) => {
+                    self.switch_to(link).await;
+                    return Ok(());
+                }
+                DailyStep::Enter { code, key } => {
+                    let conn = self.conn.clone();
+                    let cmd = |reply| Cmd::Resume { conn, key, reply };
+                    match self.enter(&code, cmd).await {
+                        // The room is closing right now. Its run comes back in a moment.
+                        Err(ErrorCode::RoomNotFound) => sleep(Duration::from_millis(10)).await,
+                        result => return result,
+                    }
+                }
+                DailyStep::Ask => {
+                    let who = self.conn.identity.clone();
+                    if let DailyStatus::Played { .. } = self.hub.ask_daily(&who, number).await {
+                        let max = self.hub.cfg.max_daily_runs;
+                        self.hub.runs.mark_played(&who, number, max);
+                        return Err(ErrorCode::AlreadyPlayed);
+                    }
+                    asked = true;
+                }
+            }
+        }
+        Err(ErrorCode::RoomNotFound)
     }
 
     async fn enter(&mut self, code: &str, cmd: impl FnOnce(Reply) -> Cmd) -> Result<(), ErrorCode> {

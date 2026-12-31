@@ -5,6 +5,19 @@ use std::{net::IpAddr, path::PathBuf, str::FromStr, time::Duration};
 
 use anyhow::{Context, Result, ensure};
 
+/// Whoever knows the seed knows all daily boards, so it never shows itself.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Seed(pub Vec<u8>);
+
+impl std::fmt::Debug for Seed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Seed(..)")
+    }
+}
+
+/// `openssl rand -hex 32` gives 64 characters. Less than this is a mistake.
+const MIN_SEED_CHARS: usize = 32;
+
 #[derive(Clone, Debug)]
 pub struct Config {
     pub bind: IpAddr,
@@ -21,11 +34,28 @@ pub struct Config {
     pub bot_place_delay: Duration,
     /// Scales the time allowed for client animations. 0 turns it off.
     pub anim_percent: u32,
+    /// Blitz: the game clock, and the limits and delays in place of those above.
+    pub blitz_clock: Duration,
+    pub blitz_turn: Duration,
+    pub blitz_place: Duration,
+    /// Bot delays in blitz, in percent of the normal ones.
+    pub blitz_bot_percent: u32,
     /// How long a player may be disconnected before a bot plays for them.
     pub disconnect_grace: Duration,
     /// A room without connected humans is closed after this time.
     pub idle_room: Duration,
     pub finished_room: Duration,
+
+    /// `None` turns the daily board off.
+    pub daily_seed: Option<Seed>,
+    /// Runs kept in memory, and how many of them may be in a room.
+    pub max_daily_runs: usize,
+    pub max_daily_rooms: usize,
+    /// The room of a run is closed this long after its player has gone. The
+    /// run itself stays.
+    pub daily_idle: Duration,
+    /// Longest wait for the database before a new run.
+    pub daily_ask: Duration,
 
     pub max_rooms: usize,
     pub max_conns: usize,
@@ -56,9 +86,18 @@ impl Default for Config {
             bot_move_delay: Duration::from_millis(1100),
             bot_place_delay: Duration::from_millis(1500),
             anim_percent: 100,
+            blitz_clock: Duration::from_secs(120),
+            blitz_turn: Duration::from_secs(8),
+            blitz_place: Duration::from_secs(25),
+            blitz_bot_percent: 50,
             disconnect_grace: Duration::from_secs(45),
             idle_room: Duration::from_secs(600),
             finished_room: Duration::from_secs(900),
+            daily_seed: None,
+            max_daily_runs: 20_000,
+            max_daily_rooms: 2000,
+            daily_idle: Duration::from_secs(60),
+            daily_ask: Duration::from_secs(2),
             max_rooms: 1000,
             max_conns: 4000,
             max_message_bytes: 2048,
@@ -134,6 +173,28 @@ impl Config {
         set(&get, "MAX_CONNS", &mut c.max_conns)?;
         set(&get, "MSGS_PER_SEC", &mut c.msgs_per_sec)?;
         set(&get, "MSG_BURST", &mut c.msg_burst)?;
+        secs("BLITZ_CLOCK_SECS", &mut c.blitz_clock)?;
+        secs("BLITZ_TURN_SECS", &mut c.blitz_turn)?;
+        secs("BLITZ_PLACE_SECS", &mut c.blitz_place)?;
+        set(&get, "BLITZ_BOT_PERCENT", &mut c.blitz_bot_percent)?;
+        set(&get, "MAX_DAILY_RUNS", &mut c.max_daily_runs)?;
+        set(&get, "MAX_DAILY_ROOMS", &mut c.max_daily_rooms)?;
+        // Never a default seed: everybody could read it here.
+        let seed = get("DAILY_SEED").unwrap_or_default();
+        match seed.trim() {
+            "" => tracing::warn!("DAILY_SEED is not set: the daily board is off"),
+            seed if seed.chars().count() < MIN_SEED_CHARS => {
+                tracing::error!("DAILY_SEED is too short: the daily board is off");
+            }
+            seed => c.daily_seed = Some(Seed(seed.as_bytes().to_vec())),
+        }
+        for (name, limit) in [
+            ("BLITZ_CLOCK_SECS", c.blitz_clock),
+            ("BLITZ_TURN_SECS", c.blitz_turn),
+            ("BLITZ_PLACE_SECS", c.blitz_place),
+        ] {
+            ensure!(!limit.is_zero(), "{name} must be at least 1");
+        }
         ensure!(!c.turn.is_zero(), "TURN_SECS must be at least 1");
         ensure!(!c.place.is_zero(), "PLACE_SECS must be at least 1");
         ensure!(c.msg_burst > 0, "MSG_BURST must be at least 1");
@@ -163,6 +224,15 @@ mod tests {
             c.allowed_origins.unwrap(),
             ["https://a.example", "https://b.example"]
         );
+        assert_eq!(c.daily_seed, None);
+        let seed = |value: &str| {
+            let value = value.to_owned();
+            Config::from_lookup(move |n| (n == "DAILY_SEED").then(|| value.clone())).unwrap()
+        };
+        assert_eq!(seed("short").daily_seed, None);
+        let c = seed(&"k".repeat(32));
+        assert_eq!(c.daily_seed, Some(Seed(vec![b'k'; 32])));
+        assert!(!format!("{c:?}").contains("107"));
         assert!(Config::from_lookup(|n| (n == "PORT").then(|| "x".into())).is_err());
         assert!(Config::from_lookup(|n| (n == "TURN_SECS").then(|| "0".into())).is_err());
     }

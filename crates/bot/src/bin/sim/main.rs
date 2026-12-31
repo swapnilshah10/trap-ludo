@@ -9,7 +9,10 @@ mod old_medium;
 mod players;
 
 use bot::Level;
-use engine::{Cell, Event, Game, Layout, Phase, SIDE_LEN, Seat, SlideKind, TRACK_LEN, seats_for};
+use engine::{
+    Cell, Event, Game, Layout, Length, Phase, SIDE_LEN, Seat, SlideKind, TRACK_LEN, TrapKind,
+    Traps, seats_for,
+};
 use players::Player;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
@@ -19,7 +22,8 @@ Usage: sim [options]
   --players 2,3,4        player counts, one column each (default 2,3,4)
   --layout NAME,...      standard, first, none, custom (default standard)
   --levels LEVEL,...     easy, medium, hard, old-medium (the first version of
-                         medium), casual and random (simulated beginners).
+                         medium), plain (a medium that ignores the options),
+                         casual and random (simulated beginners).
                          Dealt to seats in turn and rotated so that no level
                          keeps a seat (default medium)
   --games N              games per column (default 2000)
@@ -30,10 +34,13 @@ Usage: sim [options]
   --snakes A-B,...       snakes per side as offsets, for layout custom
   --dice 1|2             1 rolls a single die, so there is no choice of dice
                          (default 2)
-  --safe A,B,...         safe offsets per side, for every layout";
+  --safe A,B,...         safe offsets per side, for every layout
+  --length normal|blitz  (default normal)
+  --teams on|off         only with 4 players (default off)
+  --traps classic|mixed  (default classic)
+  --clock N              seconds on the blitz clock (default 120)
+  --pace N               seconds per roll (default 6, or 4 in blitz)";
 
-/// Assumed time a person needs per roll, including the animation.
-const SECONDS_PER_ROLL: f64 = 6.0;
 /// A game longer than this counts as unfinished.
 const MAX_ROLLS: u32 = 10_000;
 
@@ -49,11 +56,27 @@ struct Options {
     safe: Option<Vec<Cell>>,
     ladders: Vec<(Cell, Cell)>,
     snakes: Vec<(Cell, Cell)>,
+    rules: engine::Options,
+    clock: f64,
+    /// Assumed time per roll, including the animation.
+    pace: Option<f64>,
+}
+
+impl Options {
+    fn pace(&self) -> f64 {
+        self.pace.unwrap_or(match self.rules.length {
+            Length::Normal => 6.0,
+            Length::Blitz => 4.0,
+        })
+    }
 }
 
 #[derive(Default)]
 struct Record {
-    winner: Option<usize>,
+    /// Player indexes. Two in teams, none in an unfinished game.
+    winners: Vec<usize>,
+    kinds: Vec<TrapKind>,
+    kinds_fired: Vec<TrapKind>,
     first: usize,
     shift: usize,
     turns: u32,
@@ -127,6 +150,9 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
         safe: None,
         ladders: vec![],
         snakes: vec![],
+        rules: engine::Options::default(),
+        clock: 120.0,
+        pace: None,
     };
     while let Some(key) = args.next() {
         if key == "--help" {
@@ -156,12 +182,32 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Options, String> {
                     return Err("--dice must be 1 or 2".into());
                 }
             }
+            "--length" => {
+                opts.rules.length = match value.as_str() {
+                    "normal" => Length::Normal,
+                    "blitz" => Length::Blitz,
+                    _ => return Err(format!("bad value: {value}")),
+                }
+            }
+            "--traps" => {
+                opts.rules.traps = match value.as_str() {
+                    "classic" => Traps::Classic,
+                    "mixed" => Traps::Mixed,
+                    _ => return Err(format!("bad value: {value}")),
+                }
+            }
+            "--teams" => opts.rules.teams = value == "on",
+            "--clock" => opts.clock = number()? as f64,
+            "--pace" => opts.pace = Some(number()?.max(1) as f64),
             "--markers" => opts.markers = Some(list(&value, offset)?),
             "--safe" => opts.safe = Some(list(&value, offset)?),
             "--ladders" => opts.ladders = list(&value, pair)?,
             "--snakes" => opts.snakes = list(&value, pair)?,
             _ => return Err(format!("unknown option {key}")),
         }
+    }
+    if opts.rules.teams && opts.players != [4] {
+        return Err("--teams on needs --players 4".into());
     }
     Ok(opts)
 }
@@ -244,15 +290,23 @@ fn play(opts: &Options, layout: &Layout, players: u8, number: u64) -> Record {
         ..Record::default()
     };
     let shift = rec.shift;
-    let mut game = Game::new(seats, seats[rec.first], layout.clone());
+    let mut game = Game::with_options(seats, seats[rec.first], layout.clone(), opts.rules)
+        .expect("checked options");
     for &s in seats {
         let view = game.view(Some(s));
-        let (cells, real) = level_of(opts, index(s), shift).place(&view, s, &mut rng);
-        game.place(s, cells, real).expect("bot markers are valid");
+        let player = level_of(opts, index(s), shift);
+        let (cells, real) = player.place(&view, s, &mut rng);
+        let kind = bot::choose_trap(&view, s, Level::Medium, &mut rng);
+        rec.kinds.push(kind);
+        game.place_trap(s, cells, real, kind)
+            .expect("bot markers are valid");
     }
     let mut leader = None;
     rec.turns = 1;
     while game.phase() != Phase::Over && rec.rolls < MAX_ROLLS {
+        if opts.rules.length == Length::Blitz && f64::from(rec.rolls) * opts.pace() >= opts.clock {
+            game.time_up().expect("a blitz is running");
+        }
         let turn = game.turn();
         let events = if game.phase() == Phase::Rolling {
             rec.rolls += 1;
@@ -277,14 +331,17 @@ fn play(opts: &Options, layout: &Layout, players: u8, number: u64) -> Record {
                         leader = now;
                     }
                 }
-                Event::Trapped { .. } => rec.traps += 1,
+                Event::Trapped { kind, .. } => {
+                    rec.traps += 1;
+                    rec.kinds_fired.push(kind);
+                }
                 Event::Bluffed { .. } => rec.bluffs += 1,
                 Event::Captured { .. } => rec.captures += 1,
                 Event::Slid { kind, .. } => match kind {
                     SlideKind::Snake => rec.snakes += 1,
                     SlideKind::Ladder => rec.ladders += 1,
                 },
-                Event::Won { seat } => rec.winner = Some(index(seat)),
+                Event::Won { seats, .. } => rec.winners = seats.into_iter().map(index).collect(),
                 _ => {}
             }
         }
@@ -334,15 +391,12 @@ fn summary(records: &[Record], players: u8, opts: &Options) -> Rows {
         "rolls median (p10-p90)",
         format!("{mid:.0} ({low:.0}-{high:.0})"),
     );
-    let (mid, low, high) = spread(|r| r.rolls, SECONDS_PER_ROLL / 60.0);
-    row(
-        "minutes at 6 s per roll",
-        format!("{mid:.1} ({low:.1}-{high:.1})"),
-    );
+    let (mid, low, high) = spread(|r| r.rolls, opts.pace() / 60.0);
+    row("minutes", format!("{mid:.1} ({low:.1}-{high:.1})"));
     for i in 0..4 {
         let value = if i < n {
             share(
-                records.iter().filter(|r| r.winner == Some(i)).count(),
+                records.iter().filter(|r| r.winners.contains(&i)).count(),
                 games,
             )
         } else {
@@ -354,7 +408,7 @@ fn summary(records: &[Record], players: u8, opts: &Options) -> Rows {
         let value = if i < n {
             let hits = records
                 .iter()
-                .filter(|r| r.winner.is_some_and(|w| (w + n - r.first) % n == i));
+                .filter(|r| r.winners.contains(&((r.first + i) % n)));
             share(hits.count(), games)
         } else {
             "-".into()
@@ -386,7 +440,7 @@ fn summary(records: &[Record], players: u8, opts: &Options) -> Rows {
         "unfinished games",
         records
             .iter()
-            .filter(|r| r.winner.is_none())
+            .filter(|r| r.winners.is_empty())
             .count()
             .to_string(),
     );
@@ -403,11 +457,30 @@ fn summary(records: &[Record], players: u8, opts: &Options) -> Rows {
                     .count()
             })
             .sum();
-        let wins = records.iter().filter(|r| {
-            r.winner
-                .is_some_and(|w| level_of(opts, w, r.shift) == level)
-        });
+        let wins = records
+            .iter()
+            .flat_map(|r| r.winners.iter().map(|&w| level_of(opts, w, r.shift)))
+            .filter(|&l| l == level);
         row(&format!("wins, {name}"), share(wins.count(), held as f64));
+    }
+    if opts.rules.traps == Traps::Mixed {
+        for kind in [
+            TrapKind::Home,
+            TrapKind::Freeze,
+            TrapKind::Swap,
+            TrapKind::Steal,
+        ] {
+            let count = |f: &dyn Fn(&Record) -> usize| records.iter().map(f).sum::<usize>();
+            let held = count(&|r| r.kinds.iter().filter(|&&k| k == kind).count());
+            let wins = count(&|r| r.winners.iter().filter(|&&i| r.kinds[i] == kind).count());
+            let fired = count(&|r| r.kinds_fired.iter().filter(|&&k| k == kind).count());
+            row(&format!("wins, chose {kind:?}"), share(wins, held as f64));
+            let per_game = fired as f64 / games;
+            row(
+                &format!("{kind:?} fired per game"),
+                format!("{per_game:.2}"),
+            );
+        }
     }
     rows
 }
@@ -447,8 +520,9 @@ mod tests {
         let first = opts.levels[0];
         let records = run(&opts, &Layout::standard(), 2);
         let wins = records.iter().filter(|r| {
-            r.winner
-                .is_some_and(|w| level_of(&opts, w, r.shift) == first)
+            r.winners
+                .iter()
+                .any(|&w| level_of(&opts, w, r.shift) == first)
         });
         wins.count() as f64 / games as f64
     }

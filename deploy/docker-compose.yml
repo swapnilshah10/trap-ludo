@@ -11,8 +11,10 @@ services:
       WEB_DIR: /web
       ALLOWED_ORIGINS: https://ludo.silentkillerop.me
       PUBLIC_ORIGIN: https://ludo.silentkillerop.me
-    # DATABASE_URL and GOOGLE_CLIENT_ID live outside the repo on the VM (chmod 600).
+    # DATABASE_URL, GOOGLE_CLIENT_ID and DAILY_SEED live outside the repo on the VM (chmod 600).
     # Without them the game still runs, for guests only and with nothing saved.
+    # DAILY_SEED (openssl rand -hex 32) is the secret of the daily boards. Without it they are
+    # off. Never change it: that changes the board of the day and all later ones.
     env_file:
       - path: /home/ubuntu/.config/trap-ludo/app.env
         required: false
