@@ -2,6 +2,7 @@
 // tokens and the trap scene. All four share one construction: a rounded head
 // with a darker lower edge, big eyes with lids, a light muzzle, one highlight.
 import type { FC, ReactNode } from 'react';
+import { t } from '../i18n';
 import type { Seat } from '../net/protocol';
 
 export type Mood = 'calm' | 'laugh' | 'sad';
@@ -10,8 +11,12 @@ const INK = 'var(--ink)';
 const WHITE = '#fff';
 const TONGUE = '#ff8a8a';
 
-export const CAST = ['Fox', 'Frog', 'Bear', 'Bunny'] as const;
+export const castName = (seat: Seat) => [t('Fox'), t('Frog'), t('Bear'), t('Bunny')][seat % 4];
+/** Seat colour of the board and of other large areas. It is a little brighter in the dark. */
 export const seatColour = (seat: Seat) => `var(--seat-${seat})`;
+/** Colour of the animal itself, the same in both themes. */
+const TOY = ['#f2503f', '#12a06e', '#ffb51f', '#2e77f0'];
+export const toyColour = (seat: Seat) => TOY[seat % 4];
 /** Darker shade of each seat colour, for lower edges and small details. */
 const DEEP = ['#c22f20', '#0a7550', '#d98500', '#1f5bc4'];
 export const seatDeep = (seat: Seat) => DEEP[seat % 4];
@@ -28,18 +33,21 @@ const BUNNY_HEAD = 'M0-6.4C11-6.4 18.2-.4 18.2 8 18.2 17 11 22 0 22S-18.2 17-18.
 const BUNNY_FOLD = 'M2.6-3C2.8-10 4.4-17.4 9-20.4 13.6-23.4 20.8-19.8 22.2-13.4 23-9.6 20-7.4 17.4-9.4 15.6-10.8 14.6-12.6 13.4-12 12-11 12.6-6 12.4-1.6Z';
 const mirror = <T,>(draw: (key: number) => T) => [draw(1), draw(-1)];
 
+/** Sad ears hang. */
+const earTurn = (seat: Seat, mood: Mood) => (mood !== 'sad' ? 0 : seat === 0 ? -16 : seat === 3 ? -24 : 0);
+
 /** The outline alone, in one colour. */
-export function Silhouette({ seat }: { seat: Seat }) {
+export function Silhouette({ seat, mood = 'calm' }: { seat: Seat; mood?: Mood }) {
   switch (seat % 4) {
-    case 0: return <>{mirror((k) => <path key={k} d={FOX_EAR} transform={`scale(${k} 1)`} />)}<path d={FOX_HEAD} /></>;
+    case 0: return <>{mirror((k) => <path key={k} d={FOX_EAR} transform={`scale(${k} 1) rotate(${earTurn(0, mood)} -11 -4)`} />)}<path d={FOX_HEAD} /></>;
     case 1: return <><path d={FROG_EYES} /><path d={FROG_HEAD} /></>;
     case 2: return <><path d={BEAR_EARS} /><path d={BEAR_HEAD} /></>;
-    default: return <><path d={BUNNY_EAR} /><path d={BUNNY_FOLD} /><path d={BUNNY_HEAD} /></>;
+    default: return <><path d={BUNNY_EAR} transform={`rotate(${earTurn(3, mood)} -8 -3)`} /><path d={BUNNY_FOLD} /><path d={BUNNY_HEAD} /></>;
   }
 }
 
-/** White is too faint on honey, so the bear is printed in ink. */
-export const glyphFill = (seat: Seat) => (seat === 2 ? INK : WHITE);
+/** Sign on a seat colour: white or ink, whichever is easier to see. */
+export const glyphFill = (seat: Seat) => `var(--tl-on-${seat % 4})`;
 
 /** One-colour head in a -10..10 box, for dice, start cells and empty slots. */
 export const Glyph = ({ seat, fill = WHITE }: { seat: Seat; fill?: string }) => (
@@ -74,7 +82,7 @@ function Eye({ x, y, r, lid = 0, tilt = 0, look = 0, skin, edge, big }: EyeProps
 function Eyes({ mood, seat, x, y, r, lid = 0, tilt = 0, look = 0 }: {
   mood: Mood; seat: Seat; x: number; y: number; r: number; lid?: number; tilt?: number; look?: number;
 }) {
-  const skin = seatColour(seat);
+  const skin = toyColour(seat);
   const edge = seatDeep(seat);
   if (mood === 'laugh') {
     return (
@@ -82,7 +90,7 @@ function Eyes({ mood, seat, x, y, r, lid = 0, tilt = 0, look = 0 }: {
         {mirror((k) => (
           <g key={k} transform={`scale(${k} 1) translate(${-x} ${y})`}>
             <path d={`M${-r * 0.95} ${r * 0.5}Q${r * 0.1} ${-r * 1.05} ${r * 0.95} ${r * 0.6}`} stroke={INK} strokeWidth="2.7" />
-            <path d={`M${-r * 0.95} ${-r * 1.25}L${r * 0.8} ${-r * 0.72}`} stroke={edge} strokeWidth="2.3" />
+            <path d={seat === 1 ? 'M-4.2-6.6L4.4-4.2' : `M${-r * 0.95} ${-r * 1.25}L${r * 0.8} ${-r * 0.72}`} stroke={edge} strokeWidth="2.3" />
           </g>
         ))}
       </g>
@@ -113,7 +121,7 @@ const Grin = ({ y, w, h, children }: { y: number; w: number; h: number; children
 const Head = ({ d, seat }: { d: string; seat: Seat }) => (
   <>
     <path d={d} fill={seatDeep(seat)} />
-    <path d={d} fill={seatColour(seat)} transform="translate(0 -.85) scale(1.004 .965)" />
+    <path d={d} fill={toyColour(seat)} transform="translate(0 -.85) scale(1.004 .965)" />
   </>
 );
 const Shine = ({ x, y, r = -24 }: { x: number; y: number; r?: number }) => (
@@ -121,13 +129,13 @@ const Shine = ({ x, y, r = -24 }: { x: number; y: number; r?: number }) => (
 );
 
 function Fox({ mood }: { mood: Mood }) {
-  const droop = mood === 'sad' ? -16 : 0;
+  const droop = earTurn(0, mood);
   return (
     <>
       {mirror((k) => (
         <g key={k} transform={`scale(${k} 1) rotate(${droop} -11 -4)`}>
-          <path d={FOX_EAR} fill={seatColour(0)} />
-          <path d="M-16.4-4C-17.4-10-17.4-15-16.6-18.4-12.6-15-9.4-11.4-7.6-7.6Z" fill={seatDeep(0)} />
+          <path d={FOX_EAR} fill={toyColour(0)} />
+          <path d="M-16.4-4C-17.4-10-17.4-15-16.6-18.4-12.6-15-9.4-11.4-7.6-7.6Z" fill={seatDeep(0)} stroke={seatDeep(0)} strokeWidth="1" strokeLinejoin="round" />
         </g>
       ))}
       <Head d={FOX_HEAD} seat={0} />
@@ -135,7 +143,7 @@ function Fox({ mood }: { mood: Mood }) {
       <Shine x={-8.4} y={-5.4} />
       <Eyes mood={mood} seat={0} x={8.6} y={2.6} r={4.7} lid={0.36} tilt={13} look={0.9} />
       {mood === 'laugh' && <Grin y={12.2} w={6.6} h={7}><path d="M-5 .6L-3.6 3.6-2 1.2Z" fill={WHITE} /><path d="M5 .6L3.6 3.6 2 1.2Z" fill={WHITE} /></Grin>}
-      {mood === 'calm' && <path d="M0 12.4V13.6C1.6 16.6 6 16.4 8.2 12.8M0 13.6C-.8 15.2-2.2 15.6-3.4 15.2" {...line} />}
+      {mood === 'calm' && <path d="M0 12.2V13.4C1.4 16.8 6.4 16.6 8.4 12.6M0 13.4C-.7 15.2-2.4 15.9-3.9 15.1" {...line} />}
       {mood === 'sad' && <path d="M-3.4 17Q0 13.6 3.4 17" {...line} />}
       <path d="M-3.1 8.8C-3.1 7.4 3.1 7.4 3.1 8.8 3.1 10.6 1 12.4 0 12.4S-3.1 10.6-3.1 8.8Z" fill={INK} />
     </>
@@ -145,14 +153,14 @@ function Fox({ mood }: { mood: Mood }) {
 function Frog({ mood }: { mood: Mood }) {
   return (
     <>
-      <path d={FROG_EYES} fill={seatColour(1)} />
+      <path d={FROG_EYES} fill={toyColour(1)} />
       <Head d={FROG_HEAD} seat={1} />
       <path d="M-20.4 9.6C-12 13.6 12 13.6 20.4 9.6 18.6 16.8 11.4 20 0 20S-18.6 16.8-20.4 9.6Z" fill="#8fe0b4" />
+      {mirror((k) => <ellipse key={k} cx={16.6 * k} cy="4.4" rx="2.9" ry="1.9" fill="#ff9d8a" opacity=".85" />)}
       <Eyes mood={mood} seat={1} x={10.6} y={-9} r={6.1} lid={0.14} tilt={-6} look={-0.6} />
       <circle cx="-2.4" cy="2.2" r=".95" fill={seatDeep(1)} /><circle cx="2.4" cy="2.2" r=".95" fill={seatDeep(1)} />
-      {mirror((k) => <ellipse key={k} cx={16.6 * k} cy="4.4" rx="2.9" ry="1.9" fill="#ff9d8a" opacity=".85" />)}
       {mood === 'laugh' && <Grin y={6.8} w={14.6} h={11.4} />}
-      {mood === 'calm' && <path d="M-16 8.4C-9 14.2 9 14.2 16 8.4M-17 7.2L-15.2 9.4M17 7.2L15.2 9.4" {...line} strokeWidth={2} />}
+      {mood === 'calm' && <path d="M-17 6.8C-12.6 14.4 12.6 14.4 17 6.8" {...line} strokeWidth={2} />}
       {mood === 'sad' && <path d="M-12.4 13.8C-8 8 8 8 12.4 13.8" {...line} strokeWidth={2} />}
     </>
   );
@@ -161,7 +169,7 @@ function Frog({ mood }: { mood: Mood }) {
 function Bear({ mood }: { mood: Mood }) {
   return (
     <>
-      <path d={BEAR_EARS} fill={seatColour(2)} />
+      <path d={BEAR_EARS} fill={toyColour(2)} />
       {mirror((k) => <circle key={k} cx={14 * k} cy="-10.4" r="4.4" fill={seatDeep(2)} />)}
       <Head d={BEAR_HEAD} seat={2} />
       <Shine x={-8.6} y={-9.2} />
@@ -180,24 +188,26 @@ function Bunny({ mood }: { mood: Mood }) {
   const inner = '#ffb3c1';
   return (
     <>
-      <g transform={mood === 'sad' ? 'rotate(-24 -8 -3)' : undefined}>
-        <path d={BUNNY_EAR} fill={seatColour(3)} />
-        <path d="M-10.8-5C-12.8-11-13.4-16.4-12.2-19.4-11.2-21.6-9.8-21.4-8.9-19-7.6-15.4-6.6-10-6-5Z" fill={inner} />
+      <g transform={`rotate(${earTurn(3, mood)} -8 -3)`}>
+        <path d={BUNNY_EAR} fill={toyColour(3)} />
+        <path d="M-10.8-5C-12.8-11-13.4-16.4-12.2-19.4-11.2-21.6-9.8-21.4-8.9-19-7.6-15.4-6.6-10-6-5Z" fill={inner} stroke={inner} strokeWidth="1" strokeLinejoin="round" />
       </g>
-      <path d={BUNNY_FOLD} fill={seatColour(3)} />
+      <path d={BUNNY_FOLD} fill={toyColour(3)} />
       <path d="M9-20.4C13.6-23.4 20.8-19.8 22.2-13.4 23-9.6 20-7.4 17.4-9.4 14.8-11.4 14.6-15.6 9-20.4Z" fill={seatDeep(3)} />
       <Head d={BUNNY_HEAD} seat={3} />
       <Shine x={-5.4} y={-3.6} r={-14} />
+      {mirror((k) => <ellipse key={k} cx={14 * k} cy="12.4" rx="2.4" ry="1.6" fill={inner} opacity=".8" />)}
       <Eyes mood={mood} seat={3} x={8.6} y={5.6} r={4.8} look={0.3} />
       {mirror((k) => <ellipse key={k} cx={4.3 * k} cy="14.8" rx="5.2" ry="4.3" fill={WHITE} />)}
-      {mirror((k) => <ellipse key={k} cx={14 * k} cy="12.4" rx="2.4" ry="1.6" fill={inner} opacity=".8" />)}
+      <ellipse cy="15.6" rx="4" ry="3.5" fill={WHITE} />
       {mood === 'laugh' ? (
         <Grin y={13.4} w={6} h={6.8}><path d="M-2.9 .6H-.2V3.4Q-1.5 4.2-2.9 3.4ZM.2 .6H2.9V3.4Q1.5 4.2 .2 3.4Z" fill={WHITE} /></Grin>
       ) : (
         <>
-          {mood === 'calm' && <path d="M-2.8 15.6H2.8V19Q2.8 20 1.8 20H-1.8Q-2.8 20-2.8 19Z" fill={WHITE} stroke={INK} strokeWidth="1.1" />}
-          {mood === 'calm' && <path d="M0 15.6V20" stroke={INK} strokeWidth="1" />}
-          <path d={mood === 'calm' ? 'M0 12.6V14.8C-1.4 16.8-4.4 16.6-5.6 14.8M0 14.8C1.4 16.8 4.4 16.6 5.6 14.8' : 'M0 12.6V14.6M-3.6 18.2Q0 14.2 3.6 18.2'} {...line} strokeWidth={1.6} />
+          {/* two front teeth under the lip */}
+          {mood === 'calm' && <path d="M-2.8 15.8H2.8V18.9Q2.8 20.4 1.3 20.4H-1.3Q-2.8 20.4-2.8 18.9Z" fill={WHITE} stroke={INK} strokeWidth=".95" strokeLinejoin="round" />}
+          {mood === 'calm' && <path d="M0 16V20" stroke={INK} strokeWidth=".8" />}
+          <path d={mood === 'calm' ? 'M0 12.6V14.2C-1 16.7-4.6 16.7-5.9 14.4M0 14.2C1 16.7 4.6 16.7 5.9 14.4' : 'M0 12.6V14.6M-3.6 18.2Q0 14.2 3.6 18.2'} {...line} strokeWidth={1.6} />
         </>
       )}
       <path d="M-2.5 10.9C-2.5 9.7 2.5 9.7 2.5 10.9 2.5 12.2 1 13.2 0 13.2S-2.5 12.2-2.5 10.9Z" fill="#ff7f94" />
@@ -207,10 +217,35 @@ function Bunny({ mood }: { mood: Mood }) {
 
 const ART = [Fox, Frog, Bear, Bunny];
 
-/** The head as a group in a -24..24 box, for use inside another SVG. */
-export function EmblemArt({ seat, mood = 'calm' }: { seat: Seat; mood?: Mood }): ReactNode {
+/**
+ * The head as a group in a -24..24 box, for use inside another SVG. In the dark
+ * theme it has a thin light rim, unless something light is behind it already.
+ */
+export function EmblemArt({ seat, mood = 'calm', rim = true }: { seat: Seat; mood?: Mood; rim?: boolean }): ReactNode {
   const Art = ART[seat % 4];
-  return <Art mood={mood} />;
+  return (
+    <>
+      {rim && <g fill="none" stroke="var(--rim)" strokeWidth="1.8" strokeLinejoin="round"><Silhouette seat={seat} mood={mood} /></g>}
+      <Art mood={mood} />
+    </>
+  );
+}
+
+// Middle and size of the eyes in the laugh, for the mask below.
+const EYES = [[8.6, 2.6, 4.7], [10.6, -9, 6.1], [9.4, -0.6, 4.5], [8.6, 5.6, 4.8]];
+
+/** A burglar's mask that fits every head, with holes around the eyes. */
+export function Mask({ seat }: { seat: Seat }) {
+  const [x, y, r] = EYES[seat % 4];
+  const h = r * 1.62;
+  const w = x + r * 1.75;
+  const hole = (cx: number) => `M${cx - r * 1.2} ${y}a${r * 1.2} ${r * 1.08} 0 1 0 ${r * 2.4} 0a${r * 1.2} ${r * 1.08} 0 1 0 ${-r * 2.4} 0Z`;
+  return (
+    <g fill={INK} stroke={INK} strokeWidth="1" strokeLinejoin="round">
+      <path d={`M${w - 1} ${y - 1}L${w + 7} ${y - 5}L${w + 5} ${y + 0.4}L${w + 7.6} ${y + 4}Z`} />
+      <path fillRule="evenodd" d={`M${-w} ${y}C${-w} ${y - h * 1.1} ${-x * 0.5} ${y - h} 0 ${y - h * 0.62}C${x * 0.5} ${y - h} ${w} ${y - h * 1.1} ${w} ${y}C${w} ${y + h * 1.1} ${x * 0.5} ${y + h} 0 ${y + h * 0.4}C${-x * 0.5} ${y + h} ${-w} ${y + h * 1.1} ${-w} ${y}Z${hole(-x)}${hole(x)}`} />
+    </g>
+  );
 }
 
 export const Emblem: FC<{ seat: Seat; size?: number; mood?: Mood }> = ({ seat, size = 48, mood = 'calm' }) => (

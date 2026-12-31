@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LAYOUT } from './demo/samples';
+import engine from '../../../crates/engine/src/layout.rs?raw';
+import { DAILY, LAYOUT } from './demo/samples';
 import {
   GRID, HOME, PLATE, YARD, cellOf, cellPoint, columnPoint, destination, nearest, platePoint, progressAt,
   progressPose, tokenPoses, turn,
@@ -62,8 +63,8 @@ describe.each(VIEWERS)('board seen by seat %s', (me) => {
     }
   });
 
-  it('keeps links on the board, from cell to cell', () => {
-    for (const [kind, list] of [['ladder', LAYOUT.ladders], ['snake', LAYOUT.snakes]] as const) {
+  it.each(DAILY.map((l, n) => [n, l] as const))('keeps the links of layout %i on the board, from cell to cell', (_, layout) => {
+    for (const [kind, list] of [['ladder', layout.ladders], ['snake', layout.snakes]] as const) {
       for (const [a, b] of list) {
         const path = linkPath(a, b, kind, me);
         close(path[0], cellPoint(a, me));
@@ -79,10 +80,10 @@ describe.each(VIEWERS)('board seen by seat %s', (me) => {
   });
 });
 
-describe('slides can be told apart', () => {
+describe.each(DAILY.map((l, n) => [n, l] as const))('slides of layout %i can be told apart', (_, layout) => {
   const all = [
-    ...LAYOUT.ladders.map(([a, b]) => ({ a, b, path: linkPath(a, b, 'ladder', 0) })),
-    ...LAYOUT.snakes.map(([a, b]) => ({ a, b, path: linkPath(a, b, 'snake', 0) })),
+    ...layout.ladders.map(([a, b]) => ({ a, b, path: linkPath(a, b, 'ladder', 0) })),
+    ...layout.snakes.map(([a, b]) => ({ a, b, path: linkPath(a, b, 'snake', 0) })),
   ];
   it('no slide covers the start or end of another', () => {
     for (const l of all) {
@@ -176,6 +177,24 @@ describe('trap scene', () => {
           }
         }
       }
+    }
+  });
+});
+
+describe('daily layouts', () => {
+  it('are the ones of the engine', () => {
+    const side = /side\(\((\d+), (\d+)\), \((\d+), (\d+)\), \[([\d, ]+)\]\)/g;
+    const found = [...engine.matchAll(side)].map((m) => [m[1], m[2], m[3], m[4], ...m[5].split(',')].map(Number));
+    const ours = DAILY.map((l) => [...l.ladders[0], ...l.snakes[0], ...l.placeable.slice(0, 4)]);
+    expect(found).toEqual(ours); // the first is STANDARD
+  });
+  it('have hand-placed curves', () => {
+    for (const l of DAILY) {
+      // a generic ladder is a straight line
+      const path = linkPath(...l.ladders[0], 'ladder', 0);
+      const [a, b] = [path[0], path[path.length - 1]];
+      const off = Math.max(...path.map((p) => Math.abs((b.x - a.x) * (a.y - p.y) - (a.x - p.x) * (b.y - a.y)) / Math.hypot(b.x - a.x, b.y - a.y)));
+      expect(off).toBeGreaterThan(0.1);
     }
   });
 });

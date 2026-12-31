@@ -1,5 +1,5 @@
 // Contract between the board (web/src/board) and the screens (web/src/ui).
-import type { GameEvent, GameView, Move, Seat } from '../net/protocol';
+import type { GameEvent, GameView, Move, Seat, TrapKind } from '../net/protocol';
 
 export interface EventBatch { seq: number; events: GameEvent[]; view: GameView }
 
@@ -15,7 +15,8 @@ export interface BoardProps {
   // Set while this screen may move. The board highlights movable tokens for the die.
   moving: { die: number | null; onMove: (m: Move) => void } | null;
   // Set while this screen is placing markers.
-  placing: { cells: number[]; real: number | null; seat: Seat; onTapCell: (cell: number) => void } | null;
+  // `trap` is the chosen type of the real one, only with mixed traps.
+  placing: { cells: number[]; real: number | null; seat: Seat; trap?: TrapKind; onTapCell: (cell: number) => void } | null;
 }
 
 export interface DiceProps {
@@ -32,4 +33,5 @@ export interface DiceProps {
 //   Board: React.FC<BoardProps>
 //   Dice: React.FC<DiceProps>
 //   Emblem: React.FC<{ seat: Seat; size?: number; mood?: 'calm' | 'laugh' | 'sad' }>
+//   TrapIcon: React.FC<{ kind: TrapKind; size?: number }>
 //   sound: { setEnabled(on: boolean): void; isEnabled(): boolean; unlock(): void; tap(): void; win(): void }

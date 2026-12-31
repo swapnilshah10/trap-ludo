@@ -6,7 +6,8 @@ import type { Layout, Seat } from '../net/protocol';
 import { type Pt, cellPoint, offsetOf } from './geometry';
 import { heading, linkPath } from './links';
 
-const WHITE = 'var(--paper)';
+const WHITE = '#fff';
+const GAP = 'var(--surface)'; // keeps a slide apart from what lies under it
 const SKIN = 'var(--snake)';
 const EDGE = 'var(--tl-snake-deep)';
 const n = (v: number) => v.toFixed(3);
@@ -41,7 +42,7 @@ const Snake = memo(({ from, to, me, part }: Props) => {
     for (let i = 7; i < last - 8; i += 6) spots.push(<circle key={i} cx={n(path[i].x)} cy={n(path[i].y)} r={n(width(i) * 0.42)} />);
     return (
       <g strokeLinejoin="round" strokeLinecap="round">
-        <path d={body} fill={WHITE} stroke={WHITE} strokeWidth=".26" />
+        <path d={body} fill={GAP} stroke={GAP} strokeWidth=".26" />
         <path d={body} fill={EDGE} transform="translate(0 .07)" />
         <path d={body} fill={SKIN} />
         <g fill="var(--snake-spot)">{spots}</g>
@@ -53,7 +54,7 @@ const Snake = memo(({ from, to, me, part }: Props) => {
   const tongue = 'M.4 0H.6M.6 0L.7-.08M.6 0L.7 .08';
   return (
     <g transform={`translate(${n(path[0].x)} ${n(path[0].y)}) rotate(${n(angle(heading(path, 1)) + 180)})`} strokeLinejoin="round" strokeLinecap="round">
-      <path d={head} fill={WHITE} stroke={WHITE} strokeWidth=".2" />
+      <path d={head} fill={GAP} stroke={GAP} strokeWidth=".2" />
       <path d={tongue} fill="none" stroke="var(--seat-0)" strokeWidth=".08" />
       <path d={head} fill={SKIN} />
       {[-1, 1].map((m) => (
@@ -83,7 +84,7 @@ const Ladder = memo(({ from, to, me, part }: Props) => {
   }
   return (
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <path d={rails} stroke={WHITE} strokeWidth=".32" />
+      <path d={rails} stroke={GAP} strokeWidth=".32" />
       <path d={rungs} stroke="var(--tl-wood-deep)" strokeWidth=".13" />
       <path d={rails} stroke="var(--tl-wood-deep)" strokeWidth=".17" transform="translate(0 .06)" />
       <path d={rails} stroke="var(--tl-wood)" strokeWidth=".17" />
@@ -102,7 +103,7 @@ function Stars({ layout, me }: { layout: Layout; me: Seat | null }) {
       {layout.safe.filter((c) => offsetOf(c) !== 0).map((c) => {
         const p = cellPoint(c, me);
         return (
-          <path key={c} transform={`translate(${p.x} ${p.y})`} fill="var(--tl-star)" stroke="var(--tl-star)" strokeWidth=".1" strokeLinejoin="round"
+          <path key={c} transform={`translate(${p.x} ${p.y})`} fill="var(--line-strong)" stroke="var(--line-strong)" strokeWidth=".1" strokeLinejoin="round"
             d="M0-.3L.085-.11 .29-.09 .137 .045 .18 .245 0 .14-.18 .245-.137 .045-.29-.09-.085-.11Z" />
         );
       })}

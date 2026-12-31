@@ -2,7 +2,6 @@
 // takes a tap itself.
 import { VIEWBOX } from '../board/BoardArt';
 import { cellPoint, progressPose, type Pt } from '../board/geometry';
-import arrow from './pointer.svg';
 import { HOME } from './referee';
 import { YOU } from './steps';
 
@@ -11,9 +10,11 @@ const at = (progress: number): Pt => progressPose(YOU, 0, progress, YOU);
 const ROUTE = Array.from({ length: HOME }, (_, p) => at(p))
   .map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('') + 'V8.9';
 
+const ARROW = 'M0 1.2L.48 1.76H.2V2.3H-.2V1.76H-.48Z';
+
 const Route = () => (
   <g fill="none" strokeLinecap="round" strokeLinejoin="round" className="tut-route">
-    <path d={ROUTE} pathLength={1} stroke="var(--paper)" strokeWidth=".64" />
+    <path d={ROUTE} pathLength={1} stroke="var(--surface)" strokeWidth=".64" />
     <path d={ROUTE} pathLength={1} stroke="var(--seat-0)" strokeWidth=".34" />
     <path className="tut-route-end" d="M6.8 9.35L7.5 8.5L8.2 9.35" stroke="var(--seat-0)" strokeWidth=".34" />
   </g>
@@ -32,16 +33,16 @@ export const BoardGuide = ({ route, mark, targets }: GuideProps) => (
     {route && <Route />}
     {mark !== null && (
       <g fill="none" transform={`translate(${cellPoint(mark, YOU).x} ${cellPoint(mark, YOU).y})`} className="tut-mark">
-        <circle r="1" stroke="var(--paper)" strokeWidth=".36" />
-        <circle r="1" stroke="var(--ink)" strokeWidth=".16" />
+        <circle r="1" stroke="var(--surface)" strokeWidth=".36" />
+        <circle r="1" stroke="var(--text)" strokeWidth=".16" />
       </g>
     )}
     {targets.map((t) => (
       <g key={t.key} transform={`translate(${t.x} ${t.y})`}>
-        <circle className="tut-ring" r=".92" fill="none" stroke="var(--paper)" strokeWidth=".36" />
-        <circle className="tut-ring" r=".92" fill="none" stroke="var(--action)" strokeWidth=".2" />
+        <circle className="tut-ring" r=".92" fill="none" stroke="var(--surface)" strokeWidth=".36" />
+        <circle className="tut-ring" r=".92" fill="none" stroke="var(--link)" strokeWidth=".2" />
         {/* The way ahead always leads up or left, so the arrow comes from below. */}
-        <g className="tut-arrow"><image href={arrow} x="-.8" y=".85" width="1.6" height="1.84" /></g>
+        <g className="tut-arrow" strokeLinejoin="round"><path d={ARROW} strokeWidth=".62" stroke="var(--surface)" /><path d={ARROW} strokeWidth=".28" stroke="var(--link)" fill="var(--link)" /></g>
       </g>
     ))}
   </svg>

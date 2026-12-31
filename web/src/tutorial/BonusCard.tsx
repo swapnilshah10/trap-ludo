@@ -1,6 +1,7 @@
 // The one card of the lesson: everything that earns another roll.
 import type { ReactNode } from 'react';
 import { Emblem } from '../board';
+import { t } from '../i18n';
 import { RIVAL } from './steps';
 
 const Pic = ({ children }: { children: ReactNode }) => (
@@ -9,8 +10,8 @@ const Pic = ({ children }: { children: ReactNode }) => (
 
 const Six = () => (
   <Pic>
-    <rect x="5" y="7" width="34" height="34" rx="9" fill="var(--line-soft)" />
-    <rect x="5" y="3" width="34" height="34" rx="9" fill="var(--paper-deep)" />
+    <rect x="5" y="7" width="34" height="34" rx="9" fill="var(--paper-edge)" />
+    <rect x="5" y="3" width="34" height="34" rx="9" fill="var(--paper)" stroke="var(--paper-edge)" strokeWidth="1.5" />
     {[15, 29].flatMap((x) => [11, 20, 29].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r="3.4" fill="var(--seat-0)" />))}
   </Pic>
 );
@@ -23,22 +24,24 @@ const House = () => (
 );
 const Pit = () => (
   <Pic>
-    <circle cx="22" cy="22" r="19" fill="var(--ink)" />
+    <circle cx="22" cy="22" r="19" fill="var(--ink)" stroke="var(--rim)" strokeWidth="1.5" />
     <path d="M6.5 13.5L11.5 21L16.8 14L22 21L27.2 14L32.5 21L37.5 13.5A17 17 0 0 0 6.5 13.5ZM7.5 32L13 25L17.5 31.5L22 25L26.5 31.5L31 25L36.5 32A17 17 0 0 1 7.5 32Z" fill="var(--paper)" />
   </Pic>
 );
 
 const REASONS: [ReactNode, string][] = [
-  [<Six />, 'You play a 6'],
-  [<Emblem seat={RIVAL} size={44} mood="sad" />, 'You knock out a rival'],
-  [<House />, 'You bring a token home'],
-  [<Pit />, 'You fall in a trap'],
+  [<Six />, t('You play a 6')],
+  [<Emblem seat={RIVAL} size={44} mood="sad" />, t('You knock out a rival')],
+  [<House />, t('You bring a token home')],
+  [<Pit />, t('You fall in a trap')],
 ];
 
 export const BonusCard = () => (
-  <section className="tut-card" aria-label="Bonus rolls">
-    <h2>Roll again when…</h2>
-    <ul>{REASONS.map(([art, text]) => <li key={text}>{art}<span>{text}</span></li>)}</ul>
-    <p>Never more than 3 rolls in one turn.</p>
-  </section>
+  <div className="tut-veil">
+    <section className="tut-card" aria-label={t('Bonus rolls')}>
+      <h2>{t('Roll again when…')}</h2>
+      <ul>{REASONS.map(([art, text]) => <li key={text}>{art}<span>{text}</span></li>)}</ul>
+      <p>{t('Never more than 3 rolls in one turn.')}</p>
+    </section>
+  </div>
 );

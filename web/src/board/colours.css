@@ -1,0 +1,43 @@
+/* The board's own colours. Everything else uses the roles of styles/tokens.css. */
+:root {
+  --tl-card: var(--surface); /* yard card */
+  --tl-hint: var(--action); /* where you can go or place */
+  --tl-dim: #1d2545; /* behind the scenes */
+  --tl-shadow: rgb(29 37 69 / 0.2);
+  --tl-ghost: 0.22; /* empty yard places */
+  --tl-rest: 0.55; /* dice between two rolls */
+  --tl-snake-deep: #3f847c;
+  --tl-wood: #e2a566;
+  --tl-wood-deep: #b87a3d;
+  /* thin marks in a seat colour, at least 3:1 on the board */
+  --tl-mark-0: var(--seat-0);
+  --tl-mark-1: var(--seat-1);
+  --tl-mark-2: #b87000;
+  --tl-mark-3: var(--seat-3);
+  /* arrow in the ring where a move ends */
+  --tl-arrow-0: var(--red-deep);
+  --tl-arrow-1: var(--teal-deep);
+  --tl-arrow-2: #d98500;
+  --tl-arrow-3: var(--blue-deep);
+  /* signs on a seat colour */
+  --tl-on-0: #ffffff;
+  --tl-on-1: #ffffff;
+  --tl-on-2: var(--ink);
+  --tl-on-3: #ffffff;
+}
+:root[data-theme='dark'] {
+  --tl-card: var(--raised);
+  --tl-hint: var(--link);
+  --tl-dim: #060914;
+  --tl-shadow: rgb(4 6 14 / 0.5);
+  --tl-ghost: 0.34;
+  --tl-rest: 0.72;
+  --tl-mark-2: var(--seat-2);
+  --tl-arrow-0: var(--seat-0);
+  --tl-arrow-1: var(--seat-1);
+  --tl-arrow-2: var(--seat-2);
+  --tl-arrow-3: var(--seat-3);
+  --tl-on-0: var(--ink);
+  --tl-on-1: var(--ink);
+  --tl-on-3: var(--ink);
+}

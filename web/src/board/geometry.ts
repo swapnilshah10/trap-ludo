@@ -84,10 +84,8 @@ export function progressPose(seat: Seat, token: number, progress: number, me: Se
 function spread(n: number): Pose[] {
   if (n <= 1) return [{ x: 0, y: 0, s: 1 }];
   if (n === 2) return [{ x: -0.25, y: 0.08, s: 0.78 }, { x: 0.25, y: -0.08, s: 0.78 }];
-  if (n <= 4) {
-    return ([[-0.26, -0.26], [0.26, -0.26], [-0.26, 0.26], [0.26, 0.26]] as const)
-      .slice(0, n).map(([x, y]) => ({ x, y, s: 0.64 }));
-  }
+  if (n === 3) return [{ x: -0.34, y: -0.26, s: 0.62 }, { x: 0.34, y: -0.26, s: 0.62 }, { x: 0, y: 0.36, s: 0.62 }];
+  if (n === 4) return [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => ({ x: x * 0.33, y: y * 0.33, s: 0.6 }));
   return Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2 - Math.PI / 2;
     return { x: Math.cos(a) * 0.62, y: Math.sin(a) * 0.62, s: 0.6 };

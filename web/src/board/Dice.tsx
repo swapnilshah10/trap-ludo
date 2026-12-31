@@ -1,6 +1,8 @@
 import { type FC, useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
 import type { Seat } from '../net/protocol';
 import '../styles/tokens.css';
+import './colours.css';
 import './board.css';
 import type { DiceProps } from './contract';
 import { Glyph, glyphFill, seatColour, seatDeep } from './Emblem';
@@ -23,7 +25,7 @@ function Face({ pips, seat, on }: { pips: number; seat: Seat; on: boolean }) {
   const mark = on ? glyphFill(seat) : seat === 2 ? 'var(--ink)' : seatDeep(seat);
   return (
     <svg viewBox="-30 -30 60 60" aria-hidden="true">
-      <rect x="-27" y="-23" width="54" height="52" rx="14" fill={on ? seatDeep(seat) : 'var(--tl-edge)'} />
+      <rect x="-27" y="-23" width="54" height="52" rx="14" fill={on ? seatDeep(seat) : 'var(--paper-edge)'} />
       <rect x="-27" y="-28" width="54" height="52" rx="14" fill={on ? seatColour(seat) : 'var(--paper)'} />
       <g transform="translate(0 -2)" fill={mark}>
         {pips === 1 ? <g transform="scale(1.35)"><Glyph seat={seat} fill={mark} /></g>
@@ -70,15 +72,20 @@ export const Dice: FC<DiceProps> = ({ dice, seat, canRoll, onRoll, usable, selec
   const motion = flicker ? ' is-tumbling' : waiting ? ' is-shaking' : '';
 
   return (
-    <div className="tl-dice" role="group" aria-label="Dice">
+    <div className="tl-dice" role="group" aria-label={t('Dice')}>
       {[0, 1].map((i) => {
         const isTwin = twin && i === 1;
         const off = dice !== null && !usable[i] && !isTwin;
         const discarded = dice !== null && !isTwin && !off && selected !== null && selected !== i;
         const state = dice === null ? 'is-resting' : isTwin ? 'is-twin' : off ? 'is-off'
           : selected === i ? 'is-selected' : discarded ? 'is-discarded' : 'is-ready';
-        const label = dice === null ? `Die ${i + 1}, not rolled`
-          : `Die ${i + 1}: ${dice[i]}${isTwin ? ', same as die 1' : off ? ', no move' : selected === i ? ', selected' : discarded ? ', will be discarded' : ''}`;
+        const values = { die: i + 1, pips: dice?.[i] ?? 0 };
+        const label = dice === null ? t('Die {die}, not rolled', values)
+          : isTwin ? t('Die {die}: {pips}, same as die 1', values)
+            : off ? t('Die {die}: {pips}, no move', values)
+              : selected === i ? t('Die {die}: {pips}, selected', values)
+                : discarded ? t('Die {die}: {pips}, will be discarded', values)
+                  : t('Die {die}: {pips}', values);
         return (
           <button
             key={i} type="button" className={`tl-die ${state}${motion}`} aria-label={label}
@@ -86,8 +93,8 @@ export const Dice: FC<DiceProps> = ({ dice, seat, canRoll, onRoll, usable, selec
             onClick={() => { playSound('tap'); onSelect(i); }}
           >
             <span className="tl-die-body"><Face pips={faces[i]} seat={seat} on={dice !== null && selected === i} /></span>
-            {off && !flicker && <span className="tl-die-tag">No move</span>}
-            {isTwin && !flicker && <span className="tl-die-tag">Same</span>}
+            {off && !flicker && <span className="tl-die-tag">{t('No move')}</span>}
+            {isTwin && !flicker && <span className="tl-die-tag">{t('Same')}</span>}
           </button>
         );
       })}
@@ -95,7 +102,7 @@ export const Dice: FC<DiceProps> = ({ dice, seat, canRoll, onRoll, usable, selec
         type="button" className="tl-roll" disabled={!canRoll || waiting}
         onClick={() => { playSound('roll'); setWaiting(true); onRoll(); }}
       >
-        <span>Roll</span>
+        <span>{t('Roll')}</span>
       </button>
     </div>
   );

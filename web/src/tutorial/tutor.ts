@@ -1,5 +1,6 @@
 // The state machine of the lesson. Pure: timers and taps come in as actions.
 import type { EventBatch } from '../board';
+import { t } from '../i18n';
 import type { Move } from '../net/protocol';
 import { type Choice, MARKERS, NO_CHOICE, stepOf, tapCell } from '../ui/logic/placement';
 import { onlyDie } from '../ui/logic/turn';
@@ -71,14 +72,14 @@ export function reduce(s: Tutor, a: Action): Tutor {
       return s.stage === 'pick' && view.legal.some((m) => m.die === a.die) ? { ...s, die: a.die, hint: null } : s;
     case 'move': {
       if (s.stage !== 'pick' || step.kind !== 'play') return s;
-      if (step.want !== null && a.move.die !== step.want) return wrong(s, `Not with this die. Tap the ${step.dice[step.want]} first.`);
-      if (a.move.token !== step.token) return wrong(s, step.otherToken ?? 'Tap your other token.');
+      if (step.want !== null && a.move.die !== step.want) return wrong(s, t('Not with this die. Tap the {pips} first.', { pips: step.dice[step.want]! }));
+      if (a.move.token !== step.token) return wrong(s, step.otherToken ?? t('Tap your other token.'));
       return run(s, play(s.game, a.move));
     }
     case 'cell': {
       if (s.stage !== 'place') return s;
       const choice = tapCell(s.choice, a.cell, view.layout.placeable);
-      return choice === s.choice ? wrong(s, 'Three flags are enough. Tap one of them.') : { ...s, choice, hint: null };
+      return choice === s.choice ? wrong(s, t('Three flags are enough. Tap one of them.')) : { ...s, choice, hint: null };
     }
     case 'plant': {
       const { cells, real } = s.choice;
@@ -116,14 +117,14 @@ export function tokenNext(s: Tutor): boolean {
 
 function wrongTapHint(s: Tutor): string | null {
   const step = stepNow(s);
-  if (s.stage === 'roll') return 'Look around if you like, then tap Roll.';
+  if (s.stage === 'roll') return t('Look around if you like, then tap Roll.');
   if (s.stage === 'place') {
     const at = stepOf(s.choice);
-    return at === 'pick' ? 'Flags go on cells with a plus.' : at === 'arm' ? 'Tap one of your three flags.' : 'Tap Hide them when you are ready.';
+    return at === 'pick' ? t('Flags go on cells with a plus.') : at === 'arm' ? t('Tap one of your three flags.') : t('Tap Hide them when you are ready.');
   }
   if (s.stage === 'pick' && step.kind === 'play') {
-    if (tokenNext(s)) return 'Tap your token, right above the arrow.';
-    return step.want === null ? `First tap a die: the ${step.dice[0]} or the ${step.dice[1]}.` : `First tap the ${step.dice[step.want]} below.`;
+    if (tokenNext(s)) return t('Tap your token, right above the arrow.');
+    return step.want === null ? t('First tap a die: the {a} or the {b}.', { a: step.dice[0], b: step.dice[1] }) : t('First tap the {pips} below.', { pips: step.dice[step.want]! });
   }
   return null;
 }

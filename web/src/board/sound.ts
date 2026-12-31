@@ -2,7 +2,8 @@
 // inside a user gesture. The on/off choice is kept in localStorage.
 const KEY = 'trap-ludo.sound';
 
-type Name = 'tap' | 'roll' | 'step' | 'snake' | 'ladder' | 'bluff' | 'snap' | 'laugh' | 'capture' | 'home' | 'plant' | 'win';
+type Name = 'tap' | 'roll' | 'step' | 'snake' | 'ladder' | 'bluff' | 'snap' | 'laugh' | 'capture' | 'home' | 'plant' | 'win'
+  | 'ice' | 'swap' | 'pass' | 'steal' | 'loot' | 'skip' | 'time';
 
 // The same effect is not started again within this time (ms).
 const GAP: Partial<Record<Name, number>> = { roll: 900, win: 3000, step: 40 };
@@ -77,6 +78,25 @@ const EFFECTS: Record<Name, (c: AudioContext, d: AudioNode) => void> = {
   capture: (c, d) => { hiss(c, d, 0, 0.1, 700, 0.8); tone(c, d, { f: 240, to: 70, len: 0.16, type: 'square', vol: 0.26 }); tone(c, d, { f: 300, to: 900, at: 0.12, len: 0.32, vol: 0.13 }); },
   home: (c, d) => [523, 659, 784].forEach((f, i) => tone(c, d, { f, at: i * 0.09, len: 0.22, vol: 0.22 })),
   plant: (c, d) => [0, 0.09, 0.18].forEach((at) => { hiss(c, d, at, 0.06, 600, 0.4); tone(c, d, { f: 170, to: 100, at, len: 0.07, vol: 0.24 }); }),
+  // freezing over: glassy notes, a crackle and a small shiver
+  ice: (c, d) => {
+    [1760, 2093, 2637, 3136].forEach((f, i) => tone(c, d, { f, at: i * 0.06, len: 0.3, type: 'sine', vol: 0.12 }));
+    [0, 0.05, 0.13, 0.18].forEach((at) => hiss(c, d, at, 0.03, 6000, 0.35));
+    [0.38, 0.45, 0.52, 0.59, 0.66].forEach((at, i) => tone(c, d, { f: i % 2 ? 300 : 350, to: 280, at, len: 0.06, type: 'square', vol: 0.09 }));
+  },
+  // a slide whistle up and one down at the same time
+  swap: (c, d) => { tone(c, d, { f: 330, to: 990, len: 0.42, vol: 0.2 }); tone(c, d, { f: 990, to: 330, len: 0.42, vol: 0.14 }); tone(c, d, { f: 660, at: 0.44, len: 0.1, vol: 0.2 }); },
+  pass: (c, d) => { hiss(c, d, 0, 0.24, 700, 0.4, 2600); hiss(c, d, 0.2, 0.26, 2600, 0.4, 600); tone(c, d, { f: 480, to: 300, at: 0.46, len: 0.08, vol: 0.2 }); },
+  // tiptoe, then a cheeky giggle
+  steal: (c, d) => {
+    [196, 233, 208, 247].forEach((f, i) => tone(c, d, { f, at: i * 0.09, len: 0.07, type: 'triangle', vol: 0.24 }));
+    [0.4, 0.48, 0.56].forEach((at, i) => tone(c, d, { f: 520 - i * 40, to: 340, at, len: 0.07, type: 'sawtooth', vol: 0.12 }));
+  },
+  loot: (c, d) => { hiss(c, d, 0, 0.3, 500, 0.4, 3000); [0.34, 0.41].forEach((at) => { hiss(c, d, at, 0.04, 1900, 0.5); tone(c, d, { f: 330, to: 200, at, len: 0.05, type: 'square', vol: 0.13 }); }); },
+  // teeth that chatter
+  skip: (c, d) => [0, 0.06, 0.12, 0.18, 0.24, 0.3].forEach((at, i) => { hiss(c, d, at, 0.025, 3200, 0.35); tone(c, d, { f: i % 2 ? 260 : 310, at, len: 0.045, type: 'square', vol: 0.08 }); }),
+  // two strokes of a small bell
+  time: (c, d) => [0, 0.26].forEach((at) => { tone(c, d, { f: 1319, at, len: 0.5, type: 'sine', vol: 0.24 }); tone(c, d, { f: 3520, at, len: 0.2, type: 'sine', vol: 0.07 }); }),
   win: (c, d) => {
     // a bright run over a bouncing beat
     [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) =>

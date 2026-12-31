@@ -1,5 +1,5 @@
 // The rules of docs/RULES.md for the lesson, so that no server is needed. It
-// follows crates/engine/src/game.rs event by event. It holds no script: the
+// plays classic games only and follows crates/engine/src/game.rs event by event. It holds no script: the
 // steps set up a position, and the referee says what happens next.
 import type { GameEvent, GameView, Layout, MarkerView, Move, Seat } from '../net/protocol';
 
@@ -32,7 +32,7 @@ export function newGame(seats: Seat[]): Game {
     view: {
       phase: 'placing', layout: LAYOUT, turn: seats[0]!, dice: null, legal: [], rolls_used: 0, ranking: [],
       seats: seats.map((seat) => ({ seat, placed: false, tokens: [0, YARD] })),
-      markers: [],
+      markers: [], options: { length: 'normal', teams: false, traps: 'classic' }, winners: [], frozen: [], rolls_total: 0,
     },
   };
 }
@@ -69,7 +69,8 @@ export function plant(game: Game, plantings: Planting[], viewer: Seat): Outcome 
     [...cells].sort((a, b) => a - b).map((cell, rank): MarkerView => {
       const id = seat * 3 + rank;
       if (cell === real) traps.push(id);
-      return { id, owner: seat, cell, real: seat === viewer ? cell === real : null };
+      const mine = seat === viewer;
+      return { id, owner: seat, cell, real: mine ? cell === real : null, kind: mine && cell === real ? 'home' : null };
     })).sort((a, b) => a.id - b.id);
   const seats = view.seats.map((s) => ({ ...s, placed: plantings.some((p) => p.seat === s.seat) }));
   const ready = seats.every((s) => s.placed);
@@ -83,7 +84,7 @@ export function roll(game: Game, dice: [number, number]): Outcome {
   const { view } = game;
   const events: GameEvent[] = [{ type: 'rolled', seat: view.turn, dice }];
   const legal = legalMoves(tokensOf(view, view.turn), dice);
-  let next: GameView = { ...view, phase: 'moving', dice, legal, rolls_used: view.rolls_used + 1 };
+  let next: GameView = { ...view, phase: 'moving', dice, legal, rolls_used: view.rolls_used + 1, rolls_total: view.rolls_total + 1 };
   if (legal.length === 0) {
     events.push({ type: 'no_move', seat: view.turn });
     next = passTurn(next, events);
@@ -118,7 +119,7 @@ export function play(game: Game, move: Move): Outcome {
     const hit = view.markers.filter((m) => m.owner !== seat && m.cell === cell);
     const real = hit.filter((m) => game.traps.includes(m.id));
     for (const m of hit) if (!real.includes(m)) events.push({ type: 'bluffed', seat, token, cell, owner: m.owner });
-    for (const m of real) events.push({ type: 'trapped', seat, token, cell, owner: m.owner });
+    for (const m of real) events.push({ type: 'trapped', seat, token, cell, owner: m.owner, kind: 'home' });
     const gone = view.markers.filter((m) => hit.includes(m) || real.some((r) => r.owner === m.owner));
     if (gone.length > 0) {
       events.push({ type: 'markers_removed', ids: gone.map((m) => m.id) });
@@ -143,10 +144,10 @@ export function play(game: Game, move: Move): Outcome {
   if (to === HOME) events.push({ type: 'reached_home', seat, token });
 
   if (tokens.every((p) => p === HOME)) {
-    events.push({ type: 'won', seat });
+    events.push({ type: 'won', seat, seats: [seat] });
     const total = (s: Seat) => tokensOf(view, s)[0] + tokensOf(view, s)[1];
     const ranking = view.seats.map((s) => s.seat).sort((a, b) => total(b) - total(a));
-    return { events, game: { ...game, view: { ...view, phase: 'over', dice: null, legal: [], ranking } } };
+    return { events, game: { ...game, view: { ...view, phase: 'over', dice: null, legal: [], ranking, winners: [seat] } } };
   }
   const reason = trapped ? 'trapped' : to === HOME ? 'home' : captured ? 'capture' : pips === 6 ? 'six' : null;
   if (reason && view.rolls_used < MAX_ROLLS) {

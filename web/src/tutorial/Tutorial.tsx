@@ -1,5 +1,6 @@
-import { type FC, type MouseEvent, useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { type FC, type MouseEvent, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { Board, Dice, Emblem, sound } from '../board';
+import { t } from '../i18n';
 import { BackIcon } from '../ui/art/icons';
 import { Button, IconButton } from '../ui/controls';
 import { stepOf } from '../ui/logic/placement';
@@ -12,6 +13,7 @@ import { NAMES, RIVAL, STEPS, YOU } from './steps';
 import './tutorial.css';
 import { begin, finished, lineOf, markOf, pointsOf, reduce, stepNow, suggestedCell } from './tutor';
 
+const FIT = [1, 0.95, 0.9, 0.85, 0.8];
 const IDLE_MS = 6000; // no tap for this long: point harder
 const WATCH_MS = { roll: 1900, move: 900 }; // time to read before Milo acts
 
@@ -30,7 +32,7 @@ export interface TutorialProps {
   onStep?: (index: number) => void;
 }
 
-const FIRST_GAME = { text: 'Now try it for real, against an Easy bot.', button: 'Play my first game' };
+const FIRST_GAME = { text: t('Now try it for real, against an Easy bot.'), button: t('Play my first game') };
 
 export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWords = FIRST_GAME, onStep }) => {
   const [s, send] = useReducer(reduce, null, begin);
@@ -52,8 +54,8 @@ export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWo
   // Milo's turn plays by itself.
   useEffect(() => {
     if (stage !== 'watch') return;
-    const t = setTimeout(() => send({ type: 'rival' }), view.phase === 'rolling' ? WATCH_MS.roll : WATCH_MS.move);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => send({ type: 'rival' }), view.phase === 'rolling' ? WATCH_MS.roll : WATCH_MS.move);
+    return () => clearTimeout(timer);
   }, [stage, view]);
 
   // A learner who does nothing gets a stronger hint. Any change starts the wait again.
@@ -61,10 +63,31 @@ export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWo
   const [idleAt, setIdleAt] = useState('');
   useEffect(() => {
     if (stage === 'busy' || stage === 'watch') return;
-    const t = setTimeout(() => setIdleAt(moment), IDLE_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setIdleAt(moment), IDLE_MS);
+    return () => clearTimeout(timer);
   }, [stage, moment]);
   const strong = idleAt === moment;
+
+  // Longer words of another language shrink a little until they fit their card.
+  const words = useRef<HTMLDivElement>(null);
+  const said = `${line.title}${line.text}`;
+  useLayoutEffect(() => {
+    const box = words.current;
+    if (!box) return;
+    const fit = () => {
+      for (const size of FIT) {
+        box.style.setProperty('--fit', String(size));
+        if (box.scrollHeight <= box.parentElement!.clientHeight - 8) return;
+      }
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    document.fonts?.addEventListener('loadingdone', fit);
+    return () => {
+      window.removeEventListener('resize', fit);
+      document.fonts?.removeEventListener('loadingdone', fit);
+    };
+  }, [said]);
 
   // Take the focus without a ring, so that a ring shows only to those who use keys.
   useEffect(() => table.current?.focus({ preventScroll: true }), []);
@@ -111,20 +134,20 @@ export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWo
     <main className="table tut" ref={table} tabIndex={-1} data-strong={strong || undefined} onPointerDown={() => sound.unlock()} onClick={onTableClick}>
       <div className="tut-in">
         <header className="tut-bar">
-          <IconButton label="Previous step" disabled={index === 0} onClick={() => send({ type: 'back' })}><BackIcon /></IconButton>
-          <IconButton label="Replay this step" onClick={() => send({ type: 'replay' })}><ReplayIcon /></IconButton>
+          <IconButton label={t('Previous step')} disabled={index === 0} onClick={() => send({ type: 'back' })}><BackIcon /></IconButton>
+          <IconButton label={t('Replay this step')} onClick={() => send({ type: 'replay' })}><ReplayIcon /></IconButton>
           <div className="tut-progress">
             <h1>{step.name}</h1>
-            <div role="progressbar" aria-label="Lesson" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={index + 1} aria-valuetext={`Step ${index + 1} of ${STEPS.length}`}>
-              {STEPS.map((x, i) => <i key={x.name} className={i < index ? 'past' : i === index ? 'now' : ''} />)}
+            <div role="progressbar" aria-label={t('Lesson')} aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={index + 1} aria-valuetext={t('Step {step} of {steps}', { step: index + 1, steps: STEPS.length })}>
+              {STEPS.map((_, i) => <i key={i} className={i < index ? 'past' : i === index ? 'now' : ''} />)}
             </div>
           </div>
-          <button type="button" className="link" onClick={skip}>Skip</button>
+          <button type="button" className="link" onClick={skip}>{t('Skip')}</button>
         </header>
 
         <div className="tut-coach">
           <Emblem seat={YOU} size={56} mood={line.mood ?? 'calm'} />
-          <div role="status" aria-atomic="true" className={s.hint === null ? '' : 'tut-hint'}>
+          <div ref={words} role="status" aria-atomic="true" className={s.hint === null ? '' : 'tut-hint'}>
             <div key={`${line.title}${line.text}${s.hints}`}>
               <h2>{line.title}</h2>
               {line.text !== '' && <p>{line.text}</p>}
@@ -149,11 +172,11 @@ export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWo
         <div className="tut-dock" inert={step.kind === 'watch' && stage !== 'done'} data-point={points.filter((p) => typeof p === 'string').join(' ')}>
           {stage === 'done' ? (
             <Button data-next fill="gold" className="big" onClick={take(() => send({ type: 'next' }))}>
-              {step.kind === 'tell' ? step.button : 'Next'}
+              {step.kind === 'tell' ? step.button : t('Next')}
             </Button>
           ) : planting ? (
             <Button data-next={armed || undefined} fill="gold" className="big" disabled={!armed} onClick={take(() => send({ type: 'plant' }))}>
-              Hide them
+              {t('Hide them')}
             </Button>
           ) : step.kind !== 'place' && (
             <Dice
@@ -193,12 +216,12 @@ function Finish({ words, onFinish, onAgain, onBack }: FinishProps) {
         <div className="tut-scraps" aria-hidden="true">{SCRAPS.map((i) => <i key={i} />)}</div>
         <div className="label">
           <Emblem seat={YOU} size={132} mood="laugh" />
-          <h1>You know the game!</h1>
+          <h1>{t('You know the game!')}</h1>
           <p role="status">{words.text}</p>
           <Button fill="gold" className="wide big" autoFocus onClick={onFinish}>{words.button}</Button>
           <div className="tut-again">
-            <button type="button" className="link" onClick={onBack}>Back</button>
-            <button type="button" className="link" onClick={onAgain}>Repeat the lesson</button>
+            <button type="button" className="link" onClick={onBack}>{t('Back')}</button>
+            <button type="button" className="link" onClick={onAgain}>{t('Repeat the lesson')}</button>
           </div>
         </div>
       </div>

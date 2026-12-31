@@ -17,7 +17,7 @@ const withTokens = (v: GameView, tokens: Record<number, [number, number]>): Game
 const TRAP: GameEvent[] = [
   { type: 'rolled', seat: 0, dice: [3, 5] },
   { type: 'moved', seat: 0, token: 0, die: 0, from: 17, to: 20 },
-  { type: 'trapped', seat: 0, token: 0, cell: 20, owner: 1 },
+  { type: 'trapped', seat: 0, token: 0, cell: 20, owner: 1, kind: 'home' },
   { type: 'markers_removed', ids: [3, 4, 5] },
   { type: 'bonus', seat: 0, reason: 'trapped' },
 ];
@@ -237,8 +237,8 @@ describe('plan', () => {
     const events: GameEvent[] = [
       { type: 'moved', seat: 0, token: 0, die: 0, from: 30, to: 31 },
       { type: 'bluffed', ...at, owner: 3 },
-      { type: 'trapped', ...at, owner: 1 },
-      { type: 'trapped', ...at, owner: 2 },
+      { type: 'trapped', ...at, owner: 1, kind: 'home' },
+      { type: 'trapped', ...at, owner: 2, kind: 'home' },
       { type: 'markers_removed', ids: [3, 4, 5, 6, 7, 8, 9] },
     ];
     const steps = planBatch(events, shownOf(base), base);
@@ -258,7 +258,7 @@ describe('plan', () => {
       { type: 'slid', seat: 0, token: 0, kind: 'ladder', from: 15, to: 22 },
       { type: 'captured', by: 0, seat: 1, token: 0, cell: 22 },
       { type: 'reached_home', seat: 0, token: 1 },
-      { type: 'won', seat: 0 },
+      { type: 'won', seat: 0, seats: [0] },
     ], shownOf(base), base)).toEqual(['hop', 'slide', 'capture', 'home', 'win']);
   });
 });
@@ -298,7 +298,7 @@ describe('input', () => {
 
   it('draws a real marker differently only for its owner', () => {
     const one = (real: boolean | null) => {
-      const { container, unmount } = render(<Board {...props({ view: { ...base, markers: [{ id: 0, owner: 0, cell: 7, real }] } })} />);
+      const { container, unmount } = render(<Board {...props({ view: { ...base, markers: [{ id: 0, owner: 0, cell: 7, real, kind: null }] } })} />);
       const html = container.querySelector('[data-markers]')!.outerHTML;
       unmount();
       return html;
@@ -389,5 +389,94 @@ describe('sound', () => {
     sound.tap();
     sound.win();
     expect(sound.isEnabled()).toBe(true);
+  });
+});
+
+describe('trap types, teams and blitz', () => {
+  const at = { seat: 0, token: 0, cell: 20 };
+  const walk: GameEvent = { type: 'moved', seat: 0, token: 0, die: 0, from: 17, to: 20 };
+  const plan = (events: GameEvent[], view: GameView) => planBatch(events, shownOf(trapFrom), view);
+
+  it('no trap takes longer than the classic one', () => {
+    const time = (events: GameEvent[]) => plan(events, base).filter((s) => ['trap', 'swap', 'loot'].includes(s.cue.kind)).reduce((sum, s) => sum + s.ms, 0);
+    const swapped: GameEvent = { type: 'swapped', seat: 0, token: 0, from: 20, to: 18, owner: 1, owner_token: 1, owner_from: 5, owner_to: 7 };
+    expect(time([walk, { type: 'trapped', ...at, owner: 1, kind: 'home' }])).toBe(1600);
+    expect(time([walk, { type: 'trapped', ...at, owner: 1, kind: 'freeze' }])).toBe(1600);
+    expect(time([walk, { type: 'trapped', ...at, owner: 1, kind: 'swap' }, swapped])).toBe(1600);
+    expect(time([walk, { type: 'trapped', ...at, owner: 1, kind: 'steal' }, { type: 'stolen', seat: 0, by: 1 }])).toBe(1600);
+  });
+
+  it('a frozen token stays, and the sign lasts until the turn is skipped', () => {
+    const steps = plan([
+      walk, { type: 'trapped', ...at, owner: 1, kind: 'freeze' }, { type: 'markers_removed', ids: [3, 4, 5] },
+      { type: 'turn', seat: 1 }, { type: 'skipped', seat: 0 }, { type: 'turn', seat: 1 }, { type: 'no_move', seat: 1 },
+    ], base);
+    const [fly, vanish, skip] = [steps.find((s) => s.cue.kind === 'trap' && s.cue.phase === 'fly')!, steps.find((s) => s.cue.kind === 'vanish')!, steps.find((s) => s.cue.kind === 'skip')!];
+    expect(fly.shown.tokens[0][0]).toBe(20);
+    expect([fly, vanish, skip].map((s) => s.shown.frozen)).toEqual([[0], [0], []]);
+    expect(steps[steps.length - 1].shown.turn).toBe(1);
+  });
+
+  it('a swap moves both tokens, even when the view is already newer', () => {
+    const end = withTokens(base, { 0: [18, -1], 1: [22, 7] });
+    const steps = planBatch([{ type: 'swapped', seat: 0, token: 0, from: 20, to: 18, owner: 1, owner_token: 1, owner_from: 5, owner_to: 7 }, { type: 'time_up' }], shownOf(end), end);
+    expect(steps[0].shown.tokens).toEqual(shownOf(end).tokens);
+    expect(steps.map((s) => s.cue.kind)).toEqual(['swap', 'time']);
+  });
+
+  for (const [name, still] of [['with animation', false], ['with reduced motion', true]] as const) {
+    it(`ends every new event once, ${name}`, async () => {
+      reduced = still;
+      const view = { ...withTokens(base, { 0: [18, -1], 1: [22, 7] }), frozen: [2] };
+      const events: GameEvent[] = [
+        walk, { type: 'trapped', ...at, owner: 1, kind: 'swap' }, { type: 'swapped', seat: 0, token: 0, from: 20, to: 18, owner: 1, owner_token: 1, owner_from: 5, owner_to: 7 },
+        { type: 'trapped', seat: 2, token: 0, cell: 5, owner: 1, kind: 'freeze' }, { type: 'trapped', ...at, owner: 1, kind: 'steal' }, { type: 'stolen', seat: 0, by: 1 },
+        { type: 'skipped', seat: 3 }, { type: 'time_up' }, { type: 'won', seat: 0, seats: [0, 2] },
+      ];
+      const p = props({ batch: { seq: 3, events, view } });
+      const { container } = render(<Board {...p} />);
+      await run(20000);
+      expect(p.onBatchDone).toHaveBeenCalledTimes(1);
+      expect(picture(container)).toEqual(idlePicture(view));
+      expect(screen.getByRole('img', { name: `${NAMES[2]} is frozen and misses a turn` })).toBeTruthy();
+    });
+  }
+
+  it('puts the trap icon on the real flag only, and only where it is known', () => {
+    const icons = (view: GameView) => {
+      const { container, unmount } = render(<Board {...props({ view })} />);
+      const found = [...container.querySelectorAll<SVGElement>('[data-kind]')].map((e) => e.dataset.kind);
+      unmount();
+      return found;
+    };
+    expect(icons(base)).toEqual([]); // classic keeps its teeth
+    expect(icons(STATES.mixed)).toEqual(['freeze']);
+    expect(icons(STATES.teams).sort()).toEqual(['steal', 'swap']);
+    const unknown = STATES.mixed.markers.map((m) => ({ ...m, real: null, kind: null }));
+    expect(icons({ ...STATES.mixed, markers: unknown })).toEqual([]);
+  });
+
+  it('shows the chosen trap and the flags of the partner while hiding', () => {
+    const placing = { cells: [5, 20], real: 20, seat: 0, trap: 'freeze' as const, onTapCell: vi.fn() };
+    const { container } = render(<Board {...props({ view: STATES.teamsPlacing, placing })} />);
+    expect([...container.querySelectorAll<SVGElement>('[data-kind]')].map((e) => e.dataset.kind).sort()).toEqual(['freeze', 'steal']);
+    expect(container.querySelectorAll('[data-markers]')).toHaveLength(5);
+  });
+
+  it('gives partners the same badge, and nobody one without teams', () => {
+    const teams = (view: GameView) => {
+      const { container, unmount } = render(<Board {...props({ view })} />);
+      const found = [...container.querySelectorAll<SVGElement>('[data-team]')].map((e) => e.dataset.team);
+      unmount();
+      return found;
+    };
+    expect(teams(STATES.teams)).toEqual(['0', '1', '0', '1']);
+    expect(teams(base)).toEqual([]);
+  });
+
+  it('draws a daily board with one player', () => {
+    const { container } = render(<Board {...props({ view: STATES.daily3 })} />);
+    expect(container.querySelectorAll('[data-token]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-markers]')).toHaveLength(6);
   });
 });

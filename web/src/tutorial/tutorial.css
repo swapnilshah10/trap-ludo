@@ -1,6 +1,6 @@
 /* The lesson. Uses the table, button and cover styles of styles/app.css. */
 
-.tut { --tut-shadow: 0 6px 20px rgb(29 37 69 / 0.1); touch-action: manipulation; }
+.tut { touch-action: manipulation; }
 .tut:focus { outline: none; }
 .tut-in {
   --board: min(100vw - env(safe-area-inset-left) - env(safe-area-inset-right), 100dvh - 262px);
@@ -25,18 +25,18 @@
   grid-template-columns: 56px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
-  height: 84px;
+  height: var(--tut-coach, 84px);
   margin: 0 8px 8px;
   padding: 0 12px;
   border-radius: var(--radius);
-  background: var(--paper);
-  box-shadow: var(--tut-shadow);
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 .tut-coach > svg { width: 56px; height: 56px; }
-.tut-coach h2 { font-size: 21px; line-height: 1.15; }
-.tut-coach p { color: var(--quiet); font-size: 16px; line-height: 1.25; font-weight: 500; text-wrap: pretty; }
+.tut-coach h2 { font-size: calc(21px * var(--fit, 1)); line-height: 1.15; }
+.tut-coach p { color: var(--quiet); font-size: calc(16px * var(--fit, 1)); line-height: 1.25; font-weight: 500; text-wrap: pretty; }
 .tut-coach [role='status'] > div { animation: tut-in var(--slow) ease-out; }
-.tut-hint p { color: var(--red-deep); font-weight: 700; }
+.tut-hint p { color: var(--bad); font-weight: 700; }
 @keyframes tut-in { from { opacity: 0; transform: translateX(8px); } }
 
 .tut-board { grid-area: board; position: relative; width: var(--board); aspect-ratio: 1; margin-inline: auto; }
@@ -54,6 +54,17 @@
 }
 .tut-dock .tl-dice { width: 100%; max-width: 340px; justify-content: center; }
 .tut-dock .btn { width: 100%; max-width: 340px; }
+
+/* Hindi, Marathi and Gujarati need more room: taller letters and longer words. */
+html:not([lang='en']) .tut { --tut-coach: 100px; }
+html:not([lang='en']) .tut-coach h2 { line-height: 1.3; }
+html:not([lang='en']) .tut-coach p { line-height: 1.35; }
+
+@media (orientation: portrait) and (max-height: 700px) {
+  /* The arrow under the dice still needs its place below them. */
+  .tut-dock { align-items: start; padding-top: 26px; }
+  html:not([lang='en']) .tut-dock { padding-top: 10px; }
+}
 
 /* ---- pointers ---- */
 
@@ -78,7 +89,8 @@
   width: 34px;
   height: 39px;
   margin-left: -17px;
-  background: url('./pointer.svg') center / contain no-repeat;
+  background: var(--link); /* the file is only the shape */
+  mask: url('./pointer.svg') center / contain no-repeat;
   pointer-events: none;
   animation: tut-bob 600ms ease-in-out infinite alternate;
 }
@@ -99,16 +111,16 @@
 
 /* ---- bonus card ---- */
 
+.tut-veil { position: absolute; z-index: 4; inset: 0; border-radius: 6.9%; background: var(--scrim); animation: tut-pop var(--slow) ease-out; }
 .tut-card {
   position: absolute;
-  z-index: 4;
   inset: 50% auto auto 50%;
   width: min(92%, 400px);
   transform: translate(-50%, -50%);
   padding: 18px 20px;
   border-radius: var(--radius-l);
-  background: var(--paper);
-  box-shadow: 0 12px 40px rgb(29 37 69 / 0.28);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line-soft);
   animation: tut-spring var(--slow) ease-out;
 }
 @keyframes tut-spring { from { opacity: 0; transform: translate(-50%, -50%) scale(1.06); } }
@@ -159,8 +171,8 @@
   .tut-in { --board: min(100vw, 100dvh - 300px); }
   .tut-coach { height: 108px; grid-template-columns: 68px minmax(0, 1fr); }
   .tut-coach > svg { width: 68px; height: 68px; }
-  .tut-coach h2 { font-size: 24px; }
-  .tut-coach p { font-size: 18px; }
+  .tut-coach h2 { font-size: calc(24px * var(--fit, 1)); }
+  .tut-coach p { font-size: calc(18px * var(--fit, 1)); }
 }
 
 @media (orientation: landscape) {
@@ -186,8 +198,8 @@
   .tut-progress h1 { font-size: 24px; }
   .tut-coach { height: 176px; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; padding: 0 22px; margin-top: 20px; }
   .tut-coach > svg { width: 96px; height: 96px; }
-  .tut-coach h2 { font-size: 28px; }
-  .tut-coach p { font-size: 20px; margin-top: 4px; }
+  .tut-coach h2 { font-size: calc(28px * var(--fit, 1)); }
+  .tut-coach p { font-size: calc(20px * var(--fit, 1)); margin-top: 4px; }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {

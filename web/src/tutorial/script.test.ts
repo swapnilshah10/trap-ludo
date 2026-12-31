@@ -37,8 +37,10 @@ function checkView(v: GameView) {
   for (const m of v.markers) {
     expect(FLAG_SPOTS).toContain(m.cell % 13);
     expect(m.real === null).toBe(m.owner !== YOU); // rivals' secrets never reach the screen
+    expect(m.kind).toBe(m.real ? 'home' : null);
   }
   expect(v.markers.filter((m) => m.owner === YOU && m.real).length).toBeLessThanOrEqual(1);
+  expect([v.options, v.frozen]).toEqual([{ length: 'normal', teams: false, traps: 'classic' }, []]);
   expect(v.dice !== null).toBe(v.phase === 'moving');
   const rolls = v.rolls_used;
   expect(rolls >= (v.phase === 'moving' ? 1 : 0) && rolls <= 3).toBe(true);
@@ -142,9 +144,10 @@ describe('the script', () => {
       ['rolled', 'moved', 'reached_home', 'won'],
     ]);
     expect(seen[1]).toContainEqual({ type: 'slid', seat: YOU, token: 0, kind: 'ladder', from: 2, to: 9 });
-    expect(seen[4]).toContainEqual({ type: 'trapped', seat: RIVAL, token: 0, cell: 33, owner: YOU });
+    expect(seen[4]).toContainEqual({ type: 'trapped', seat: RIVAL, token: 0, cell: 33, owner: YOU, kind: 'home' });
     expect(s.game.view.phase).toBe('over');
     expect(s.game.view.ranking).toEqual([YOU, RIVAL]);
+    expect(s.game.view.winners).toEqual([YOU]);
   });
 
   it('lets the learner walk past the flag', () => {

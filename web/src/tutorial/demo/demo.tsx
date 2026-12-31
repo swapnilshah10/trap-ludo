@@ -5,7 +5,10 @@ import '../../styles/tokens.css';
 import '../../styles/app.css';
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Tutorial, tutorialSeen } from '../index';
+import { loadLanguage } from '../../i18n';
+
+await loadLanguage(); // before the lesson is imported: its words are made on import
+const { Tutorial, tutorialSeen } = await import('../index');
 
 function Demo() {
   const [end, setEnd] = useState('');

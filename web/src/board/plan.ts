@@ -1,11 +1,13 @@
 // Turns a batch of events into timed steps. Pure: every step carries the full
 // state to show, so the animation is decoration and can be cut at any point.
-import type { GameEvent, GameView, MarkerView, Seat } from '../net/protocol';
+import type { GameEvent, GameView, MarkerView, Seat, TrapKind } from '../net/protocol';
 import { HOME, YARD, progressAt } from './geometry';
 
 export interface Shown {
   tokens: Record<Seat, [number, number]>;
   markers: MarkerView[];
+  frozen: Seat[];
+  turn: Seat;
 }
 
 export type Cue =
@@ -15,11 +17,15 @@ export type Cue =
   | { kind: 'hop'; seat: Seat; token: number; from: number; to: number }
   | { kind: 'slide'; seat: Seat; token: number; slide: 'snake' | 'ladder'; from: number; to: number }
   | { kind: 'bluff'; seat: Seat; token: number; cell: number; owner: Seat; quick: boolean }
-  | { kind: 'trap'; phase: 'open' | 'laugh' | 'fly'; seat: Seat; token: number; cell: number; owners: Seat[] }
+  | { kind: 'trap'; type: TrapKind; phase: 'open' | 'laugh' | 'fly'; seat: Seat; token: number; cell: number; owners: Seat[] }
+  | { kind: 'swap'; seat: Seat; token: number; from: number; to: number; owner: Seat; ownerToken: number; ownerFrom: number; ownerTo: number }
+  | { kind: 'loot'; seat: Seat; by: Seat }
+  | { kind: 'skip'; seat: Seat }
+  | { kind: 'time' }
   | { kind: 'capture'; seat: Seat; token: number; cell: number; by: Seat }
   | { kind: 'vanish'; ids: number[] }
   | { kind: 'home'; seat: Seat; token: number }
-  | { kind: 'win'; seat: Seat };
+  | { kind: 'win'; seats: Seat[] };
 
 export interface Step {
   ms: number;
@@ -29,12 +35,19 @@ export interface Step {
 }
 
 export const CELL_MS = 110;
-export const TRAP_MS = { open: 450, laugh: 700, fly: 450 } as const; // 1.6 s together
+// Every kind takes 1.6 s in all. A swap and a steal keep the last part of it for
+// what happens on the board: the tokens change places, the dice change hands.
+export const TRAP_MS: Record<TrapKind, { open: number; laugh: number; fly: number; after: number }> = {
+  home: { open: 450, laugh: 700, fly: 450, after: 0 },
+  freeze: { open: 450, laugh: 850, fly: 300, after: 0 },
+  swap: { open: 300, laugh: 550, fly: 200, after: 550 },
+  steal: { open: 300, laugh: 600, fly: 200, after: 500 },
+};
 
 export function shownOf(view: GameView): Shown {
   const tokens: Shown['tokens'] = {};
   for (const s of view.seats) tokens[s.seat] = [s.tokens[0], s.tokens[1]];
-  return { tokens, markers: view.markers };
+  return { tokens, markers: view.markers, frozen: view.frozen, turn: view.turn };
 }
 
 const put = (shown: Shown, seat: Seat, token: number, progress: number): Shown => {
@@ -55,7 +68,10 @@ export function startOf(from: Shown, events: readonly GameEvent[]): Shown {
   };
   for (const e of events) {
     if (e.type === 'moved' || e.type === 'slid') first(e.seat, e.token, e.from);
-    else if (e.type === 'captured' || e.type === 'trapped') first(e.seat, e.token, progressAt(e.seat, e.cell));
+    else if (e.type === 'swapped') {
+      first(e.seat, e.token, e.from);
+      first(e.owner, e.owner_token, e.owner_from);
+    } else if (e.type === 'captured' || e.type === 'trapped') first(e.seat, e.token, progressAt(e.seat, e.cell));
   }
   return out;
 }
@@ -114,11 +130,13 @@ export function planBatch(events: readonly GameEvent[], from: Shown, view: GameV
           i++;
         }
         scene++;
-        const cue = { kind: 'trap', seat, token, cell, owners } as const;
-        add(TRAP_MS.open, { ...cue, phase: 'open' }, scene);
-        add(TRAP_MS.laugh, { ...cue, phase: 'laugh' }, scene);
-        shown = put(shown, seat, token, YARD);
-        add(TRAP_MS.fly, { ...cue, phase: 'fly' }, scene);
+        const ms = TRAP_MS[e.kind];
+        const cue = { kind: 'trap', type: e.kind, seat, token, cell, owners } as const;
+        add(ms.open, { ...cue, phase: 'open' }, scene);
+        add(ms.laugh, { ...cue, phase: 'laugh' }, scene);
+        if (e.kind === 'home') shown = put(shown, seat, token, YARD);
+        if (e.kind === 'freeze') shown = { ...shown, frozen: [...shown.frozen, seat] };
+        add(ms.fly, { ...cue, phase: 'fly' }, scene);
         break;
       }
       case 'markers_removed': {
@@ -127,6 +145,25 @@ export function planBatch(events: readonly GameEvent[], from: Shown, view: GameV
         shown = { ...shown, markers: shown.markers.filter((m) => !ids.includes(m.id)) };
         break;
       }
+      case 'swapped':
+        shown = put(put(shown, e.seat, e.token, e.to), e.owner, e.owner_token, e.owner_to);
+        add(reduced ? 300 : TRAP_MS.swap.after, {
+          kind: 'swap', seat: e.seat, token: e.token, from: e.from, to: e.to,
+          owner: e.owner, ownerToken: e.owner_token, ownerFrom: e.owner_from, ownerTo: e.owner_to,
+        });
+        break;
+      case 'stolen':
+        add(TRAP_MS.steal.after, { kind: 'loot', seat: e.seat, by: e.by });
+        break;
+      case 'skipped': {
+        const { seat } = e;
+        shown = { ...shown, frozen: shown.frozen.filter((s) => s !== seat) };
+        add(800, { kind: 'skip', seat });
+        break;
+      }
+      case 'time_up':
+        add(700, { kind: 'time' });
+        break;
       case 'captured':
         shown = put(shown, e.seat, e.token, YARD);
         add(reduced ? 300 : 520, { kind: 'capture', seat: e.seat, token: e.token, cell: e.cell, by: e.by });
@@ -136,10 +173,12 @@ export function planBatch(events: readonly GameEvent[], from: Shown, view: GameV
         add(620, { kind: 'home', seat: e.seat, token: e.token });
         break;
       case 'won':
-        add(1300, { kind: 'win', seat: e.seat });
+        add(1300, { kind: 'win', seats: e.seats });
+        break;
+      case 'turn':
+        shown = { ...shown, turn: e.seat };
         break;
       case 'placed':
-      case 'turn':
       case 'bonus':
         break; // shown by the screens
     }

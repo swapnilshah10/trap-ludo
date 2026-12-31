@@ -3,7 +3,7 @@
 import type { Seat } from '../net/protocol';
 import { type Pt, offsetOf, quarterOf, sideOf, sidePoint, turn } from './geometry';
 
-// Hand-placed waypoints for the standard layout, in the frame of the
+// Hand-placed waypoints for the standard and the daily layouts, in the frame of the
 // bottom-left side: "from offset > to offset". They bend over the free strip
 // next to the yard plate. Any other link gets a generic curve.
 const WAYPOINTS: Record<string, [number, number][]> = {
@@ -11,6 +11,16 @@ const WAYPOINTS: Record<string, [number, number][]> = {
   // along the neighbour's home column, so the two never meet.
   '2>9': [[4.1, 10.45], [2.35, 9.5]],
   '12>5': [[1.25, 7.2], [2.15, 7.68], [3.1, 7.36], [4.05, 7.5], [4.9, 7.8]],
+  // daily boards
+  '3>7': [[4.85, 9.6]],
+  '10>1': [[1.45, 9.55], [3, 10], [4.35, 10.55], [5.35, 11.75]],
+  '1>7': [[4.75, 10.65]],
+  '1>9': [[5.05, 11.05], [3, 10]],
+  '7>3': [[4.15, 9.3], [5.05, 9.35], [5.6, 10.1]],
+  '2>10': [[4.2, 10.6], [1.9, 9.7]],
+  '12>6': [[1.25, 7.2], [2.1, 7.66], [3, 7.38], [3.85, 7.72]],
+  '1>10': [[4.45, 10.75], [2.1, 9.7]],
+  '12>7': [[1.15, 7.2], [1.95, 7.64], [2.75, 7.5]],
 };
 
 function fallback(a: Pt, b: Pt, wavy: boolean): Pt[] {

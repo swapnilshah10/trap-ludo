@@ -1,10 +1,12 @@
 import { type FC, type KeyboardEvent, type MouseEvent, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { t } from '../i18n';
 import type { Seat } from '../net/protocol';
 import '../styles/tokens.css';
+import './colours.css';
 import './board.css';
 import { BoardArt, VIEWBOX } from './BoardArt';
 import type { BoardProps } from './contract';
-import { CAST, seatColour, seatDeep } from './Emblem';
+import { castName, seatColour } from './Emblem';
 import {
   GRID, HOME, HOME_COLUMN, PLATE, type Pose, type Pt, YARD, cellPoint, destination, nearest, offsetOf,
   platePoint, progressPose, sideOf, tokenKey, tokenPoses,
@@ -13,7 +15,7 @@ import { type LinkRef, Links, linkId, linksOf } from './LinkArt';
 import { linkPath } from './links';
 import { type Marker, Markers, TokenArt } from './Pieces';
 import type { Cue } from './plan';
-import { Scene } from './Scene';
+import { FrozenSign, Scene } from './Scene';
 import { playSound } from './sound';
 import { useBatch } from './useBatch';
 
@@ -24,13 +26,13 @@ const TOUCH_PX = 32; // reach of a tap around a target: covers a 44 px square
 const place = (p: Pose, extra = '') =>
   `translate(${((p.x - 0.5) * 100).toFixed(2)}%, ${((p.y - 0.5) * 100).toFixed(2)}%) scale(${p.s.toFixed(3)})${extra}`;
 
-const spot = (cell: number) => `${CAST[sideOf(cell)]} side, step ${offsetOf(cell) + 1}`;
+const spot = (cell: number) => t('{animal} side, step {step}', { animal: castName(sideOf(cell)), step: offsetOf(cell) + 1 });
 
 /** Names a position for screen readers. */
 function where(seat: Seat, progress: number): string {
-  if (progress <= YARD) return 'the yard';
-  if (progress >= HOME) return 'home';
-  if (progress >= HOME_COLUMN) return `home column step ${progress - HOME_COLUMN + 1} of 5`;
+  if (progress <= YARD) return t('the yard');
+  if (progress >= HOME) return t('home');
+  if (progress >= HOME_COLUMN) return t('home column step {step} of 5', { step: progress - HOME_COLUMN + 1 });
   return spot((13 * seat + progress) % 52);
 }
 
@@ -49,6 +51,40 @@ function throwFrames(a: Pose, b: Pose, lift: number, spin: number): Keyframe[] {
     };
   });
 }
+
+/** Frames of a token that changes places: a wide bow, so that two of them pass each other. */
+function bowFrames(a: Pose, b: Pose): Keyframe[] {
+  const N = 10;
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const wide = Math.min(1.8, len * 0.3);
+  return Array.from({ length: N + 1 }, (_, i) => {
+    const t = i / N;
+    const up = 4 * t * (1 - t);
+    return {
+      transform: place({
+        x: a.x + (b.x - a.x) * t - ((b.y - a.y) / len) * wide * up,
+        y: a.y + (b.y - a.y) * t + ((b.x - a.x) / len) * wide * up,
+        s: a.s + (b.s - a.s) * t + up * 0.6,
+      }, ` rotate(${(360 * t).toFixed(0)}deg)`),
+    };
+  });
+}
+
+/** Reads the label of a move as one sentence. */
+function moveLabel(token: number, from: string, to: string, slide: 'snake' | 'ladder' | null): string {
+  const values = { token, from, to };
+  if (slide === 'ladder') return t('Move token {token} from {from} to {to}, up a ladder', values);
+  if (slide === 'snake') return t('Move token {token} from {from} to {to}, down a snake', values);
+  return t('Move token {token} from {from} to {to}', values);
+}
+
+function spotLabel(cell: number, chosen: boolean, real: boolean): string {
+  const place = spot(cell);
+  if (!chosen) return place;
+  return real ? t('{place}, real trap', { place }) : t('{place}, fake trap', { place });
+}
+
+const TRAP_SOUND = { home: 'laugh', freeze: 'ice', swap: 'swap', steal: 'steal' } as const;
 
 const activeOf = (cue: Cue | null) =>
   cue && (cue.kind === 'hop' || cue.kind === 'slide' || cue.kind === 'trap' || cue.kind === 'bluff')
@@ -76,7 +112,11 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
     if (cue.kind === 'slide') playSound(cue.slide);
     if (cue.kind === 'bluff' && !cue.quick) playSound('bluff');
     if (cue.kind === 'trap' && cue.phase === 'open') playSound('snap');
-    if (cue.kind === 'trap' && cue.phase === 'laugh') playSound('laugh');
+    if (cue.kind === 'trap' && cue.phase === 'laugh') playSound(TRAP_SOUND[cue.type]);
+    if (cue.kind === 'swap') playSound('pass');
+    if (cue.kind === 'loot') playSound('loot');
+    if (cue.kind === 'skip') playSound('skip');
+    if (cue.kind === 'time') playSound('time');
     if (cue.kind === 'capture') playSound('capture');
     if (cue.kind === 'home') playSound('home');
     if (cue.kind === 'win') playSound('win');
@@ -125,9 +165,18 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
             { transform: place({ ...p, y: p.y - 0.5, s: 1.3 }), offset: 0.35 },
             { transform: place({ ...p, s: 0.05 }, ' rotate(200deg)') },
           ], 'ease-in');
+        } else if (cue.phase === 'fly' && cue.type !== 'home') {
+          go([{ transform: place({ ...p, s: 0.05 }) }, { transform: place({ ...p, s: 1.2 }), offset: 0.7 }, { transform: place(p) }], 'ease-out');
         } else if (cue.phase === 'fly') {
           go(throwFrames({ ...p, s: 0.3 }, at(YARD), 2.2, 720), 'cubic-bezier(.3,.1,.5,1)');
         }
+        break;
+      }
+      case 'swap': {
+        go(bowFrames(at(cue.from), at(cue.to)), 'cubic-bezier(.4,.1,.5,1)');
+        const other = tokenEls.current.get(tokenKey(cue.owner, cue.ownerToken));
+        const pose = (progress: number) => progressPose(cue.owner, cue.ownerToken, progress, me);
+        if (other) running.current.push(other.animate(bowFrames(pose(cue.ownerFrom), pose(cue.ownerTo)), { duration: ms, easing: 'cubic-bezier(.4,.1,.5,1)', fill: 'both' }));
         break;
       }
       case 'capture':
@@ -201,11 +250,16 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
   const realCell = placing && placing.real !== null
     ? (placing.cells.includes(placing.real) ? placing.real : placing.cells[placing.real] ?? null) : null;
 
-  const placingKey = placing ? `${placing.seat}:${placing.cells.join()}:${realCell}` : '';
-  const markers = useMemo<Marker[]>(() => (placing
-    ? placing.cells.map((cell) => ({ key: `p${cell}`, owner: placing.seat, cell, real: cell === realCell }))
-    : shown.markers.map((m) => ({ key: String(m.id), owner: m.owner, cell: m.cell, real: m.real }))
-  ), [placingKey, shown.markers]);
+  const placingKey = placing ? `${placing.seat}:${placing.cells.join()}:${realCell}:${placing.trap}` : '';
+  const { teams } = current.options;
+  const badges = teams || current.options.traps === 'mixed';
+  const markers = useMemo<Marker[]>(() => {
+    const placed = shown.markers.map((m) => ({ key: String(m.id), owner: m.owner, cell: m.cell, real: m.real, kind: m.kind }));
+    if (!placing) return placed;
+    const mine = placing.cells.map((cell) => ({ key: `p${cell}`, owner: placing.seat, cell, real: cell === realCell, kind: placing.trap }));
+    // A partner's flags are no secret, so the team can plan together.
+    return teams ? [...mine, ...placed.filter((m) => m.owner !== placing.seat)] : mine;
+  }, [placingKey, shown.markers, teams]);
 
   // Slides that a move with the selected die would use.
   const onOffer: LinkRef[] = targets.filter((t) => t.dest.slide !== null).map((t) => ({
@@ -293,7 +347,7 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
     if (best !== null) inner.current?.querySelector<HTMLElement>(`[data-key="${best}"]`)?.focus();
   };
 
-  const turnSeat = current.phase === 'rolling' || current.phase === 'moving' ? (cue && 'token' in cue && cue.kind !== 'capture' ? cue.seat : current.turn) : null;
+  const turnSeat = current.phase === 'rolling' || current.phase === 'moving' ? (cue && 'token' in cue && cue.kind !== 'capture' ? cue.seat : shown.turn) : null;
   const plate = turnSeat === null ? null : platePoint(turnSeat, me);
   const movable = new Set(targets.map((t) => tokenKey(t.seat, t.move.token)));
 
@@ -307,29 +361,30 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
       onPointerCancel={() => setAim(null)}
       onKeyDown={onKeyDown}
     >
-      <BoardArt layoutKey={layoutKey} layout={layout} me={me} seats={seatsKey} names={nameKey} />
+      <BoardArt layoutKey={layoutKey} layout={layout} me={me} seats={seatsKey} names={nameKey} teams={teams} />
       <Links layoutKey={layoutKey} layout={layout} me={me} strength={strength} lit={lit} viewBox={VIEWBOX} />
       <div className="tl-inner" ref={inner}>
         <svg className="tl-layer" viewBox={`0 0 ${GRID} ${GRID}`} aria-hidden="true">
-          {plate && (
+          {plate && [`var(--tl-mark-${turnSeat! % 4})`, seatColour(turnSeat!)].map((colour, i) => (
             <rect
+              key={i}
               x={plate.x - PLATE / 2 - 0.02} y={plate.y - PLATE / 2 - 0.02} width={PLATE + 0.04} height={PLATE + 0.04}
-              rx=".77" fill="none" stroke={seatColour(turnSeat!)} strokeWidth=".24"
+              rx=".77" fill="none" stroke={colour} strokeWidth={i ? 0.14 : 0.24}
             />
-          )}
+          ))}
           {spots.map((s) => (
             <g key={s.cell} transform={`translate(${s.x} ${s.y})`}>
-              <rect x="-.41" y="-.41" width=".82" height=".82" rx=".17" fill="var(--paper)" stroke="var(--action)" strokeWidth=".1" />
-              <path d="M-.17 0H.17M0-.17V.17" stroke="var(--action)" strokeWidth=".11" strokeLinecap="round" />
+              <rect x="-.41" y="-.41" width=".82" height=".82" rx=".17" fill="var(--surface)" stroke="var(--tl-hint)" strokeWidth=".1" />
+              <path d="M-.17 0H.17M0-.17V.17" stroke="var(--tl-hint)" strokeWidth=".11" strokeLinecap="round" />
             </g>
           ))}
-          <Markers markers={markers} me={me} vanishing={cue?.kind === 'vanish' ? cue.ids.join() : ''} />
+          <Markers markers={markers} me={me} vanishing={cue?.kind === 'vanish' ? cue.ids.join() : ''} badges={badges} />
           {picked && [picked.from, picked.to].map((c) => {
             const p = cellPoint(c, me);
             return (
               <g key={`${linkId(picked)}-${c}`} transform={`translate(${p.x} ${p.y})`} fill="none">
-                <circle r=".68" stroke="var(--paper)" strokeWidth=".3" />
-                <circle r=".68" stroke="var(--ink)" strokeWidth=".13" />
+                <circle r=".68" stroke="var(--surface)" strokeWidth=".3" />
+                <circle r=".68" stroke="var(--text)" strokeWidth=".13" />
               </g>
             );
           })}
@@ -340,9 +395,9 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
             const p = cellPoint(aim, me);
             return (
               <g transform={`translate(${p.x} ${p.y})`} fill="none">
-                <circle r="1.35" stroke="var(--paper)" strokeWidth=".34" />
-                <circle r="1.35" stroke="var(--action)" strokeWidth=".17" />
-                <rect x="-.46" y="-.46" width=".92" height=".92" rx=".2" fill="var(--action)" fillOpacity=".25" />
+                <circle r="1.35" stroke="var(--surface)" strokeWidth=".34" />
+                <circle r="1.35" stroke="var(--tl-hint)" strokeWidth=".17" />
+                <rect x="-.46" y="-.46" width=".92" height=".92" rx=".2" fill="var(--tl-hint)" fillOpacity=".25" />
               </g>
             );
           })()}
@@ -352,7 +407,8 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
           const pose = poses.get(key)!;
           const can = movable.has(key);
           const sunk = cue?.kind === 'trap' && cue.phase === 'laugh' && key === active;
-          const lifted = key === active || (cue !== null && 'token' in cue && key === tokenKey(cue.seat, cue.token));
+          const lifted = key === active || (cue !== null && 'token' in cue && key === tokenKey(cue.seat, cue.token))
+            || (cue?.kind === 'swap' && key === tokenKey(cue.owner, cue.ownerToken));
           return (
             <div
               key={key}
@@ -366,13 +422,14 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
             </div>
           );
         }))}
+        {shown.frozen.map((seat) => <FrozenSign key={seat} seat={seat} me={me} name={names[seat] ?? ''} />)}
         <Scene cue={cue} me={me} />
         {spots.map((s) => {
           const chosen = placing!.cells.includes(s.cell);
           return (
             <button
               key={s.cell} type="button" className="tl-hit" data-key={s.cell} aria-pressed={chosen}
-              aria-label={`${spot(s.cell)}${chosen ? (s.cell === realCell ? ', real trap' : ', fake trap') : ''}`}
+              aria-label={spotLabel(s.cell, chosen, s.cell === realCell)}
               style={{ left: `${(s.x / GRID) * 100}%`, top: `${(s.y / GRID) * 100}%` }}
             />
           );
@@ -380,8 +437,7 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
         {targets.map((t) => (
           <button
             key={t.move.token} type="button" className="tl-hit is-token" data-key={t.move.token}
-            aria-label={`Move token ${t.move.token + 1} from ${where(t.seat, t.progress)} to ${where(t.seat, t.dest.final)}${
-              t.dest.slide === 'ladder' ? ', up a ladder' : t.dest.slide === 'snake' ? ', down a snake' : ''}`}
+            aria-label={moveLabel(t.move.token + 1, where(t.seat, t.progress), where(t.seat, t.dest.final), t.dest.slide)}
             onFocus={() => setFocus(t.move.token)}
             onBlur={() => setFocus(null)}
             onPointerEnter={() => setFocus(t.move.token)}
@@ -404,17 +460,17 @@ function Preview({ target, me, strong }: { target: Target; me: Seat | null; stro
   if (progress <= YARD) dots.length = 0;
   const entry = dest.slide ? progressPose(seat, move.token, dest.land, me) : null;
   const end = progressPose(seat, move.token, dest.final, me);
-  const colour = seatColour(seat);
+  const colour = `var(--tl-mark-${seat % 4})`;
   return (
     <g opacity={strong ? 1 : 0.92}>
       {entry && (
         <rect x={entry.x - 0.46} y={entry.y - 0.46} width=".92" height=".92" rx=".2" fill="none" stroke={colour} strokeWidth=".14" />
       )}
-      {dots.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r=".17" fill={colour} stroke="var(--paper)" strokeWidth=".08" />)}
+      {dots.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r=".17" fill={colour} stroke="var(--surface)" strokeWidth=".08" />)}
       <g transform={`translate(${end.x} ${end.y})`}>
-        <circle r=".62" fill="var(--paper)" />
-        <circle r=".48" fill="var(--paper)" stroke={colour} strokeWidth=".17" />
-        <path d="M-.17 0L0 .17 .17 0M0-.2V.14" fill="none" stroke={seatDeep(seat)} strokeWidth=".11" strokeLinecap="round" strokeLinejoin="round" />
+        <circle r=".62" fill="var(--surface)" />
+        <circle r=".48" fill="var(--surface)" stroke={colour} strokeWidth=".17" />
+        <path d="M-.17 0L0 .17 .17 0M0-.2V.14" fill="none" stroke={`var(--tl-arrow-${seat % 4})`} strokeWidth=".11" strokeLinecap="round" strokeLinejoin="round" />
       </g>
     </g>
   );
