@@ -10,7 +10,7 @@ export const LAYOUT: Layout = {
   safe: each([0, 8]),
   placeable: each([5, 7, 9, 11]),
 };
-export const NAMES: Record<Seat, string> = { 0: 'Swati', 1: 'Rustam', 2: 'Bot Bijli', 3: 'Venkateswaran' };
+export const NAMES: Record<Seat, string> = { 0: 'Robin', 1: 'Milo', 2: 'Bot Hazel', 3: 'Maximiliana' };
 
 const mark = (id: number, cell: number, real: boolean | null = null): MarkerView =>
   ({ id, owner: Math.floor(id / 3), cell, real });

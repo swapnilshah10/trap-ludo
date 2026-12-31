@@ -78,9 +78,9 @@ const EFFECTS: Record<Name, (c: AudioContext, d: AudioNode) => void> = {
   home: (c, d) => [523, 659, 784].forEach((f, i) => tone(c, d, { f, at: i * 0.09, len: 0.22, vol: 0.22 })),
   plant: (c, d) => [0, 0.09, 0.18].forEach((at) => { hiss(c, d, at, 0.06, 600, 0.4); tone(c, d, { f: 170, to: 100, at, len: 0.07, vol: 0.24 }); }),
   win: (c, d) => {
-    // a short shehnai-like run over a dhol beat
-    [523, 587, 659, 784, 659, 784, 880, 1047].forEach((f, i) =>
-      tone(c, d, { f, at: i * 0.12, len: i === 7 ? 0.6 : 0.16, type: 'sawtooth', vol: 0.12 }));
+    // a bright run over a bouncing beat
+    [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) =>
+      tone(c, d, { f, at: i * 0.12, len: i === 7 ? 0.6 : 0.16, vol: 0.2 }));
     [0, 0.24, 0.36, 0.6, 0.84].forEach((at) => tone(c, d, { f: 150, to: 60, at, len: 0.14, vol: 0.34 }));
   },
 };

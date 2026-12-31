@@ -104,7 +104,7 @@ function Record({ onPlay }: { onPlay: () => void }) {
       <div className="acc-state">
         <ThreePitsArt />
         <h2>A clean sheet</h2>
-        <p>Finish one game and your wins, traps and tumbles are printed here. Pass-and-play games do not count, because everyone shares one screen.</p>
+        <p>Finish one game and your wins, traps and tumbles show up here. Pass-and-play games do not count, because everyone shares one screen.</p>
         <Button fill="gold" className="big" onClick={onPlay}>Play a game</Button>
       </div>
     );
@@ -128,7 +128,7 @@ function Guest({ me, onNews }: { me: Me; onNews: OnNews }) {
       {me.google_client_id && me.saving && (
         <>
           <p>Sign in to keep them and see them on every device.</p>
-          <Button fill="teal" onClick={() => setOpen(true)}>Sign in with Google</Button>
+          <Button fill="gold" onClick={() => setOpen(true)}>Sign in with Google</Button>
           {open && <SignInDialog onClose={() => setOpen(false)} onSignedIn={() => onNews({ text: 'Signed in. The games of this browser are yours now.', focus: true })} />}
         </>
       )}

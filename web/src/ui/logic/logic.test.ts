@@ -9,7 +9,7 @@ import { reachOf, tipFor } from './tips';
 
 const placeable = [0, 13, 26, 39].flatMap((s) => [5, 7, 9, 11].map((o) => s + o));
 const tapAll = (...cells: number[]) => cells.reduce((c, cell) => tapCell(c, cell, placeable), NO_CHOICE);
-const cast: Cast = { names: { 0: 'Asha', 2: 'Ravi' }, you: 0 };
+const cast: Cast = { names: { 0: 'Ada', 2: 'Rob' }, you: 0 };
 
 describe('placement', () => {
   it('picks three cells, then arms one of them', () => {
@@ -40,7 +40,7 @@ describe('results line', () => {
       { type: 'captured', by: 0, seat: 2, token: 1, cell: 9 },
     ]);
     expect(funnyLine(t, cast)).toBe(
-      'Ravi walked straight into your trap. Ravi went back to the yard twice and still blames the dice.',
+      'Rob walked straight into your trap. Rob went back to the yard twice and still blames the dice.',
     );
   });
   it('counts two traps on one cell as one trip back', () => {
@@ -55,7 +55,7 @@ describe('results line', () => {
       { type: 'bluffed', seat: 0, token: 0, cell: 4, owner: 2 },
       { type: 'slid', seat: 2, token: 0, kind: 'snake', from: 12, to: 5 },
     ]);
-    expect(funnyLine(t, cast)).toBe('You stepped on a fake once and lived to tell it. The snakes had Ravi for lunch once.');
+    expect(funnyLine(t, cast)).toBe('You stepped on a fake once and lived to tell it. The snakes had Rob for lunch once.');
   });
   it('is honest about a quiet game and about missed events', () => {
     expect(funnyLine(emptyTally(), cast)).toContain('Suspiciously peaceful');
@@ -77,15 +77,15 @@ describe('ticker', () => {
       { type: 'trapped', seat: 0, token: 0, cell: 4, owner: 2 },
       { type: 'bonus', seat: 0, reason: 'trapped' },
     ])).toEqual({
-      headline: 'Trapped by Ravi. Back to the yard. Roll again.', verdict: true,
-      full: 'You moved 4 cells. Trapped by Ravi. Back to the yard. Roll again.',
+      headline: 'Trapped by Rob. Back to the yard. Roll again.', verdict: true,
+      full: 'You moved 4 cells. Trapped by Rob. Back to the yard. Roll again.',
     });
     expect(tell([{ type: 'slid', seat: 0, token: 0, kind: 'snake', from: 12, to: 5 }]).headline).toBe('Snake! Back 7 cells.');
-    expect(tell([{ type: 'bluffed', seat: 0, token: 0, cell: 4, owner: 2 }]).headline).toBe('Ravi’s flag was a fake. You are safe.');
+    expect(tell([{ type: 'bluffed', seat: 0, token: 0, cell: 4, owner: 2 }]).headline).toBe('Rob’s flag was a fake. You are safe.');
   });
   it('promises another roll only when there is one', () => {
     expect(tell([{ type: 'trapped', seat: 0, token: 0, cell: 4, owner: 2 }, { type: 'turn', seat: 2 }]).headline)
-      .toBe('Trapped by Ravi. Back to the yard.');
+      .toBe('Trapped by Rob. Back to the yard.');
   });
   it('explains why nothing could move', () => {
     const none: GameEvent[] = [{ type: 'rolled', seat: 0, dice: [2, 3] }, { type: 'no_move', seat: 0 }];
@@ -113,7 +113,7 @@ describe('tips', () => {
     const markers = [{ id: 0, owner: 2, cell: 9, real: null }];
     const legal = [{ token: 0, die: 1 }];
     // Two cells lead to a ladder whose top holds the flag.
-    expect(tipFor(viewWith({ legal, markers }), 1, names, seen)?.text).toContain('Ravi’s flag');
+    expect(tipFor(viewWith({ legal, markers }), 1, names, seen)?.text).toContain('Rob’s flag');
     expect(tipFor(viewWith({ legal }), 1, names, seen)?.id).toBe('ladder');
     expect(reachOf(viewWith({ dice: [6, 4], seats: [{ seat: 0, placed: true, tokens: [6, -1] }] }), { token: 0, die: 0 }).slide).toBe('snake');
   });

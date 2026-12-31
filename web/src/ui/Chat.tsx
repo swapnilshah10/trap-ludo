@@ -160,7 +160,7 @@ function Panel({ room, you, yourTurn }: { room: RoomInfo; you: Seat | null; your
           onChange={(e) => type(e.target.value)}
         />
         {left <= 30 && <span className="left" aria-label={`${left} characters left`}>{left}</span>}
-        <Button type="submit" fill="gold" disabled={!canSend || text.trim() === ''}>Send</Button>
+        <Button type="submit" disabled={!canSend || text.trim() === ''}>Send</Button>
       </form>
     </div>
   );

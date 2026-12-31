@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Seat } from '../../net/protocol';
-import { Art, BLUE, circle, Dot, GOLD, INK, Inked, Line, PAPER, Pawn, RED, TEAL } from './ink';
+import { Art, BLUE, box, circle, Dot, Flag, GOLD, Head, INK, Line, PAPER, Pit, RED, SLATE, TEAL, Toy, WOOD, WOOD_DEEP } from './ink';
 
 const icon = (paths: ReactNode) => ({ size = 24 }: { size?: number }) => <Art box="0 0 24 24" size={size}>{paths}</Art>;
 
@@ -13,96 +12,87 @@ export const ChatIcon = icon(<><Line d="M3.5 4H20.5V16H12L7 20.5V16H3.5Z" w={2.3
 export const SettingsIcon = icon(<><Line d="M3 7H11M17 7H21M3 17H7M13 17H21" /><Line d={circle(14, 7, 2.8) + circle(10, 17, 2.8)} /></>);
 
 export const FriendsArt = () => (
-  <Art box="0 0 60 56">
-    <g transform="translate(24 3) scale(.88)"><Pawn fill={TEAL} look={-1.5} mouth="grin" /></g>
-    <g transform="translate(0 5) scale(.94)"><Pawn fill={RED} look={1.5} mouth="grin" /></g>
-  </Art>
+  <Art box="0 0 60 56"><Head seat={1} x={40} y={22} size={36} /><Head seat={0} x={21} y={34} size={42} mood="laugh" /></Art>
 );
 
 export const PassArt = () => (
   <Art box="0 0 60 56">
     <g transform="rotate(-9 26 30)">
-      <Inked fill={RED} d="M14 6H38Q41 6 41 9V49Q41 52 38 52H14Q11 52 11 49V9Q11 6 14 6Z" />
-      <path d="M15 12H37V43H15Z" fill={PAPER} stroke={INK} strokeWidth="2" />
-      <path d="M15 12H26V27.5H15ZM26 27.5H37V43H26Z" fill={GOLD} />
-      <Line w={2} d="M15 12H37V43H15ZM26 12V43M15 27.5H37" />
-      <Line w={2.4} d="M24 47.5H28" />
+      <Toy fill={INK} edge={2} d={box(11, 5, 30, 46, 7)} />
+      <path d={box(14.5, 9, 23, 38, 4)} fill={PAPER} />
+      <path d={box(16.5, 11.5, 8.5, 15, 2)} fill={RED} /><path d={box(27, 11.5, 8.5, 15, 2)} fill={TEAL} />
+      <path d={box(16.5, 29, 8.5, 15, 2)} fill={GOLD} /><path d={box(27, 29, 8.5, 15, 2)} fill={BLUE} />
     </g>
-    <Line w={3} d="M44 14Q56 20 53 36M47.5 32.5L52.8 38L57.5 31" />
+    <Line w={3.4} d="M46 13Q57 20 53.5 35M48 31.5L53 37L58.5 31.5" />
   </Art>
+);
+
+// The bots are toys as well. The mouth and brows show the level.
+export const Robot = ({ fill = SLATE, mouth = 'M22 40Q30 45 38 40', brow }: { fill?: string; mouth?: string; brow?: string }) => (
+  <>
+    <Line w={3.4} d="M30 14V7" color={SLATE} /><Dot x={30} y={5} r={4} fill={GOLD} />
+    <path d={box(6, 24, 7, 13, 3) + box(47, 24, 7, 13, 3)} fill={INK} />
+    <Toy fill={fill} edge={4} round={0} d={box(10, 12, 40, 37, 12)} />
+    <path d={box(14.5, 18.5, 31, 16.5, 8)} fill={INK} />
+    <Dot x={23} y={26.8} r={4} fill={PAPER} /><Dot x={37} y={26.8} r={4} fill={PAPER} />
+    {brow && <Line w={3.4} color={fill} d={brow} />}
+    <Line w={3} d={mouth} />
+  </>
 );
 
 export const BotArt = ({ size }: { size?: number }) => (
-  <Art box="0 0 60 56" {...(size ? { size } : {})}>
-    <Line d="M30 13V5" /><Inked fill={RED} w={2} d={circle(30, 5, 3.4)} />
-    <Line w={3} d="M50 32H55M55 25V39" />
-    <Line w={3} d="M10 27V37" />
-    <Inked fill={GOLD} d="M14 14H46Q49 14 49 17V46Q49 49 46 49H14Q11 49 11 46V17Q11 14 14 14Z" />
-    <path d={circle(22, 27, 6) + circle(38, 27, 6)} fill={PAPER} stroke={INK} strokeWidth="2" />
-    <Dot x={23.5} y={27} r={2.4} /><Dot x={39.5} y={27} r={2.4} />
-    <path d="M19 38H41V44H19Z" fill={PAPER} stroke={INK} strokeWidth="2" />
-    <Line w={1.8} d="M24.5 38V44M30 38V44M35.5 38V44" />
-  </Art>
+  <Art box="0 0 60 56" {...(size ? { size } : {})}><Robot /></Art>
 );
 
-// One marker of a player: planted, or already gone.
-export const FlagArt = ({ seat, up }: { seat: Seat; up: boolean }) => (
-  <Art box="0 0 16 18" size={16}>
-    {up ? (
-      <><Inked fill={`var(--seat-${seat})`} w={1.8} off={0.8} d="M4 2L14 5.5L4 9Z" /><Line w={2} d="M4 2V16" /><Line w={2} d="M1.5 16.5H8" /></>
-    ) : (
-      <Line w={1.6} d="M2 16.5H9M3.5 13L7.5 9M7.5 13L3.5 9" />
-    )}
-  </Art>
-);
-
-// Pictures for the how-to-play cards, 72 x 60.
-const die = (x: number, y: number, pips: [number, number][], fill: string) => (
-  <><Inked fill={fill} d={`M${x + 3} ${y}H${x + 25}Q${x + 28} ${y} ${x + 28} ${y + 3}V${y + 25}Q${x + 28} ${y + 28} ${x + 25} ${y + 28}H${x + 3}Q${x} ${y + 28} ${x} ${y + 25}V${y + 3}Q${x} ${y} ${x + 3} ${y}Z`} />
-    {pips.map(([a, b]) => <Dot key={`${a}-${b}`} x={x + a} y={y + b} r={2.8} />)}</>
-);
+// Pictures for the how-to-play cards, 76 x 60.
+export const Die = ({ x, y, size = 28, pips, off }: { x: number; y: number; size?: number; pips: 1 | 2 | 6; off?: boolean }) => {
+  const at: [number, number][] = pips === 1 ? [[0.5, 0.5]] : pips === 2 ? [[0.28, 0.28], [0.72, 0.72]] : [0.24, 0.5, 0.76].flatMap((v) => [[0.3, v], [0.7, v]] as [number, number][]);
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <Toy fill={PAPER} edge={3} round={0} d={box(0, 0, size, size, 8)} />
+      {at.map(([a, b]) => <Dot key={`${a}-${b}`} x={a * size} y={b * size} r={pips === 1 ? 4.4 : 2.9} fill={off ? SLATE : INK} />)}
+    </g>
+  );
+};
 
 export const TwoDiceArt = () => (
   <Art box="0 0 76 60">
-    <g transform="rotate(-7 20 30)">{die(6, 14, [[7, 6], [7, 14], [7, 22], [21, 6], [21, 14], [21, 22]], GOLD)}</g>
-    <g transform="rotate(8 56 32)">{die(42, 18, [[8, 8], [20, 20]], PAPER)}</g>
-    <Line w={4} color={RED} d="M44 18L70 47M70 18L44 47" />
+    <g transform="rotate(8 56 34)" opacity=".5"><Die x={45} y={24} size={25} pips={2} off /></g>
+    <g transform="rotate(-7 20 30)"><Die x={4} y={11} size={34} pips={6} /></g>
   </Art>
 );
 
+const SNAKE = 'M44 53C66 54 69 43 57 37C45 31 50 18 60 17';
 export const SnakeLadderArt = () => (
   <Art box="0 0 76 60">
-    <Line w={8.5} d="M10 54L24 6M27 54L41 6" /><Line w={3.6} color={GOLD} d="M10 54L24 6M27 54L41 6" />
-    <Line w={7} d="M15 45H29M19 32H33M23 19H37" /><Line w={2.6} color={GOLD} d="M15.6 45H28.6M19.6 32H32.6M23.6 19H36.6" />
-    <g fill="none" strokeLinecap="round">
-      <path d="M46 52C66 52 68 42 56 36C44 30 50 18 60 18" stroke={INK} strokeWidth="13" />
-      <path d="M46 52C66 52 68 42 56 36C44 30 50 18 60 18" stroke="var(--snake)" strokeWidth="8.4" />
-      <path d="M46 52C66 52 68 42 56 36C44 30 50 18 60 18" stroke="var(--snake-spot)" strokeWidth="3" strokeDasharray="1 8" />
-    </g>
-    <Inked fill="var(--snake)" d={circle(60, 13, 9.5, 8)} />
-    <path d={circle(57, 11, 2.8) + circle(64, 11, 2.8)} fill={PAPER} stroke={INK} strokeWidth="1.2" />
-    <Dot x={57} y={11.6} r={1.3} /><Dot x={64} y={11.6} r={1.3} />
-    <Line w={1.8} d="M56 16.4Q60 19 65 16.4" />
+    <Line w={4.6} color={WOOD_DEEP} d="M13 47H29M17 34H33M21 21H37" />
+    <Line w={6} color={WOOD} d="M7 55L22 6M25 55L40 6" />
+    <Line w={11} color="var(--snake)" d={SNAKE} />
+    <path d={SNAKE} fill="none" stroke="var(--snake-spot)" strokeWidth="4" strokeLinecap="round" strokeDasharray="0.1 9" />
+    <path d={circle(60, 14, 10.5, 9)} fill="var(--snake)" />
+    <path d={circle(56, 12, 3.6) + circle(65, 12, 3.6)} fill={PAPER} /><Dot x={56.6} y={12.8} r={1.8} /><Dot x={65.6} y={12.8} r={1.8} />
+    <Line w={1.8} d="M57 18.6Q61 20.6 65 18.4" />
   </Art>
 );
 
-const Pit = ({ x, real }: { x: number; real?: boolean }) => (
-  <g transform={`translate(${x} 0)`}>
-    <path d={circle(11, 45, 11, 6.5)} fill={INK} />
-    {real && <path d="M3 44L5.6 49L8.3 44L11 49L13.7 44L16.4 49L19 44Z" fill={PAPER} />}
-    <Line w={2.6} d="M11 42V14" />
-    <Inked fill={real ? RED : PAPER} d="M11 15L24 20.5L11 26Z" />
-  </g>
+export const ThreePitsArt = () => (
+  <Art box="0 0 76 60">
+    {[12, 36, 60].map((x) => <path key={x} d={circle(x, 48, 11, 5.5)} fill={INK} />)}
+    <path d="M27 47l3 6l3-6l3 6l3-6l3 6l3-6Q45 55 36 55T27 47Z" fill={PAPER} />
+    {[10, 34, 58].map((x) => <Flag key={x} x={x} y={47} fill={RED} h={30} />)}
+  </Art>
 );
 
-export const ThreePitsArt = () => <Art box="0 0 76 60"><Pit x={0} /><Pit x={26} real /><Pit x={51} /></Art>;
+// Frog found it.
+export const CaughtArt = () => (
+  <Art box="0 0 60 60"><Pit x={30} y={45}><Head seat={1} x={0} y={-16} size={44} mood="sad" /></Pit></Art>
+);
 
 export const HomeArt = () => (
   <Art box="0 0 76 60">
-    <Inked fill={BLUE} d="M8 30L38 6L68 30Z" />
-    <Inked fill={PAPER} d="M15 30H61V55H15Z" />
-    <path d="M27 55V41Q38 30 49 41V55Z" fill={INK} />
-    <g transform="translate(24 27) scale(.56)"><Pawn fill={RED} mouth="grin" /></g>
-    <g transform="translate(38 27) scale(.56)"><Pawn fill={RED} mouth="grin" /></g>
+    <Toy fill={PAPER} edge={3} d={box(14, 26, 48, 28, 5)} />
+    <Toy fill={BLUE} edge={3} round={7} d="M11 26L38 7L65 26Z" />
+    <Head seat={0} x={27} y={43} size={24} mood="laugh" /><Head seat={0} x={49} y={43} size={24} mood="laugh" />
   </Art>
 );
+

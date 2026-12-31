@@ -19,9 +19,11 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-function Share({ code }: { code: string }) {
+// Sharing is the next step while seats are open, unless it is not your room.
+function Share({ code, isHost }: { code: string; isHost: boolean }) {
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
   const link = shareLink(code);
+  const canShare = typeof navigator.share === 'function';
   useEffect(() => {
     if (copied !== 'yes') return;
     const t = setTimeout(() => setCopied(null), 2500);
@@ -30,19 +32,19 @@ function Share({ code }: { code: string }) {
 
   return (
     <div className="share">
-      {typeof navigator.share === 'function' && (
+      {canShare && (
         <Button
-          fill="gold"
+          fill={isHost ? 'gold' : 'paper'}
           className="wide"
           onClick={() => { track('share_tap', 'share'); navigator.share({ title: 'Trap Ludo', text: shareText(code), url: link }).catch(() => undefined); }}
         >
           Share the link
         </Button>
       )}
-      <a className="btn btn-teal" onClick={() => track('share_tap', 'whatsapp')} target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${shareText(code)} ${link}`)}`}>
+      <a className="btn btn-paper" onClick={() => track('share_tap', 'whatsapp')} target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(`${shareText(code)} ${link}`)}`}>
         WhatsApp
       </a>
-      <Button onClick={async () => { track('share_tap', 'copy'); setCopied((await copy(link)) ? 'yes' : 'no'); }}>{copied === 'yes' ? 'Copied' : 'Copy link'}</Button>
+      <Button fill={isHost && !canShare ? 'gold' : 'paper'} onClick={async () => { track('share_tap', 'copy'); setCopied((await copy(link)) ? 'yes' : 'no'); }}>{copied === 'yes' ? 'Copied' : 'Copy link'}</Button>
       {copied === 'no' && <p className="share-link">Copy this by hand: <span>{link}</span></p>}
       <span className="sr-only" role="status">{copied === 'yes' ? 'Link copied' : ''}</span>
     </div>
@@ -82,7 +84,7 @@ export function Lobby({ room, onLeave, onLearn, onSettings }: LobbyProps) {
           <p className="code" aria-label={`Room code ${room.code.split('').join(' ')}`}>
             {room.code.split('').map((c, i) => <span key={i} aria-hidden="true">{c}</span>)}
           </p>
-          {open > 0 && <Share code={room.code} />}
+          {open > 0 && <Share code={room.code} isHost={isHost} />}
         </div>
 
         <ul className="seats" aria-label="Players">
@@ -101,7 +103,7 @@ export function Lobby({ room, onLeave, onLearn, onSettings }: LobbyProps) {
         <div className="lobby-start">
           <button type="button" className="link" onClick={onLearn}>Learn while you wait (1 minute)</button>
           {isHost ? (
-            <Button fill="gold" className="wide big" disabled={acting} onClick={() => act({ type: 'start' })}>
+            <Button fill={open === 0 ? 'gold' : 'paper'} className="wide big" disabled={acting} onClick={() => act({ type: 'start' })}>
               {open === 0 ? 'Start' : open === 1 ? 'Start with a bot in the open seat' : `Start with ${open} bots`}
             </Button>
           ) : (

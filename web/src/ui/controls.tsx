@@ -2,7 +2,8 @@ import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 're
 import { sound } from '../board';
 import { CloseIcon } from './art/icons';
 
-type Fill = 'gold' | 'teal' | 'blue' | 'red' | 'paper';
+// gold: the one next action of a screen. red: something that cannot be undone.
+type Fill = 'gold' | 'red' | 'paper';
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { fill?: Fill };
 
 export const Button = ({ fill = 'paper', className = '', onClick, ...rest }: ButtonProps) => (

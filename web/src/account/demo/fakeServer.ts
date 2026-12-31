@@ -2,7 +2,7 @@
 import type { HistoryGame, HistoryPage, Me, Stats } from '../api-types';
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3600e3).toISOString();
-const NAMES = ['Asha', 'Ravi', 'Meera', 'Kabir'];
+const NAMES = ['Ada', 'Rob', 'Mia', 'Kit'];
 
 export const STATS: Stats = {
   total: { games: 42, wins: 23 },
@@ -34,10 +34,10 @@ export const GAMES: HistoryGame[] = Array.from({ length: 27 }, (_, i) => {
 });
 
 // A made-up picture, so the demo needs no network.
-const PICTURE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#3b4ba3"/><circle cx="32" cy="26" r="13" fill="#f3e4c3"/><path d="M8 64C8 44 56 44 56 64Z" fill="#eda41c"/></svg>')}`;
+const PICTURE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2e77f0"/><circle cx="32" cy="26" r="13" fill="#ffffff"/><path d="M8 64C8 44 56 44 56 64Z" fill="#ffb51f"/></svg>')}`;
 
 const guest: Me = { user: null, google_client_id: 'demo', saving: true };
-const player: Me = { ...guest, user: { name: 'Asha Kulkarni', picture: PICTURE, since: '2026-12-02T10:00:00Z' } };
+const player: Me = { ...guest, user: { name: 'Ada Moss', picture: PICTURE, since: '2026-12-02T10:00:00Z' } };
 
 const has = (flag: string) => new URLSearchParams(location.search).has(flag);
 export const FLAGS: [flag: string, what: string][] = [

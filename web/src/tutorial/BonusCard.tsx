@@ -1,37 +1,36 @@
 // The one card of the lesson: everything that earns another roll.
 import type { ReactNode } from 'react';
-import { Art, circle, Dot, GOLD, Inked, Line, PAPER, Pawn, RED, TEAL } from '../ui/art/ink';
+import { Emblem } from '../board';
+import { RIVAL } from './steps';
+
+const Pic = ({ children }: { children: ReactNode }) => (
+  <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">{children}</svg>
+);
 
 const Six = () => (
-  <Art box="0 0 44 44">
-    <Inked fill={PAPER} d="M10 5H34Q39 5 39 10V34Q39 39 34 39H10Q5 39 5 34V10Q5 5 10 5Z" />
-    {[14, 30].flatMap((x) => [13, 22, 31].map((y) => <Dot key={`${x}${y}`} x={x} y={y} r={3.2} fill={RED} />))}
-  </Art>
-);
-const Knock = () => (
-  <Art box="0 0 44 44">
-    <g transform="translate(-3 3) scale(.74)"><Pawn fill={RED} mouth="grin" look={1.5} /></g>
-    <g transform="translate(26 -2) rotate(28) scale(.66)"><Pawn fill={TEAL} /></g>
-  </Art>
+  <Pic>
+    <rect x="5" y="7" width="34" height="34" rx="9" fill="var(--line-soft)" />
+    <rect x="5" y="3" width="34" height="34" rx="9" fill="var(--paper-deep)" />
+    {[15, 29].flatMap((x) => [11, 20, 29].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r="3.4" fill="var(--seat-0)" />))}
+  </Pic>
 );
 const House = () => (
-  <Art box="0 0 44 44">
-    <Inked fill={GOLD} d="M8 20V39H36V20" />
-    <Inked fill={RED} d="M3 21L22 5L41 21Z" />
-    <Inked fill={PAPER} w={2} off={0} d="M17 39V28H27V39Z" />
-  </Art>
+  <Pic>
+    <rect x="9" y="19" width="26" height="21" rx="4" fill="var(--seat-2)" />
+    <path d="M6 21L22 7L38 21Z" fill="var(--seat-0)" stroke="var(--seat-0)" strokeWidth="6" strokeLinejoin="round" />
+    <path d="M17 40V31A5 5 0 0 1 27 31V40Z" fill="var(--ink)" />
+  </Pic>
 );
 const Pit = () => (
-  <Art box="0 0 44 44">
-    <Dot x={22} y={25} r={18} />
-    <path d="M4 25L10 31L15 23L22 31L29 23L34 31L40 25L37 14L31 20L26 12L22 19L17 12L13 20L7 14Z" fill={PAPER} />
-    <Line d={circle(22, 25, 18)} />
-  </Art>
+  <Pic>
+    <circle cx="22" cy="22" r="19" fill="var(--ink)" />
+    <path d="M6.5 13.5L11.5 21L16.8 14L22 21L27.2 14L32.5 21L37.5 13.5A17 17 0 0 0 6.5 13.5ZM7.5 32L13 25L17.5 31.5L22 25L26.5 31.5L31 25L36.5 32A17 17 0 0 1 7.5 32Z" fill="var(--paper)" />
+  </Pic>
 );
 
 const REASONS: [ReactNode, string][] = [
   [<Six />, 'You play a 6'],
-  [<Knock />, 'You knock out a rival'],
+  [<Emblem seat={RIVAL} size={44} mood="sad" />, 'You knock out a rival'],
   [<House />, 'You bring a token home'],
   [<Pit />, 'You fall in a trap'],
 ];

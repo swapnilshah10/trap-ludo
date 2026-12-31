@@ -4,7 +4,7 @@ import '../styles/tokens.css';
 import './board.css';
 import { BoardArt, VIEWBOX } from './BoardArt';
 import type { BoardProps } from './contract';
-import { seatColour } from './Emblem';
+import { CAST, seatColour, seatDeep } from './Emblem';
 import {
   GRID, HOME, HOME_COLUMN, PLATE, type Pose, type Pt, YARD, cellPoint, destination, nearest, offsetOf,
   platePoint, progressPose, sideOf, tokenKey, tokenPoses,
@@ -18,14 +18,13 @@ import { playSound } from './sound';
 import { useBatch } from './useBatch';
 
 const SEATS: Seat[] = [0, 1, 2, 3];
-const SIDE_NAMES = ['Sun', 'Fish', 'Elephant', 'Peacock'];
 const LIT_MS = 2000; // how long a tapped snake or ladder stays picked out
 const TOUCH_PX = 32; // reach of a tap around a target: covers a 44 px square
 
 const place = (p: Pose, extra = '') =>
   `translate(${((p.x - 0.5) * 100).toFixed(2)}%, ${((p.y - 0.5) * 100).toFixed(2)}%) scale(${p.s.toFixed(3)})${extra}`;
 
-const spot = (cell: number) => `${SIDE_NAMES[sideOf(cell)]} side, step ${offsetOf(cell) + 1}`;
+const spot = (cell: number) => `${CAST[sideOf(cell)]} side, step ${offsetOf(cell) + 1}`;
 
 /** Names a position for screen readers. */
 function where(seat: Seat, progress: number): string {
@@ -95,7 +94,7 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
         const a = at(cue.from);
         const b = at(cue.to);
         const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 0.34, s: 1.16 };
-        go([{ transform: place(a) }, { transform: place(mid), easing: 'ease-in' }, { transform: place(b) }]);
+        go([{ transform: place(a) }, { transform: place(mid), easing: 'ease-in', offset: 0.5 }, { transform: place(b, ' scale(1.14, .84)'), offset: 0.86 }, { transform: place(b) }]);
         break;
       }
       case 'slide': {
@@ -313,15 +312,15 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
       <div className="tl-inner" ref={inner}>
         <svg className="tl-layer" viewBox={`0 0 ${GRID} ${GRID}`} aria-hidden="true">
           {plate && (
-            <g fill="none" className="tl-turn">
-              <rect x={plate.x - PLATE / 2 - 0.1} y={plate.y - PLATE / 2 - 0.1} width={PLATE + 0.2} height={PLATE + 0.2} rx=".55" stroke="var(--ink)" strokeWidth=".36" />
-              <rect x={plate.x - PLATE / 2 - 0.1} y={plate.y - PLATE / 2 - 0.1} width={PLATE + 0.2} height={PLATE + 0.2} rx=".55" stroke="var(--paper)" strokeWidth=".2" />
-            </g>
+            <rect
+              x={plate.x - PLATE / 2 - 0.02} y={plate.y - PLATE / 2 - 0.02} width={PLATE + 0.04} height={PLATE + 0.04}
+              rx=".77" fill="none" stroke={seatColour(turnSeat!)} strokeWidth=".24"
+            />
           )}
           {spots.map((s) => (
             <g key={s.cell} transform={`translate(${s.x} ${s.y})`}>
-              <rect x="-.47" y="-.47" width=".94" height=".94" rx=".14" fill="var(--seat-2)" opacity=".55" />
-              <circle r=".33" fill="var(--paper)" stroke="var(--ink)" strokeWidth=".09" strokeDasharray=".16 .1" />
+              <rect x="-.41" y="-.41" width=".82" height=".82" rx=".17" fill="var(--paper)" stroke="var(--action)" strokeWidth=".1" />
+              <path d="M-.17 0H.17M0-.17V.17" stroke="var(--action)" strokeWidth=".11" strokeLinecap="round" />
             </g>
           ))}
           <Markers markers={markers} me={me} vanishing={cue?.kind === 'vanish' ? cue.ids.join() : ''} />
@@ -329,8 +328,8 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
             const p = cellPoint(c, me);
             return (
               <g key={`${linkId(picked)}-${c}`} transform={`translate(${p.x} ${p.y})`} fill="none">
-                <circle r=".66" stroke="var(--ink)" strokeWidth=".26" />
-                <circle r=".66" stroke="var(--seat-2)" strokeWidth=".13" />
+                <circle r=".68" stroke="var(--paper)" strokeWidth=".3" />
+                <circle r=".68" stroke="var(--ink)" strokeWidth=".13" />
               </g>
             );
           })}
@@ -341,9 +340,9 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
             const p = cellPoint(aim, me);
             return (
               <g transform={`translate(${p.x} ${p.y})`} fill="none">
-                <circle r="1.35" stroke="var(--ink)" strokeWidth=".3" />
-                <circle r="1.35" stroke={seatColour(placing?.seat ?? 0)} strokeWidth=".15" />
-                <rect x="-.5" y="-.5" width="1" height="1" stroke={seatColour(placing?.seat ?? 0)} strokeWidth=".14" />
+                <circle r="1.35" stroke="var(--paper)" strokeWidth=".34" />
+                <circle r="1.35" stroke="var(--action)" strokeWidth=".17" />
+                <rect x="-.46" y="-.46" width=".92" height=".92" rx=".2" fill="var(--action)" fillOpacity=".25" />
               </g>
             );
           })()}
@@ -409,16 +408,13 @@ function Preview({ target, me, strong }: { target: Target; me: Seat | null; stro
   return (
     <g opacity={strong ? 1 : 0.92}>
       {entry && (
-        <g fill="none">
-          <rect x={entry.x - 0.52} y={entry.y - 0.52} width="1.04" height="1.04" rx=".12" stroke="var(--ink)" strokeWidth=".24" />
-          <rect x={entry.x - 0.52} y={entry.y - 0.52} width="1.04" height="1.04" rx=".12" stroke={colour} strokeWidth=".12" />
-        </g>
+        <rect x={entry.x - 0.46} y={entry.y - 0.46} width=".92" height=".92" rx=".2" fill="none" stroke={colour} strokeWidth=".14" />
       )}
-      {dots.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r=".17" fill={colour} stroke="var(--ink)" strokeWidth=".07" />)}
+      {dots.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r=".17" fill={colour} stroke="var(--paper)" strokeWidth=".08" />)}
       <g transform={`translate(${end.x} ${end.y})`}>
-        <circle r=".54" fill="var(--paper)" stroke="var(--ink)" strokeWidth=".26" />
-        <circle r=".54" fill="none" stroke={colour} strokeWidth=".13" strokeDasharray=".24 .1" />
-        <path d="M-.2-.06L0 .16 .2-.06M0-.24V.14" fill="none" stroke="var(--ink)" strokeWidth=".1" strokeLinecap="round" strokeLinejoin="round" />
+        <circle r=".62" fill="var(--paper)" />
+        <circle r=".48" fill="var(--paper)" stroke={colour} strokeWidth=".17" />
+        <path d="M-.17 0L0 .17 .17 0M0-.2V.14" fill="none" stroke={seatDeep(seat)} strokeWidth=".11" strokeLinecap="round" strokeLinejoin="round" />
       </g>
     </g>
   );

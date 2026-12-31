@@ -1,104 +1,76 @@
-// The printed board: everything that does not change during a game. Memoised,
+// The board itself: everything that does not change during a game. Memoised,
 // so animation steps never touch it.
 import { type ReactNode, memo } from 'react';
 import type { Layout, Seat } from '../net/protocol';
-import { EmblemArt, Glyph, seatColour } from './Emblem';
+import { Glyph, glyphFill, seatColour } from './Emblem';
 import { GRID, PLATE, TRACK, cellPoint, columnPoint, offsetOf, platePoint, progressPose, quarterOf, sideOf, turn } from './geometry';
 
 export const MARGIN = 0.42;
 export const VIEWBOX = `${-MARGIN} ${-MARGIN} ${GRID + 2 * MARGIN} ${GRID + 2 * MARGIN}`;
 
-const INK = 'var(--ink)';
-const PAPER = 'var(--paper)';
+const WHITE = 'var(--paper)';
 const SEATS: Seat[] = [0, 1, 2, 3];
 
 const clip = (name: string) => ([...name].length > 11 ? `${[...name].slice(0, 10).join('')}…` : name);
 
-function Frame() {
-  const size = GRID + 2 * MARGIN;
-  return (
-    <>
-      <rect x={-MARGIN} y={-MARGIN} width={size} height={size} rx=".35" fill={INK} />
-      <rect x={-MARGIN + 0.1} y={-MARGIN + 0.1} width={size - 0.2} height={size - 0.2} rx=".27" fill="var(--paper-deep)" />
-      <rect x="-.08" y="-.08" width={GRID + 0.16} height={GRID + 0.16} rx=".06" fill={INK} />
-      <rect width={GRID} height={GRID} fill="var(--tl-cell)" />
-    </>
-  );
-}
+/** A square tile. Tiles float on the white board, so the grid needs no lines. */
+const Tile = ({ x, y, fill = 'var(--tl-cell)' }: { x: number; y: number; fill?: string }) => (
+  <rect x={x - 0.46} y={y - 0.46} width=".92" height=".92" rx=".2" fill={fill} />
+);
 
-function Yard({ seat, me, name, playing }: { seat: Seat; me: Seat | null; name: string; playing: boolean }) {
+function Yard({ seat, me, name }: { seat: Seat; me: Seat | null; name: string }) {
   const mid = turn({ x: 3, y: 12 }, quarterOf(seat, me));
   const p = platePoint(seat, me);
   const h = PLATE / 2;
   const label = clip(name);
   return (
     <>
-      <rect x={mid.x - 3} y={mid.y - 3} width="6" height="6" fill={playing ? `var(--tl-tint-${seat})` : 'var(--tl-blank)'} stroke={INK} strokeWidth=".06" />
-      {playing && (
-        <>
-          <rect x={p.x - h} y={p.y - h} width={PLATE} height={PLATE} rx=".45" fill={seatColour(seat)} stroke={INK} strokeWidth=".09" />
-          <rect x={p.x - h + 0.24} y={p.y - h + 0.24} width={PLATE - 0.48} height={PLATE - 0.48} rx=".26" fill="var(--tl-cell)" />
-          <g transform={`translate(${p.x} ${p.y - 0.88}) scale(.031)`}><EmblemArt seat={seat} /></g>
-          {[0, 1].map((t) => {
-            const s = progressPose(seat, t, -1, me);
-            return <circle key={t} cx={s.x} cy={s.y} r=".5" fill={`var(--tl-tint-${seat})`} />;
-          })}
-          <text x={p.x} y={p.y + 1.37} textAnchor="middle" className="tl-name" fontSize={Math.min(0.62, 2.9 / (Math.max(1, label.length) * 0.52))}>{label}</text>
-        </>
-      )}
+      <rect x={mid.x - 2.94} y={mid.y - 2.94} width="5.88" height="5.88" rx=".85" fill={`var(--tl-tint-${seat})`} />
+      <rect x={p.x - h} y={p.y - h + 0.14} width={PLATE} height={PLATE} rx=".75" fill={seatColour(seat)} opacity=".35" />
+      <rect x={p.x - h} y={p.y - h} width={PLATE} height={PLATE} rx=".75" fill={WHITE} />
+      {[0, 1].map((t) => {
+        const s = progressPose(seat, t, -1, me);
+        return (
+          <g key={t} transform={`translate(${s.x} ${s.y}) scale(.066)`} opacity=".22"><Glyph seat={seat} fill={seatColour(seat)} /></g>
+        );
+      })}
+      <text x={p.x} y={p.y - 0.72} textAnchor="middle" className="tl-name" fontSize={Math.min(0.74, 3.1 / (Math.max(1, label.length) * 0.54))}>{label}</text>
     </>
   );
 }
 
 function Cells({ me, playing }: { me: Seat | null; playing: Seat[] }) {
-  const fills: ReactNode[] = [];
-  const marks: ReactNode[] = [];
-  const lines: ReactNode[] = [];
-  const square = (key: string, x: number, y: number, fill?: string) => {
-    if (fill) fills.push(<rect key={key} x={x - 0.5} y={y - 0.5} width="1" height="1" fill={fill} />);
-    lines.push(<rect key={key} x={x - 0.5} y={y - 0.5} width="1" height="1" />);
-  };
+  const tiles: ReactNode[] = [];
   for (let c = 0; c < TRACK; c++) {
     const p = cellPoint(c, me);
     const seat = sideOf(c);
     const start = offsetOf(c) === 0 && playing.includes(seat);
-    square(`${c}`, p.x, p.y, start ? seatColour(seat) : undefined);
-    // paper inside a coloured frame, so that a token of that colour stands out
-    if (start) {
-      marks.push(
-        <g key={c} transform={`translate(${p.x} ${p.y})`}>
-          <rect x="-.34" y="-.34" width=".68" height=".68" rx=".1" fill="var(--tl-cell)" />
-          <g transform="scale(.029)"><Glyph seat={seat} fill={seatColour(seat)} /></g>
-        </g>,
-      );
-    }
+    tiles.push(<Tile key={c} x={p.x} y={p.y} fill={start ? seatColour(seat) : undefined} />);
+    if (start) tiles.push(<g key={`s${c}`} transform={`translate(${p.x} ${p.y}) scale(.034)`}><Glyph seat={seat} fill={glyphFill(seat)} /></g>);
   }
   for (const seat of SEATS) {
     for (let i = 0; i < 5; i++) {
       const p = columnPoint(seat, i, me);
-      square(`h${seat}${i}`, p.x, p.y, playing.includes(seat) ? seatColour(seat) : 'var(--tl-blank)');
+      tiles.push(<Tile key={`h${seat}${i}`} x={p.x} y={p.y} fill={playing.includes(seat) ? seatColour(seat) : undefined} />);
     }
   }
-  return (
-    <>
-      {fills}
-      <g fill="none" stroke={INK} strokeWidth=".045" strokeOpacity=".5">{lines}</g>
-      {marks}
-    </>
-  );
+  return <>{tiles}</>;
 }
 
 /** The goal: four triangles with a house in the middle. */
 function Centre({ me, playing }: { me: Seat | null; playing: Seat[] }) {
   return (
     <>
-      {SEATS.map((seat) => (
-        <path key={seat} transform={`rotate(${quarterOf(seat, me) * 90} 7.5 7.5)`} d="M6 9H9L7.5 7.5Z"
-          fill={playing.includes(seat) ? seatColour(seat) : 'var(--tl-blank)'} stroke={INK} strokeWidth=".07" strokeLinejoin="round" />
-      ))}
+      {SEATS.map((seat) => {
+        const fill = playing.includes(seat) ? seatColour(seat) : 'var(--tl-cell)';
+        return (
+          <path key={seat} transform={`rotate(${quarterOf(seat, me) * 90} 7.5 7.5)`} d="M6.33 8.82H8.67L7.5 7.65Z"
+            fill={fill} stroke={fill} strokeWidth=".24" strokeLinejoin="round" />
+        );
+      })}
       <g transform="translate(7.5 7.5)">
-        <circle r=".55" fill={PAPER} stroke={INK} strokeWidth=".07" />
-        <path d="M0-.36L.37-.02H.25V.3H.09V.08H-.09V.3H-.25V-.02H-.37Z" fill={INK} strokeLinejoin="round" />
+        <circle r=".62" fill={WHITE} />
+        <path d="M0-.3L.32-.02H.22V.27H.08V.09H-.08V.27H-.22V-.02H-.32Z" fill="var(--ink)" stroke="var(--ink)" strokeWidth=".07" strokeLinejoin="round" />
       </g>
     </>
   );
@@ -112,8 +84,8 @@ export const BoardArt = memo(({ me, seats, names }: Props) => {
   const playing = seats.split(',').map(Number);
   return (
     <svg className="tl-art" viewBox={VIEWBOX} role="img" aria-label="Trap Ludo board">
-      <Frame />
-      {SEATS.map((s) => <Yard key={s} seat={s} me={me} name={labels[s] ?? ''} playing={playing.includes(s)} />)}
+      <rect x={-MARGIN} y={-MARGIN} width={GRID + 2 * MARGIN} height={GRID + 2 * MARGIN} rx="1.1" fill={WHITE} />
+      {playing.map((s) => <Yard key={s} seat={s} me={me} name={labels[s] ?? ''} />)}
       <Cells me={me} playing={playing} />
       <Centre me={me} playing={playing} />
     </svg>

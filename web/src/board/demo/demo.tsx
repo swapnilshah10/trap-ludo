@@ -1,15 +1,17 @@
 // Development page for the board: npx vite --port 5191, then /src/board/demo/demo.html
-// ?state=play|moving|placing|full|empty  &me=0..3  &play=<event button>
-import '@fontsource/rozha-one';
-import '@fontsource/mukta/400.css';
-import '@fontsource/mukta/700.css';
+// ?state=play|moving|placing|full|empty  &me=0..3  &play=<event button>  &cell=<trap cell>
+import '@fontsource-variable/fredoka';
+import '@fontsource-variable/figtree';
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { GameEvent, GameView } from '../../net/protocol';
 import { Board, Dice, Emblem, type EventBatch, sound } from '../index';
+import { Silhouette } from '../Emblem';
 import { NAMES, STATES } from './samples';
 
 const q = new URLSearchParams(location.search);
+
+const TRAP_CELL = Number(q.get('cell') ?? 20);
 
 const BATCHES: Record<string, (v: GameView) => { events: GameEvent[]; view: GameView }> = {
   move: (v) => ({
@@ -40,8 +42,8 @@ const BATCHES: Record<string, (v: GameView) => { events: GameEvent[]; view: Game
   }),
   trap: (v) => ({
     events: [
-      { type: 'moved', seat: 0, token: 0, die: 0, from: 17, to: 20 },
-      { type: 'trapped', seat: 0, token: 0, cell: 20, owner: 1 },
+      { type: 'moved', seat: 0, token: 0, die: 0, from: Math.max(0, TRAP_CELL - 3), to: TRAP_CELL },
+      { type: 'trapped', seat: 0, token: 0, cell: TRAP_CELL, owner: 1 },
       { type: 'markers_removed', ids: [3, 4, 5] },
       { type: 'bonus', seat: 0, reason: 'trapped' },
     ],
@@ -125,8 +127,21 @@ function Demo() {
 }
 
 const style = document.createElement('style');
-style.textContent = `body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-text)}
+style.textContent = `#cast{padding:16px;background:var(--bg);width:max-content!important;display:block!important}#cast p{display:flex;gap:16px;margin:0 0 14px}body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-text)}
 #stage{width:min(100vw,calc(100dvh - 40px));margin:0 auto}section{padding:16px 12px}#moods{display:flex;flex-wrap:wrap;gap:8px}
 @media(min-width:900px){main{display:flex;align-items:start}#stage{margin:20px;flex:none;width:min(60vw,calc(100dvh - 40px))}}`;
 document.head.append(style);
-createRoot(document.getElementById('root')!).render(<StrictMode><Demo /></StrictMode>);
+
+/** ?state=cast: every character in every mood, large and small, and as a plain outline. */
+function Cast() {
+  const moods = ['calm', 'laugh', 'sad'] as const;
+  return (
+    <main id="cast">
+      {moods.map((m) => <p key={m}>{[0, 1, 2, 3].map((s) => <Emblem key={s} seat={s} mood={m} size={160} />)}</p>)}
+      {[48, 20].map((size) => <p key={size}>{moods.flatMap((m) => [0, 1, 2, 3].map((s) => <Emblem key={m + s} seat={s} mood={m} size={size} />))}</p>)}
+      <p>{[0, 1, 2, 3].map((s) => <svg key={s} width="20" height="20" viewBox="-24 -24 48 48" fill="var(--ink)"><Silhouette seat={s} /></svg>)}</p>
+    </main>
+  );
+}
+
+createRoot(document.getElementById('root')!).render(<StrictMode>{q.get('state') === 'cast' ? <Cast /> : <Demo />}</StrictMode>);

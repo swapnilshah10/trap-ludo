@@ -6,9 +6,9 @@ import { type Game, HOME, LAYOUT, cellOf, newGame, plant, tokensOf } from './ref
 
 export const YOU: Seat = 0;
 export const RIVAL: Seat = 2;
-export const NAMES: Record<Seat, string> = { [YOU]: 'You', [RIVAL]: 'Bunty' };
+export const NAMES: Record<Seat, string> = { [YOU]: 'You', [RIVAL]: 'Milo' };
 
-// Bunty's flags. The learner meets the one on cell 7, which is a fake.
+// Milo's flags. The learner meets the one on cell 7, which is a fake.
 export const RIVAL_FLAGS = { cells: [7, 22, 44], real: 44 } as const;
 
 export interface Line { title: string; text: string; mood?: Mood } // text may be empty
@@ -41,7 +41,7 @@ export type Step = TellStep | PlayStep | PlaceStep | WatchStep;
 // sight: all three go when the real one springs.
 const noFlags = (game: Game): Game => ({ traps: [], view: { ...game.view, markers: [] } });
 
-/** Only Bunty's flags stand: yours went when Bunty fell into your trap. */
+/** Only Milo's flags stand: yours went when Milo fell into your trap. */
 function rivalFlags(): Game {
   const yours = { seat: YOU, cells: [5, 9, 11], real: 5 };
   const { game } = plant(newGame([YOU, RIVAL]), [yours, { seat: RIVAL, ...RIVAL_FLAGS }], YOU);
@@ -68,7 +68,7 @@ const NO_REST = new Set([...LAYOUT.ladders, ...LAYOUT.snakes].map(([foot]) => fo
 
 export const realCell = (view: GameView) => view.markers.find((m) => m.owner === YOU && m.real)!.cell;
 
-/** Where Bunty waits so that one die leads straight into the learner's real trap. */
+/** Where Milo waits so that one die leads straight into the learner's real trap. */
 export function ambushFrom(view: GameView): number {
   const trap = (realCell(view) - 13 * RIVAL + 52) % 52;
   const yours = view.markers.filter((m) => m.owner === YOU).map((m) => m.cell);
@@ -109,11 +109,11 @@ export const STEPS: Step[] = [
   {
     kind: 'place', name: 'Hide your trap', start: () => newGame([YOU, RIVAL]),
     pick: (left) => left === 3
-      ? { title: 'Tap 3 dotted cells', text: 'Every game starts with your 3 flags.' }
+      ? { title: 'Plant 3 flags', text: 'Tap any 3 cells with a plus.' }
       : { title: `${left} more`, text: '' },
     arm: { title: 'Tap one to make it real', text: 'The other two are fakes.' },
     confirm: { title: 'The one with teeth is real', text: '' },
-    done: { title: 'Trap hidden!', text: 'Bunty cannot tell which flag is real.' },
+    done: { title: 'Trap hidden!', text: 'Milo cannot tell which flag is real.' },
   },
   {
     kind: 'watch', name: 'Your trap works', start: (before) => later(before, RIVAL, [0, -1], [ambushFrom(before.view), -1]),
@@ -121,13 +121,13 @@ export const STEPS: Step[] = [
       const pips = ((realCell(view) - 13 * RIVAL + 52) % 52) - tokensOf(view, RIVAL)[0];
       return [pips, pips === 3 ? 5 : 3];
     },
-    wait: { title: 'Watch Bunty…', text: 'So close to your real trap!' },
-    done: { title: 'Snap!', text: 'Your trap sent Bunty back to the yard.', mood: 'laugh' },
+    wait: { title: 'Watch Milo…', text: 'So close to your real trap!' },
+    done: { title: 'Snap!', text: 'Your trap sent Milo back to the yard.', mood: 'laugh' },
   },
   {
-    kind: 'play', name: 'Bunty’s flags', start: () => later(rivalFlags(), YOU, [3, -1], [-1, -1]),
+    kind: 'play', name: 'Milo’s flags', start: () => later(rivalFlags(), YOU, [3, -1], [-1, -1]),
     dice: [4, 5], want: null, token: 0, mark: 7,
-    roll: { title: 'Tap Roll', text: 'Bunty hid 3 flags too.' },
+    roll: { title: 'Tap Roll', text: 'Milo hid 3 flags too.' },
     pick: { title: 'You choose: 4 or 5?', text: 'The 4 stops on a flag. The 5 walks past.' },
     move: (die) => ({ title: die === 0 ? 'Brave! Tap your token' : 'Careful! Tap your token', text: '' }),
     done: (die) => die === 0
@@ -137,8 +137,8 @@ export const STEPS: Step[] = [
   {
     kind: 'play', name: 'Knock out a rival', start: (before) => later(noFlags(before), YOU, [20, -1], [50, -1]),
     dice: [2, 4], want: 1, token: 0, mark: 24,
-    roll: { title: 'Catch Bunty! Tap Roll', text: '' },
-    pick: { title: 'Tap the 4', text: 'It stops right on Bunty.' },
+    roll: { title: 'Catch Milo! Tap Roll', text: '' },
+    pick: { title: 'Tap the 4', text: 'It stops right on Milo.' },
     other: { title: 'Try the 4 instead', text: 'The 2 stops short.' },
     move: () => ({ title: 'Now tap your token', text: '' }),
     done: () => ({ title: 'Knock-out!', text: 'Tokens on star and start cells are safe.', mood: 'laugh' }),

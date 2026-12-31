@@ -148,7 +148,7 @@ describe('the script', () => {
   });
 
   it('lets the learner walk past the flag', () => {
-    const { seen } = playThrough([7, 22, 44], 22, 1); // on the cells of Bunty's flags, too
+    const { seen } = playThrough([7, 22, 44], 22, 1); // on the cells of Milo's flags, too
     expect(kinds(seen[5]!)).toEqual(['rolled', 'moved', 'turn']);
   });
 
@@ -185,7 +185,7 @@ describe('the script', () => {
     expect(kinds(play(rolled, { token: 0, die: 0 }).events)).toEqual(['moved', 'slid', 'turn']);
     expect(kinds(play(rolled, { token: 0, die: 1 }).events)).toEqual(['moved', 'turn']);
     expect(legalMoves([56, 53], [5, 3])).toEqual([{ token: 1, die: 1 }]);
-    expect(side(20)).toBe(side(24)); // Bunty stands 4 steps ahead of token 20, on the same side
+    expect(side(20)).toBe(side(24)); // Milo stands 4 steps ahead of token 20, on the same side
   });
 });
 

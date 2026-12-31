@@ -1,71 +1,56 @@
 // One small picture for every step of the guide, 76 x 60 each.
 import { Emblem } from '../../board';
-import { HomeArt, SnakeLadderArt, ThreePitsArt, TwoDiceArt } from './icons';
-import { Art, BLUE, circle, Dot, GOLD, INK, Inked, Line, PAPER, Pawn, RED, star, TEAL } from './ink';
+import { Die, HomeArt, SnakeLadderArt, ThreePitsArt, TwoDiceArt } from './icons';
+import { Art, box, Flag, GOLD, Head, INK, Line, PAPER, Pit, RED, SLATE, star, Toy } from './ink';
 
-const Token = ({ x, y, s = 0.7, fill = RED, mouth }: { x: number; y: number; s?: number; fill?: string; mouth?: 'o' | 'grin' }) => (
-  <g transform={`translate(${x} ${y}) scale(${s})`}><Pawn fill={fill} mouth={mouth} /></g>
-);
-const Cells = ({ y = 48, fill = PAPER }: { y?: number; fill?: string }) => (
-  <Inked fill={fill} w={2} off={1} d={`M2 ${y}H74V${y + 10}H2ZM20 ${y}V${y + 10}M38 ${y}V${y + 10}M56 ${y}V${y + 10}`} />
-);
-const Six = ({ x, y }: { x: number; y: number }) => (
-  <g transform={`translate(${x} ${y})`}>
-    <Inked fill={GOLD} w={2.2} d="M3 0H23Q26 0 26 3V23Q26 26 23 26H3Q0 26 0 23V3Q0 0 3 0Z" />
-    {[6, 13, 20].map((v) => <g key={v}><Dot x={8} y={v} r={2.4} /><Dot x={18} y={v} r={2.4} /></g>)}
-  </g>
+const Cells = ({ y = 46, fill = PAPER }: { y?: number; fill?: string }) => (
+  <>{[2, 21, 40, 59].map((x) => <Toy key={x} fill={fill} edge={2.5} round={0} d={box(x, y, 16, 10, 3.5)} />)}</>
 );
 
 const SetupArt = () => (
   <Art box="0 0 76 60">
-    <Inked fill={RED} d="M3 5H37V39H3Z" />
-    <Inked fill={PAPER} w={1.8} off={0} d={circle(20, 22, 13)} />
-    <Token x={7.5} y={6} s={0.62} />
-    <Cells y={47} fill={RED} />
-    <Token x={45} y={11} mouth="grin" />
+    <Toy fill={PAPER} edge={3} round={0} d={box(2, 3, 34, 34, 10)} />
+    <Head seat={0} x={19} y={21} size={26} />
+    <Cells fill={RED} />
+    <Head seat={0} x={57} y={26} size={34} mood="laugh" />
   </Art>
 );
 const YardArt = () => (
   <Art box="0 0 76 60">
-    <Inked fill={PAPER} w={2.2} d="M3 0H21Q24 0 24 3V21Q24 24 21 24H3Q0 24 0 21V3Q0 0 3 0Z" />
-    <Dot x={12} y={12} r={3.4} />
-    <g transform="translate(0 32)"><Six x={0} y={0} /></g>
-    <Line w={3} d="M32 30H42M38 25L43 30L38 35" />
-    <Token x={44} y={11} s={0.8} mouth="grin" />
+    <Die x={2} y={2} size={23} pips={1} /><Die x={2} y={32} size={23} pips={6} />
+    <Line w={3.4} d="M31 30H40M36 25L41 30L36 35" />
+    <Head seat={0} x={58} y={31} size={34} mood="laugh" />
   </Art>
 );
 const TrapArt = () => (
   <Art box="0 0 76 60">
-    <path d={circle(26, 45, 24, 12)} fill={INK} />
-    <Token x={12} y={0} s={0.76} fill={TEAL} />
-    <path d="M4 44L9 55L14 45L20 57L26 46L32 57L38 45L43 55L48 44Q46 58 26 58Q6 58 4 44Z" fill={PAPER} stroke={INK} strokeWidth="1.6" strokeLinejoin="round" />
-    <Line w={2.6} d="M63 54V22" />
-    <Inked fill={GOLD} d="M63 23L49 28.5L63 34Z" />
-    <Line w={2.4} d="M55 55H71" />
+    <Pit x={27} y={44}><Head seat={1} x={0} y={-15} size={38} mood="sad" /></Pit>
+    <Flag x={61} y={54} fill={GOLD} h={36} />
   </Art>
 );
 const KnockArt = () => (
   <Art box="0 0 76 60">
     <Cells />
-    <path d={star(65, 53, 5, 4.6, 2)} fill={GOLD} stroke={INK} strokeWidth="1" />
-    <Token x={4} y={12} mouth="grin" />
-    <g transform="rotate(38 52 24)"><Token x={38} y={2} s={0.66} fill={BLUE} /></g>
-    <Line w={2.6} d="M32 34L38 30M32 40H40M30 28L33 23" />
+    <path d={star(67, 51, 5, 4.6, 2.2)} fill={GOLD} stroke={GOLD} strokeLinejoin="round" />
+    <Head seat={0} x={18} y={29} size={34} mood="laugh" />
+    <Head seat={3} x={57} y={18} size={28} mood="sad" turn={28} />
+    <Line w={2.8} color={SLATE} d="M36 27L41 23M36 36H43M34 19L36 13" />
   </Art>
 );
 const BonusArt = () => (
   <Art box="0 0 76 60">
-    <Six x={25} y={18} />
-    <Line w={3.6} d="M14 40C2 18 24 2 42 5C58 7 68 20 64 36M57.5 30.5L64 38L71 31.5" />
+    <Die x={24} y={20} size={28} pips={6} />
+    <Line w={4} d="M12 40C4 18 22 4 40 5C58 6 68 20 65 36M58 30.5L65 38L71.5 30" />
   </Art>
 );
 const ExactArt = () => (
   <Art box="0 0 76 60">
     <Cells fill={RED} />
-    <Token x={-3} y={15} s={0.66} />
-    <Line w={2.6} d="M24 36Q29 24 34 36M38 36Q43 24 48 36" />
-    <Inked fill={GOLD} d="M52 26L64 15L76 26V46H52Z" w={2.2} />
-    <path d="M59 46V35Q64 29 69 35V46Z" fill={INK} />
+    <Head seat={0} x={12} y={32} size={26} />
+    <Line w={2.8} color={SLATE} d="M26 38Q31 26 36 38M38 38Q43 26 48 38" />
+    <Toy fill={PAPER} edge={2} d={box(53, 26, 18, 18, 3)} />
+    <Toy fill={GOLD} edge={2} round={5} d="M52 26L62 16L72 26Z" />
+    <path d="M58.5 44V37A3.5 3.5 0 0 1 65.5 37V44Z" fill={INK} />
   </Art>
 );
 const WinArt = () => <span className="win-art"><Emblem seat={0} size={60} mood="laugh" /></span>;

@@ -6,7 +6,7 @@ import { onlyDie } from '../ui/logic/turn';
 import { type Game, type Outcome, plant, play, roll } from './referee';
 import { type Line, STEPS, type Step, YOU, realCell } from './steps';
 
-// roll, pick, place: the learner acts. watch: Bunty is about to act.
+// roll, pick, place: the learner acts. watch: Milo is about to act.
 // busy: the board is animating. done: the step is explained, Next goes on.
 export type Stage = 'roll' | 'pick' | 'place' | 'watch' | 'busy' | 'done';
 
@@ -119,7 +119,7 @@ function wrongTapHint(s: Tutor): string | null {
   if (s.stage === 'roll') return 'Look around if you like, then tap Roll.';
   if (s.stage === 'place') {
     const at = stepOf(s.choice);
-    return at === 'pick' ? 'Flags go on the dotted cells only.' : at === 'arm' ? 'Tap one of your three flags.' : 'Tap Hide them when you are ready.';
+    return at === 'pick' ? 'Flags go on cells with a plus.' : at === 'arm' ? 'Tap one of your three flags.' : 'Tap Hide them when you are ready.';
   }
   if (s.stage === 'pick' && step.kind === 'play') {
     if (tokenNext(s)) return 'Tap your token, right above the arrow.';
@@ -178,7 +178,7 @@ export function markOf(s: Tutor): number | null {
   return step.kind === 'play' && (s.stage === 'roll' || s.stage === 'pick') && !tokenNext(s) ? step.mark ?? null : null;
 }
 
-// Cells to suggest when somebody cannot decide where to plant: on Bunty's way.
+// Cells to suggest when somebody cannot decide where to plant: on Milo's way.
 const SUGGESTED = [31, 35, 44];
 export const suggestedCell = (s: Tutor): number | null =>
   s.stage === 'place' && stepOf(s.choice) === 'pick' ? SUGGESTED.find((c) => !s.choice.cells.includes(c)) ?? null : null;

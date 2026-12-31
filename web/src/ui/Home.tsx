@@ -1,17 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import { AccountButton } from '../account';
+import { Emblem } from '../board';
 import { tutorialSeen } from '../tutorial';
 import { Hero, Wordmark } from './art/Hero';
-import { BotArt, FriendsArt, PassArt, ThreePitsArt } from './art/icons';
+import { BotArt, FriendsArt, PassArt } from './art/icons';
 import { Button, NameField } from './controls';
 import { RoomCode } from './RoomCode';
 import { go, type NewMode } from './router';
 import { useMyName } from './useMyName';
 
-const MODES: { mode: NewMode; fill: 'gold' | 'teal' | 'blue'; art: ReactNode; title: string; text: string }[] = [
-  { mode: 'friends', fill: 'gold', art: <FriendsArt />, title: 'Play with friends', text: 'Send a link, 2 to 4 players' },
-  { mode: 'local', fill: 'teal', art: <PassArt />, title: 'Pass and play', text: 'One phone, everyone around it' },
-  { mode: 'bot', fill: 'blue', art: <BotArt />, title: 'Play a bot', text: 'It bluffs too' },
+const MODES: { mode: NewMode; art: ReactNode; title: string; text: string }[] = [
+  { mode: 'friends', art: <FriendsArt />, title: 'Play with friends', text: 'Send a link, 2 to 4 players' },
+  { mode: 'local', art: <PassArt />, title: 'Pass and play', text: 'One phone, everyone around it' },
+  { mode: 'bot', art: <BotArt />, title: 'Play a bot', text: 'It bluffs too' },
 ];
 
 export function Home({ onLearn }: { onLearn: () => void }) {
@@ -34,13 +35,13 @@ export function Home({ onLearn }: { onLearn: () => void }) {
           <NameField label="Your name" value={name} placeholder="Type a name" onChange={setName} />
           {isNew && (
             <Button fill="gold" className="mode learn" onClick={onLearn}>
-              <ThreePitsArt />
+              <Emblem seat={0} size={46} />
               <span><strong>Learn in 1 minute</strong><small>First time here? Start with this</small></span>
             </Button>
           )}
           <nav className={isNew ? 'modes tiles' : 'modes'} aria-label="Choose a game">
-            {MODES.map((m) => (
-              <Button key={m.mode} fill={isNew && m.fill === 'gold' ? 'red' : m.fill} className="mode" onClick={() => go(`/new/${m.mode}`)}>
+            {MODES.map((m, i) => (
+              <Button key={m.mode} fill={!isNew && i === 0 ? 'gold' : 'paper'} className="mode" onClick={() => go(`/new/${m.mode}`)}>
                 {m.art}
                 <span><strong>{m.title}</strong><small>{m.text}</small></span>
               </Button>
