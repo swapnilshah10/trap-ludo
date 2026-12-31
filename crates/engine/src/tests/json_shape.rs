@@ -64,9 +64,37 @@ fn samples() -> Vec<(Event, Value)> {
                 token: 1,
                 cell: 5,
                 owner: 2,
+                kind: TrapKind::Freeze,
             },
-            json!({"type": "trapped", "seat": 0, "token": 1, "cell": 5, "owner": 2}),
+            json!({
+                "type": "trapped", "seat": 0, "token": 1, "cell": 5, "owner": 2, "kind": "freeze"
+            }),
         ),
+        (
+            Event::Swapped {
+                seat: 0,
+                token: 1,
+                from: 20,
+                to: 6,
+                owner: 2,
+                owner_token: 0,
+                owner_from: 32,
+                owner_to: 46,
+            },
+            json!({
+                "type": "swapped", "seat": 0, "token": 1, "from": 20, "to": 6,
+                "owner": 2, "owner_token": 0, "owner_from": 32, "owner_to": 46
+            }),
+        ),
+        (
+            Event::Skipped { seat: 1 },
+            json!({"type": "skipped", "seat": 1}),
+        ),
+        (
+            Event::Stolen { seat: 1, by: 3 },
+            json!({"type": "stolen", "seat": 1, "by": 3}),
+        ),
+        (Event::TimeUp, json!({"type": "time_up"})),
         (
             Event::MarkersRemoved { ids: vec![6, 7] },
             json!({"type": "markers_removed", "ids": [6, 7]}),
@@ -100,7 +128,13 @@ fn samples() -> Vec<(Event, Value)> {
             bonus(BonusReason::Trapped),
             json!({"type": "bonus", "seat": 0, "reason": "trapped"}),
         ),
-        (Event::Won { seat: 3 }, json!({"type": "won", "seat": 3})),
+        (
+            Event::Won {
+                seat: 3,
+                seats: vec![3, 1],
+            },
+            json!({"type": "won", "seat": 3, "seats": [3, 1]}),
+        ),
     ]
 }
 
@@ -156,7 +190,7 @@ fn events_match_protocol_ts() {
         .iter()
         .map(|(_, v)| (v["type"].as_str().unwrap().to_string(), keys(v)))
         .collect();
-    assert_eq!(in_rust.len(), 14);
+    assert_eq!(in_rust.len(), 18);
     assert_eq!(in_rust, in_ts);
 }
 
@@ -181,18 +215,22 @@ fn view_has_its_exact_json() {
             {"seat": 2, "placed": true, "tokens": [0, -1]}
         ],
         "markers": [
-            {"id": 0, "owner": 0, "cell": 5, "real": false},
-            {"id": 1, "owner": 0, "cell": 7, "real": false},
-            {"id": 2, "owner": 0, "cell": 11, "real": true},
-            {"id": 6, "owner": 2, "cell": 5, "real": null},
-            {"id": 7, "owner": 2, "cell": 7, "real": null},
-            {"id": 8, "owner": 2, "cell": 9, "real": null}
+            {"id": 0, "owner": 0, "cell": 5, "real": false, "kind": null},
+            {"id": 1, "owner": 0, "cell": 7, "real": false, "kind": null},
+            {"id": 2, "owner": 0, "cell": 11, "real": true, "kind": "home"},
+            {"id": 6, "owner": 2, "cell": 5, "real": null, "kind": null},
+            {"id": 7, "owner": 2, "cell": 7, "real": null, "kind": null},
+            {"id": 8, "owner": 2, "cell": 9, "real": null, "kind": null}
         ],
         "turn": 0,
         "dice": [2, 6],
         "legal": [{"token": 0, "die": 0}, {"token": 0, "die": 1}, {"token": 1, "die": 1}],
         "rolls_used": 1,
-        "ranking": []
+        "ranking": [],
+        "options": {"length": "normal", "teams": false, "traps": "classic"},
+        "winners": [],
+        "frozen": [],
+        "rolls_total": 1
     });
     assert_eq!(value, expected);
     assert_eq!(serde_json::from_value::<GameView>(expected).unwrap(), view);
@@ -204,6 +242,7 @@ fn view_has_its_exact_json() {
         ("SeatView", &value["seats"][0]),
         ("MarkerView", &value["markers"][0]),
         ("Move", &value["legal"][0]),
+        ("Options", &value["options"]),
     ] {
         assert_eq!(keys(part), ts_interface(&source, name), "{name}");
     }
@@ -228,10 +267,35 @@ fn dice_are_null_outside_moving_and_names_are_snake_case() {
         BadDice,
         IllegalMove,
         UnknownSeat,
+        BadOptions,
     ];
     let source = protocol();
     for error in errors {
         let code = serde_json::to_value(error).unwrap();
         assert!(source.contains(&format!("'{}'", code.as_str().unwrap())));
     }
+}
+
+#[test]
+fn option_and_trap_names_match_protocol_ts() {
+    let options = Options {
+        length: Length::Blitz,
+        teams: true,
+        traps: Traps::Mixed,
+    };
+    assert_eq!(
+        json!(options),
+        json!({"length": "blitz", "teams": true, "traps": "mixed"})
+    );
+    let kinds = json!([
+        TrapKind::Home,
+        TrapKind::Freeze,
+        TrapKind::Swap,
+        TrapKind::Steal
+    ]);
+    assert_eq!(kinds, json!(["home", "freeze", "swap", "steal"]));
+    let source = protocol();
+    assert!(source.contains("type TrapKind = 'home' | 'freeze' | 'swap' | 'steal';"));
+    assert!(source.contains("length: 'normal' | 'blitz'"));
+    assert!(source.contains("traps: 'classic' | 'mixed'"));
 }

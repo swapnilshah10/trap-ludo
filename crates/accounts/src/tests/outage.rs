@@ -207,7 +207,7 @@ async fn the_schema_is_created_once() {
         accounts.shutdown().await;
     }
     site.wait_for("games", 5).await;
-    assert_eq!(site.count("schema_version").await, 1);
+    assert_eq!(site.count("schema_version").await, 2);
     site.done().await;
 }
 

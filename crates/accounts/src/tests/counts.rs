@@ -1,57 +1,39 @@
-use engine::{BonusReason, Event, Game, Layout, Phase, SlideKind};
+use engine::{BonusReason, Event, SlideKind, TrapKind};
+
+use super::play::{every_kind_of_game, play};
 
 use crate::counts::count;
-
-/// Small and repeatable, good enough to play games.
-struct Dice(u64);
-
-impl Dice {
-    fn next(&mut self, below: u64) -> usize {
-        self.0 = self
-            .0
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        ((self.0 >> 33) % below) as usize
-    }
-}
 
 #[test]
 fn real_games_add_up() {
     let mut seen_trap = 0;
-    for seed in 0..60 {
-        let mut dice = Dice(seed);
+    let mut seen_swap = 0;
+    for (seed, options) in every_kind_of_game(40) {
+        let played = play(seed, options);
         let seats = [0, 1, 2, 3];
-        let layout = Layout::standard();
-        let mut game = Game::new(&seats, 0, layout.clone());
-        let mut log = Vec::new();
-        for seat in seats {
-            let first = dice.next(layout.placeable.len() as u64 - 2);
-            let cells = [0, 1, 2].map(|i| layout.placeable[first + i]);
-            log.extend(game.place(seat, cells, dice.next(3) as u8).unwrap());
-        }
-        while game.phase() != Phase::Over {
-            let seat = game.turn();
-            log.extend(match game.phase() {
-                Phase::Rolling => {
-                    let roll = [dice.next(6) as u8 + 1, dice.next(6) as u8 + 1];
-                    game.roll(seat, roll).unwrap()
-                }
-                _ => {
-                    let moves = game.legal_moves();
-                    game.play(seat, moves[dice.next(moves.len() as u64)])
-                        .unwrap()
-                }
-            });
-        }
-        let view = game.view(None);
+        let log: Vec<Event> = played
+            .record
+            .events
+            .iter()
+            .map(|e| e.event.clone())
+            .collect();
+        let view = played.end.view(None);
         let all: Vec<_> = seats.iter().map(|&s| count(s, log.iter())).collect();
         for (seat, c) in view.seats.iter().zip(&all) {
             let sum: i16 = seat.tokens.iter().map(|&t| i16::from(t)).sum();
-            assert_eq!(c.progress(), sum, "seed {seed} seat {}", seat.seat);
+            assert_eq!(
+                c.progress(),
+                sum,
+                "seed {seed} {options:?} seat {}",
+                seat.seat
+            );
         }
         let events = |f: fn(&Event) -> bool| log.iter().filter(|e| f(e)).count() as i32;
         let trapped = events(|e| matches!(e, Event::Trapped { .. }));
         seen_trap += trapped;
+        seen_swap += events(|e| matches!(e, Event::Swapped { .. }));
+        let by_owner = all.iter().flat_map(|c| c.trapped_by).sum::<i32>();
+        assert_eq!(by_owner, trapped);
         assert_eq!(all.iter().map(|c| c.traps_landed).sum::<i32>(), trapped);
         let captured = events(|e| matches!(e, Event::Captured { .. }));
         assert_eq!(all.iter().map(|c| c.captures).sum::<i32>(), captured);
@@ -62,9 +44,8 @@ fn real_games_add_up() {
         assert_eq!(all.iter().map(|c| c.bonus_rolls).sum::<i32>(), bonus);
         let slid = events(|e| matches!(e, Event::Slid { .. }));
         assert_eq!(all.iter().map(|c| c.snakes + c.ladders).sum::<i32>(), slid);
-        assert_eq!(all[usize::from(game.view(None).ranking[0])].progress(), 112);
     }
-    assert!(seen_trap > 20);
+    assert!(seen_trap > 100 && seen_swap > 10, "{seen_trap} {seen_swap}");
 }
 
 #[test]
@@ -87,6 +68,7 @@ fn one_landing_counts_once() {
         token: 0,
         cell: 7,
         owner,
+        kind: TrapKind::Home,
     };
     let gone = Event::MarkersRemoved { ids: vec![1] };
 

@@ -3,17 +3,55 @@
 use crate::{Cell, Layout, Progress, SIDE_LEN, Seat, SlideKind, TRACK_LEN};
 
 /// Last progress on the shared track. After it comes the home column.
-const LAST_TRACK: Progress = 50;
+pub(crate) const LAST_TRACK: Progress = 50;
 
-/// Per-side offsets from docs/RULES.md. Every side is the same.
-const LADDERS: [(Cell, Cell); 1] = [(2, 9)];
-const SNAKES: [(Cell, Cell); 1] = [(12, 5)];
 const SAFE: [Cell; 2] = [0, 8];
-const PLACEABLE: [Cell; 4] = [5, 7, 9, 11];
+
+/// One side of a board, as offsets from its start. Every side is the same.
+struct Side {
+    /// (bottom, top)
+    ladder: (Cell, Cell),
+    /// (head, tail)
+    snake: (Cell, Cell),
+    placeable: [Cell; 4],
+}
+
+const fn side(ladder: (Cell, Cell), snake: (Cell, Cell), placeable: [Cell; 4]) -> Side {
+    Side {
+        ladder,
+        snake,
+        placeable,
+    }
+}
+
+/// The board of docs/RULES.md.
+const STANDARD: Side = side((2, 9), (12, 5), [5, 7, 9, 11]);
+
+/// Boards of the daily run. Day n uses entry `n % 6`, so any change here
+/// changes the board of runs that are in progress. Each ladder and snake was
+/// checked against the curves of web/src/board/links.ts: they do not cross
+/// each other or a neighbour, and keep clear of the yards and other cells.
+const DAILY: [Side; 6] = [
+    STANDARD,
+    side((3, 7), (10, 1), [1, 5, 7, 11]),
+    side((1, 7), (12, 5), [4, 5, 7, 10]),
+    side((1, 9), (7, 3), [3, 5, 9, 11]),
+    side((2, 10), (12, 6), [4, 6, 10, 11]),
+    side((1, 10), (12, 7), [3, 5, 7, 10]),
+];
 
 impl Layout {
     /// The v1 board of docs/RULES.md.
     pub fn standard() -> Self {
+        Self::from_side(&STANDARD)
+    }
+
+    /// The board of a daily run.
+    pub(crate) fn daily(number: u32) -> Self {
+        Self::from_side(&DAILY[number as usize % DAILY.len()])
+    }
+
+    fn from_side(side: &Side) -> Self {
         fn every_side<T: Copy, U>(offsets: &[T], at: impl Fn(T, Cell) -> U) -> Vec<U> {
             (0..TRACK_LEN / SIDE_LEN)
                 .flat_map(|side| offsets.iter().map(move |&o| (o, side * SIDE_LEN)))
@@ -23,10 +61,10 @@ impl Layout {
         let pair = |(from, to): (Cell, Cell), start| (from + start, to + start);
         let single = |offset: Cell, start| offset + start;
         Layout {
-            ladders: every_side(&LADDERS, pair),
-            snakes: every_side(&SNAKES, pair),
+            ladders: every_side(&[side.ladder], pair),
+            snakes: every_side(&[side.snake], pair),
             safe: every_side(&SAFE, single),
-            placeable: every_side(&PLACEABLE, single),
+            placeable: every_side(&side.placeable, single),
         }
     }
 
@@ -68,4 +106,12 @@ pub fn cell_of(seat: Seat, progress: Progress) -> Option<Cell> {
         let cell = SIDE_LEN as u16 * seat as u16 + progress as u16;
         (cell % TRACK_LEN as u16) as Cell
     })
+}
+
+/// Progress of a seat's token on a track cell, or `None` on the one cell that
+/// the seat never visits.
+pub fn progress_at(seat: Seat, cell: Cell) -> Option<Progress> {
+    let start = SIDE_LEN as i16 * seat as i16;
+    let progress = (cell as i16 - start).rem_euclid(TRACK_LEN as i16) as Progress;
+    (progress <= LAST_TRACK).then_some(progress)
 }

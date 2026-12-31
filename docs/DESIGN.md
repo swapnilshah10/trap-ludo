@@ -34,3 +34,27 @@ The trap scene is the hero moment: the board dims, jaws snap open, the trap's ow
 **Mobile first:** 360x640 portrait without scrolling during play, then landscape and desktop. Touch targets at least 44 px, safe-area insets, `dvh`.
 
 **Copy:** plain, short, a little cheeky, no regional references. The tutorial rival is called Milo.
+
+## Dark theme
+The same toy table with the evening lamp on: deep blue, calm, never pure black, no neon and no glow. The toys keep their colours and are the brightest things in the room.
+
+- Setting: **Auto** (follows the phone, the default), **Light**, **Dark**. It applies at once, without a reload or a flash of the other theme at start, and is remembered. `data-theme="light|dark"` on `<html>` always holds the theme in use, and `color-scheme` and the browser bar colour follow it.
+- Colours by role, not by look. A component never asks which theme is on and has no fixed colour, except for the characters and other art that looks the same in both themes.
+
+| Role | Light | Dark |
+|---|---|---|
+| `--bg` page | `#eaf1fa` | `#12172b` |
+| `--surface` cards, board, buttons | `#ffffff` | `#1c2340` |
+| `--raised` track cells, fields, dialogs on a card | `#edf1f9` | `#28315a` |
+| `--text` | `#1d2545` | `#eef2ff` |
+| `--quiet` | `#56607f` | `#a9b4d6` |
+| `--action` with white text | `#5b45e0` | `#6a55ea` |
+| `--link` and focus ring | `#4231b0` | `#b3a8ff` |
+| seats 0-3, large areas and marks | as now | `#ff6a58` `#2cc48c` `#ffc145` `#5c98ff` |
+
+- `--ink` stays the dark ink used inside art and on bright colours in both themes; text uses `--text`.
+- In the dark, surfaces show depth by being lighter, plus a darker solid lower edge. Soft wide shadows nearly vanish.
+- Yards are dark tints of the seat colours. Characters keep their colours and get a thin light rim where they would melt into the background, such as the frog, the bunny and dark noses, flag poles and outlines.
+- White dice stay white, slightly dimmed. Home column and start cells stay clearly coloured.
+- The share picture always uses the light look.
+- Contrast in both themes: text 4.5:1, icons, borders of fields and board marks that carry meaning 3:1.

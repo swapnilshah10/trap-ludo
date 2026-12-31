@@ -14,7 +14,7 @@ use sqlx::{
 use tokio::{sync::OnceCell, time::Instant};
 
 /// In order. Never change one that has been deployed: add the next.
-const MIGRATIONS: &[&str] = &[include_str!("schema.sql")];
+pub const MIGRATIONS: &[&str] = &[include_str!("schema.sql"), include_str!("schema2.sql")];
 /// Any fixed number: only one process migrates at a time.
 const MIGRATION_LOCK: i64 = 0x7472_6170_6c75_646f;
 

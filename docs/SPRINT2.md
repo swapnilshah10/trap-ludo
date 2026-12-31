@@ -14,6 +14,7 @@ The wire types are in `web/src/net/protocol.ts` and `web/src/account/api-types.t
 - Seats 0 and 2 play against 1 and 3. Partners do not capture each other, do not trigger each other's flags, and see which of each other's flags is real, during placement too.
 - The first team with 3 tokens home wins. A player with both tokens home is skipped. In blitz, the team totals count.
 - Both partners win and lose together, in stats too. An empty seat is filled with a bot.
+- The first friend who joins becomes the host's partner. In the lobby the host can swap seats, and anyone can move to an open seat.
 
 ## Trap types (`mixed`)
 Each player chooses the type of the real trap when placing. The type is secret until it fires.

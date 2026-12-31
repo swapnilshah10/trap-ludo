@@ -1,6 +1,10 @@
+mod blitz;
+mod daily;
 mod json_shape;
 mod random_play;
 mod rules;
+mod teams;
+mod traps;
 
 use crate::game::Marker;
 use crate::*;
@@ -16,6 +20,29 @@ fn game(players: u8, first: Seat) -> Game {
     }
     g
 }
+
+/// Like [`game`], with options.
+fn game_with(players: u8, first: Seat, options: Options) -> Game {
+    let mut g = game(players, first);
+    g.options = options;
+    g
+}
+
+const MIXED: Options = Options {
+    length: Length::Normal,
+    teams: false,
+    traps: Traps::Mixed,
+};
+const BLITZ: Options = Options {
+    length: Length::Blitz,
+    teams: false,
+    traps: Traps::Classic,
+};
+const TEAMS: Options = Options {
+    length: Length::Normal,
+    teams: true,
+    traps: Traps::Classic,
+};
 
 fn set_tokens(g: &mut Game, seat: Seat, tokens: [Progress; 2]) {
     let p = g.players.iter_mut().find(|p| p.seat == seat).unwrap();
@@ -34,9 +61,17 @@ fn set_markers(g: &mut Game, owner: Seat, markers: &[(Cell, bool)]) {
             owner,
             cell,
             real,
+            kind: TrapKind::Home,
         });
     }
     g.markers.sort_by_key(|m| m.id);
+}
+
+/// One real marker of the given kind, as the first marker of its owner.
+fn set_trap(g: &mut Game, owner: Seat, cell: Cell, kind: TrapKind) {
+    set_markers(g, owner, &[(cell, true)]);
+    let m = g.markers.iter_mut().find(|m| m.owner == owner).unwrap();
+    m.kind = kind;
 }
 
 fn mv(token: u8, die: u8) -> Move {

@@ -1,5 +1,5 @@
 use axum::http::StatusCode;
-use engine::Event;
+use engine::{Event, TrapKind};
 use serde_json::{Value, json};
 
 use super::site::{Site, bot, events, game, human};
@@ -38,8 +38,12 @@ async fn a_game_is_stored_with_all_details() {
             token: 0,
             cell: 5,
             owner: 2,
+            kind: TrapKind::Home,
         },
-        Event::Won { seat: 2 },
+        Event::Won {
+            seat: 2,
+            seats: vec![2],
+        },
     ]);
     site.play(g).await;
     let row: Value = sqlx::query_scalar("SELECT to_jsonb(g) FROM games g")
@@ -54,7 +58,7 @@ async fn a_game_is_stored_with_all_details() {
     );
     assert_eq!(
         row["markers"][0],
-        json!({"seat": 0, "cells": [5, 7, 9], "real": 1})
+        json!({"seat": 0, "cells": [5, 7, 9], "real": 1, "kind": "home"})
     );
     assert_eq!(
         row["events"][0],

@@ -127,6 +127,7 @@ pub async fn sign_in(conn: &mut PgConnection, new: NewSignIn<'_>) -> Result<(Use
     if !linked {
         link_guest(&mut tx, &new.new_guest.hash(), user.id).await?;
     }
+    crate::daily::move_to_user(&mut tx, user.id).await?;
     sqlx::query(
         "INSERT INTO sessions (token_hash, user_id, expires_at)
          VALUES ($1, $2, now() + make_interval(days => $3))",
@@ -178,6 +179,8 @@ pub async fn delete_user(conn: &mut PgConnection, user: i64) -> Result<(), Error
     for sql in [
         "DELETE FROM sessions WHERE user_id = $1",
         "UPDATE guests SET forgotten = true WHERE user_id = $1",
+        // Normally already moved to the account at sign-in.
+        "DELETE FROM daily_runs d USING guests g WHERE g.id = d.guest_id AND g.user_id = $1",
         "DELETE FROM track_events t USING guests g WHERE g.id = t.guest_id AND g.user_id = $1",
     ] {
         sqlx::query(sql).bind(user).execute(&mut *tx).await?;
@@ -187,7 +190,7 @@ pub async fn delete_user(conn: &mut PgConnection, user: i64) -> Result<(), Error
         .bind(NAME_WHEN_DELETED)
         .execute(&mut *tx)
         .await?;
-    // Also sets guests.user_id to NULL.
+    // Also deletes the daily runs and sets guests.user_id to NULL.
     sqlx::query("DELETE FROM users WHERE id = $1")
         .bind(user)
         .execute(&mut *tx)

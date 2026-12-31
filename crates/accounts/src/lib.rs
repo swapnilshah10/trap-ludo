@@ -8,10 +8,13 @@ mod api;
 mod config;
 mod cookies;
 mod counts;
+mod daily;
 mod db;
+mod fakes;
 mod google;
 mod limit;
 mod people;
+mod rivals;
 mod save;
 mod stats;
 mod text;
@@ -31,7 +34,7 @@ use std::{
 
 use axum::Router;
 use axum::http::HeaderMap;
-use engine::{Cell, Event, Seat};
+use engine::{Cell, Event, Options, Seat, TrapKind};
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Notify, mpsc, oneshot, watch};
 
@@ -39,6 +42,8 @@ use config::Config;
 use cookies::Jar;
 use db::Db;
 use writer::Job;
+
+pub use daily::{DailyRun, DailyStatus, daily_number, daily_resets_at};
 
 /// How long `shutdown` waits. Waking the database takes about 3 seconds, and the
 /// server stops waiting after 5, so this must be shorter to log what is lost.
@@ -92,11 +97,16 @@ pub struct GameRecord {
     /// False when every human left before the end.
     pub finished: bool,
     pub players: Vec<PlayerRecord>,
-    /// Seat, its three cells, and the index of the real trap.
-    pub markers: Vec<(Seat, [Cell; 3], u8)>,
+    pub options: Options,
+    /// Seat, its three cells, the index of the real trap, and its kind.
+    pub markers: Vec<(Seat, [Cell; 3], u8, TrapKind)>,
+    /// All events of the engine in order, `TimeUp` too: the game is played
+    /// again from them to count what the players could have done.
     pub events: Vec<TimedEvent>,
     /// Best first. Empty when not finished.
     pub ranking: Vec<Seat>,
+    /// Both partners in teams. Empty when not finished.
+    pub winners: Vec<Seat>,
 }
 
 /// Cheap to clone. The default has no database: guests only, nothing saved.
@@ -113,6 +123,8 @@ struct Inner {
     jobs: Option<mpsc::Sender<Job>>,
     /// Games in the queue, with the one being saved.
     waiting: AtomicUsize,
+    /// Finished daily runs that are not stored yet.
+    daily_waiting: Mutex<Vec<Arc<DailyRun>>>,
     tracks: Mutex<Vec<save::Track>>,
     /// Another request just used the database, or many tracking rows wait.
     db_awake: Notify,
@@ -128,6 +140,7 @@ impl Inner {
             limits: limit::Limits::default(),
             jobs,
             waiting: AtomicUsize::new(0),
+            daily_waiting: Mutex::default(),
             tracks: Mutex::default(),
             db_awake: Notify::new(),
             stopping: watch::Sender::new(false),
@@ -206,6 +219,18 @@ impl Accounts {
                 writer::log_dropped(&item, "queue is full");
             }
         }
+    }
+
+    /// Has this person already finished the board `number`? Waits up to about
+    /// 6 seconds for a sleeping database, and answers `Unknown` after that.
+    pub async fn daily_status(&self, who: &Identity, number: u32) -> DailyStatus {
+        daily::status(&self.inner, who, number).await
+    }
+
+    /// Returns at once. A person's first finished run of a board is kept, and
+    /// later ones are ignored. Call it only for finished runs.
+    pub fn save_daily(&self, run: DailyRun) {
+        daily::queue(&self.inner, run);
     }
 
     /// Waits a few seconds at most for queued games to be saved.

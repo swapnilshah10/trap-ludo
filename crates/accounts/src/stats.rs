@@ -36,6 +36,7 @@ pub struct Stats {
     times_captured: i64,
     snakes: i64,
     ladders: i64,
+    fakes_believed: i64,
     play_seconds: i64,
     fastest_win_seconds: Option<i32>,
 }
@@ -61,43 +62,48 @@ struct Totals {
     times_captured: i64,
     snakes: i64,
     ladders: i64,
+    fakes_believed: i64,
     play_seconds: i64,
     fastest_win: Option<i32>,
 }
 
 /// $1 is the user, $2 the guest; one of them is NULL and matches nothing.
+/// `is_winner` is NULL in rows of version 1. The partner in a team is not a rival, so
+/// the level of a partner bot does not matter.
 /// `losses_after` numbers the runs of wins: all wins between two losses have
 /// the same number, and the newest run has 0.
 const TOTALS: &str = "
 WITH mine AS (
-    SELECT DISTINCT ON (p.game_id) p.*, g.ended_at, g.seconds,
-           coalesce(p.place = 1, false) AND NOT p.left_early AS won
+    SELECT DISTINCT ON (p.game_id) p.*, g.ended_at, g.seconds, g.teams,
+           coalesce(p.is_winner, p.place = 1, false) AND NOT p.left_early AS victory
     FROM game_players p JOIN games g ON g.id = p.game_id
     WHERE (p.user_id = $1 OR p.guest_id = $2) AND g.finished
     ORDER BY p.game_id, p.seat
 ), others AS (
     SELECT o.game_id, bool_or(o.bot IS NULL) AS people,
-           CASE WHEN count(*) = count(o.bot) AND min(o.bot) = max(o.bot) THEN min(o.bot) END AS level
-    FROM mine m JOIN game_players o ON o.game_id = m.game_id
+           CASE WHEN count(*) = count(o.bot) AND min(o.bot) FILTER (WHERE rival)
+                     = max(o.bot) FILTER (WHERE rival) THEN min(o.bot) FILTER (WHERE rival) END AS level
+    FROM mine m JOIN game_players o ON o.game_id = m.game_id,
+         LATERAL (SELECT NOT (m.teams AND (m.seat + o.seat) % 2 = 0) AS rival) r
     WHERE (o.user_id = $1 OR o.guest_id = $2) IS NOT TRUE
     GROUP BY o.game_id
 ), runs AS (
-    SELECT losses_after, count(*) FILTER (WHERE won) AS wins
-    FROM (SELECT won, count(*) FILTER (WHERE NOT won)
+    SELECT losses_after, count(*) FILTER (WHERE victory) AS wins
+    FROM (SELECT victory, count(*) FILTER (WHERE NOT victory)
                       OVER (ORDER BY ended_at DESC, game_id DESC) AS losses_after
           FROM mine) r
     GROUP BY losses_after
 )
 SELECT count(*) AS games,
-       count(*) FILTER (WHERE won) AS wins,
+       count(*) FILTER (WHERE victory) AS wins,
        count(*) FILTER (WHERE people) AS people_games,
-       count(*) FILTER (WHERE people AND won) AS people_wins,
+       count(*) FILTER (WHERE people AND victory) AS people_wins,
        count(*) FILTER (WHERE level = 'easy') AS easy_games,
-       count(*) FILTER (WHERE level = 'easy' AND won) AS easy_wins,
+       count(*) FILTER (WHERE level = 'easy' AND victory) AS easy_wins,
        count(*) FILTER (WHERE level = 'medium') AS medium_games,
-       count(*) FILTER (WHERE level = 'medium' AND won) AS medium_wins,
+       count(*) FILTER (WHERE level = 'medium' AND victory) AS medium_wins,
        count(*) FILTER (WHERE level = 'hard') AS hard_games,
-       count(*) FILTER (WHERE level = 'hard' AND won) AS hard_wins,
+       count(*) FILTER (WHERE level = 'hard' AND victory) AS hard_wins,
        coalesce((SELECT wins FROM runs WHERE losses_after = 0), 0) AS current_streak,
        coalesce((SELECT max(wins) FROM runs), 0) AS best_streak,
        coalesce(sum(traps_landed), 0) AS traps_landed,
@@ -107,8 +113,9 @@ SELECT count(*) AS games,
        coalesce(sum(times_captured), 0) AS times_captured,
        coalesce(sum(snakes), 0) AS snakes,
        coalesce(sum(ladders), 0) AS ladders,
+       coalesce(sum(fakes_believed), 0) AS fakes_believed,
        coalesce(sum(seconds), 0) AS play_seconds,
-       min(seconds) FILTER (WHERE won) AS fastest_win
+       min(seconds) FILTER (WHERE victory) AS fastest_win
 FROM mine LEFT JOIN others USING (game_id)";
 
 pub async fn stats(conn: &mut PgConnection, person: Person) -> Result<Stats, Error> {
@@ -135,6 +142,7 @@ pub async fn stats(conn: &mut PgConnection, person: Person) -> Result<Stats, Err
         times_captured: t.times_captured,
         snakes: t.snakes,
         ladders: t.ladders,
+        fakes_believed: t.fakes_believed,
         play_seconds: t.play_seconds,
         fastest_win_seconds: t.fastest_win,
     })
@@ -178,7 +186,7 @@ struct SeatRow {
     name: String,
     bot: Option<String>,
     place: Option<i16>,
-    left_early: bool,
+    won: bool,
     traps_landed: i32,
     times_trapped: i32,
     captures: i32,
@@ -199,7 +207,8 @@ pub async fn history(
              ORDER BY game_id DESC LIMIT $4
          )
          SELECT p.game_id, g.ended_at, g.seconds, g.finished, p.seat, p.name, p.bot, p.place,
-                p.left_early, p.traps_landed, p.times_trapped, p.captures,
+                coalesce(p.is_winner, p.place = 1, false) AND NOT p.left_early AS won,
+                p.traps_landed, p.times_trapped, p.captures,
                 (p.user_id = $1 OR p.guest_id = $2) IS TRUE AS you
          FROM page JOIN games g ON g.id = page.game_id JOIN game_players p ON p.game_id = g.id
          ORDER BY p.game_id DESC, p.seat",
@@ -226,7 +235,7 @@ pub async fn history(
             ended_at: iso(me.ended_at),
             seconds: me.seconds,
             finished: me.finished,
-            won: me.finished && me.place == Some(1) && !me.left_early,
+            won: me.finished && me.won,
             traps_landed: me.traps_landed,
             times_trapped: me.times_trapped,
             captures: me.captures,

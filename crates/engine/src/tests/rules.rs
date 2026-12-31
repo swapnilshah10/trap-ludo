@@ -395,7 +395,8 @@ fn a_snake_can_carry_a_token_onto_a_real_trap() {
                 seat: 0,
                 token: 0,
                 cell: 5,
-                owner: 2
+                owner: 2,
+                kind: TrapKind::Home
             },
             Event::MarkersRemoved { ids: vec![6, 7] },
             Event::Bonus {
@@ -453,7 +454,8 @@ fn real_trap_sends_the_token_to_the_yard_without_a_capture() {
                 seat: 0,
                 token: 0,
                 cell: 5,
-                owner: 1
+                owner: 1,
+                kind: TrapKind::Home
             },
             Event::MarkersRemoved {
                 ids: vec![3, 4, 5, 6]
@@ -488,7 +490,8 @@ fn two_real_traps_on_one_cell_clear_both_owners() {
             seat: 0,
             token: 0,
             cell: 5,
-            owner: 1
+            owner: 1,
+            kind: TrapKind::Home
         }
     );
     assert_eq!(
@@ -497,7 +500,8 @@ fn two_real_traps_on_one_cell_clear_both_owners() {
             seat: 0,
             token: 0,
             cell: 5,
-            owner: 2
+            owner: 2,
+            kind: TrapKind::Home
         }
     );
     assert_eq!(
@@ -707,7 +711,10 @@ fn both_tokens_home_wins_and_ranks_by_progress() {
         events[1..],
         [
             Event::ReachedHome { seat: 0, token: 1 },
-            Event::Won { seat: 0 }
+            Event::Won {
+                seat: 0,
+                seats: vec![0]
+            }
         ]
     );
     let v = g.view(None);

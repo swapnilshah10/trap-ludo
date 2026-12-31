@@ -1,6 +1,9 @@
 //! Routes under /api. Contract: web/src/account/api-types.ts.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
 use axum::{
     Json, Router,
@@ -20,10 +23,12 @@ use sqlx::{Postgres, pool::PoolConnection};
 use crate::{
     Inner,
     cookies::{Hash, Token},
+    daily::{self, Daily},
     db,
     google::{Reject, clean_picture},
     limit::Cost,
-    people::{self, NewSignIn, User},
+    people::{self, NewSignIn, Person, User},
+    rivals::{self, Rival},
     save::{Track, today},
     stats::{self, HistoryPage, Stats, iso},
     text::clean_name,
@@ -96,6 +101,8 @@ pub fn router(inner: Arc<Inner>) -> Router {
         .route("/api/me", get(me).patch(rename).delete(delete_me))
         .route("/api/me/stats", get(my_stats))
         .route("/api/me/games", get(my_games))
+        .route("/api/me/rivals", get(my_rivals))
+        .route("/api/daily", get(daily_board))
         .route("/api/auth/google", post(sign_in))
         .route("/api/auth/logout", post(log_out))
         .route("/api/track", post(track))
@@ -335,6 +342,35 @@ async fn my_games(
     Ok(Json(games))
 }
 
+async fn my_rivals(State(inner): App, headers: HeaderMap) -> Result<Json<Vec<Rival>>, ApiError> {
+    let (session, guest) = hashes(&inner, &headers);
+    if session.is_none() && guest.is_none() {
+        return Ok(Json(Vec::new()));
+    }
+    let mut conn = inner.conn().await?;
+    let person = people::find_person(&mut conn, session, guest).await?;
+    Ok(Json(rivals::rivals(&mut conn, person).await?))
+}
+
+/// Also works without a database: the board exists, but nobody has a result.
+async fn daily_board(State(inner): App, headers: HeaderMap) -> Result<Json<Daily>, ApiError> {
+    let now = SystemTime::now();
+    if inner.db.is_none() {
+        return Ok(Json(daily::empty(now)));
+    }
+    let (session, guest) = hashes(&inner, &headers);
+    let mut conn = inner.conn().await?;
+    if !daily::saved(&inner, session, guest).await {
+        return Err(ApiError::Unavailable);
+    }
+    let person = if session.is_none() && guest.is_none() {
+        Person::default()
+    } else {
+        people::find_person(&mut conn, session, guest).await?
+    };
+    Ok(Json(daily::board(&mut conn, person, now).await?))
+}
+
 #[derive(Deserialize)]
 struct TrackBody {
     events: Vec<TrackEvent>,
@@ -347,7 +383,7 @@ struct TrackEvent {
 }
 
 /// Same list as TRACK_NAMES in the contract.
-const TRACK_NAMES: [&str; 14] = [
+const TRACK_NAMES: [&str; 21] = [
     "visit",
     "tutorial_start",
     "tutorial_step",
@@ -362,6 +398,13 @@ const TRACK_NAMES: [&str; 14] = [
     "game_leave",
     "rematch_tap",
     "sign_in_tap",
+    "share_card",
+    "daily_start",
+    "daily_finish",
+    "install_shown",
+    "install_done",
+    "offline_game_start",
+    "language",
 ];
 
 /// Only keeps the rows in memory: a visit alone must not wake the database.

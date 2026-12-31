@@ -1,6 +1,6 @@
 //! What happened to one seat, counted from the events of a game.
 
-use engine::{Event, Progress, Seat, SlideKind, YARD};
+use engine::{Event, Progress, Seat, SlideKind, TrapKind, YARD};
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Counts {
@@ -18,6 +18,8 @@ pub struct Counts {
     pub snakes: i32,
     pub ladders: i32,
     pub bonus_rolls: i32,
+    /// How often the trap of each seat caught this one.
+    pub trapped_by: [i32; 4],
     tokens: [Progress; 2],
 }
 
@@ -46,6 +48,7 @@ pub fn count<'a>(me: Seat, events: impl Iterator<Item = &'a Event>) -> Counts {
         snakes: 0,
         ladders: 0,
         bonus_rolls: 0,
+        trapped_by: [0; 4],
         tokens: [0, YARD],
     };
     // One landing can give several of these in a row: fakes first, then traps.
@@ -75,13 +78,39 @@ pub fn count<'a>(me: Seat, events: impl Iterator<Item = &'a Event>) -> Counts {
             }
             Event::Bluffed { seat, .. } if seat == me && !after_fake => c.fakes += 1,
             Event::Trapped {
-                seat, token, owner, ..
+                seat,
+                token,
+                owner,
+                kind,
+                ..
             } => {
                 c.traps_landed += i32::from(owner == me);
+                if seat == me
+                    && let Some(n) = c.trapped_by.get_mut(usize::from(owner))
+                {
+                    *n += 1;
+                }
                 if seat == me && !after_trap {
                     c.times_trapped += 1;
                     c.fakes -= i32::from(after_fake);
-                    c.set_token(token, YARD);
+                    if kind == TrapKind::Home {
+                        c.set_token(token, YARD);
+                    }
+                }
+            }
+            Event::Swapped {
+                seat,
+                token,
+                to,
+                owner,
+                owner_token,
+                owner_to,
+                ..
+            } => {
+                if seat == me {
+                    c.set_token(token, to);
+                } else if owner == me {
+                    c.set_token(owner_token, owner_to);
                 }
             }
             Event::Captured {

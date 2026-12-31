@@ -12,7 +12,7 @@ use axum::{
     body::{Body, to_bytes},
     http::{HeaderMap, Request, StatusCode, header},
 };
-use engine::{Event, Seat};
+use engine::{Event, Options, Seat, TrapKind};
 use serde_json::{Value, json};
 use sqlx::{Connection, PgConnection, PgPool, postgres::PgPoolOptions};
 use tower::ServiceExt;
@@ -149,6 +149,14 @@ impl Site {
         all
     }
 
+    /// A site on a database that is prepared first.
+    pub async fn start_on(sql: &str) -> Option<Self> {
+        let mut site = Self::start_at(|_| "postgresql://u:p@127.0.0.1:1/none".into()).await?;
+        sqlx::raw_sql(sql).execute(&site.db).await.unwrap();
+        site.accounts = Accounts::start(config(&site.db_url, &site.google));
+        Some(site)
+    }
+
     pub async fn done(self) {
         self.accounts.shutdown().await;
         self.db.close().await;
@@ -269,9 +277,20 @@ pub fn game(players: Vec<PlayerRecord>, ranking: &[Seat]) -> GameRecord {
         ended_at,
         finished: true,
         players,
-        markers: vec![(0, [5, 7, 9], 1), (2, [31, 33, 35], 0)],
-        events: events(&[Event::PlacementDone, Event::Won { seat: ranking[0] }]),
+        options: Options::default(),
+        markers: vec![
+            (0, [5, 7, 9], 1, TrapKind::Home),
+            (2, [31, 33, 35], 0, TrapKind::Home),
+        ],
+        events: events(&[
+            Event::PlacementDone,
+            Event::Won {
+                seat: ranking[0],
+                seats: ranking[..1].to_vec(),
+            },
+        ]),
         ranking: ranking.to_vec(),
+        winners: ranking[..1].to_vec(),
     }
 }
 

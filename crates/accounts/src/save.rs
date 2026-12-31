@@ -2,12 +2,13 @@
 
 use std::{collections::HashMap, time::SystemTime};
 
+use engine::{Length, Traps};
 use sqlx::{Connection, Error, PgConnection, types::Json};
 use time::{Date, OffsetDateTime};
 
 use crate::{
     GameMode, GameRecord, Identity, TimedEvent, cookies::Hash, counts::count,
-    people::NAME_WHEN_DELETED,
+    fakes::fakes_believed, people::NAME_WHEN_DELETED,
 };
 
 /// Tracking rows and unused guest records are kept this long.
@@ -30,9 +31,9 @@ pub struct Track {
 
 /// Whose seat it was, at the time of saving.
 #[derive(Clone, Copy, Default)]
-struct Owner {
-    user: Option<i64>,
-    guest: Option<i64>,
+pub struct Owner {
+    pub user: Option<i64>,
+    pub guest: Option<i64>,
     /// The account was deleted while the game was running.
     forgotten: bool,
 }
@@ -47,7 +48,9 @@ pub async fn save_game(conn: &mut PgConnection, item: &Queued) -> Result<(), Err
     let markers: Vec<_> = game
         .markers
         .iter()
-        .map(|(seat, cells, real)| serde_json::json!({"seat": seat, "cells": cells, "real": real}))
+        .map(|(seat, cells, real, kind)| {
+            serde_json::json!({"seat": seat, "cells": cells, "real": real, "kind": kind})
+        })
         .collect();
     let events: Vec<_> = game
         .events
@@ -56,8 +59,9 @@ pub async fn save_game(conn: &mut PgConnection, item: &Queued) -> Result<(), Err
         .collect();
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO games (save_key, mode, game_no, started_at, ended_at, seconds, finished,
-                            winner_seat, player_count, markers, events)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                            winner_seat, player_count, markers, events,
+                            length, teams, traps)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          ON CONFLICT (save_key) DO NOTHING RETURNING id",
     )
     .bind(item.key.as_slice())
@@ -71,11 +75,21 @@ pub async fn save_game(conn: &mut PgConnection, item: &Queued) -> Result<(), Err
     .bind(i16::try_from(game.players.len()).unwrap_or(i16::MAX))
     .bind(Json(markers))
     .bind(Json(events))
+    .bind(match game.options.length {
+        Length::Normal => "normal",
+        Length::Blitz => "blitz",
+    })
+    .bind(game.options.teams)
+    .bind(match game.options.traps {
+        Traps::Classic => "classic",
+        Traps::Mixed => "mixed",
+    })
     .fetch_optional(&mut *tx)
     .await?;
     // An earlier try was saved, but its answer got lost.
     let Some(id) = id else { return Ok(()) };
 
+    let believed = fakes_believed(game);
     for player in &game.players {
         let online_human = game.mode == GameMode::Online && player.bot.is_none();
         let owner = match &player.identity {
@@ -99,9 +113,10 @@ pub async fn save_game(conn: &mut PgConnection, item: &Queued) -> Result<(), Err
         sqlx::query(
             "INSERT INTO game_players (game_id, seat, name, bot, user_id, guest_id, place,
                  final_progress, rolls, sixes, traps_landed, times_trapped, fakes, captures,
-                 times_captured, snakes, ladders, bonus_rolls, autopilot_turns, left_early)
+                 times_captured, snakes, ladders, bonus_rolls, autopilot_turns, left_early,
+                 fakes_believed, is_winner, trapped_by)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-                     $17, $18, $19, $20)",
+                     $17, $18, $19, $20, $21, $22, $23)",
         )
         .bind(id)
         .bind(i16::from(player.seat))
@@ -123,6 +138,9 @@ pub async fn save_game(conn: &mut PgConnection, item: &Queued) -> Result<(), Err
         .bind(c.bonus_rolls)
         .bind(i32::try_from(player.autopilot_turns).unwrap_or(i32::MAX))
         .bind(player.left_early)
+        .bind(believed.get(usize::from(player.seat)).copied().unwrap_or(0))
+        .bind(game.finished && game.winners.contains(&player.seat))
+        .bind(c.trapped_by.as_slice())
         .execute(&mut *tx)
         .await?;
     }
@@ -142,7 +160,7 @@ fn winner(game: &GameRecord) -> Option<engine::Seat> {
 
 /// The session's account first, then the browser. The row locks make a
 /// sign-in or a deletion at the same moment wait, so no game is missed.
-async fn find_owner(tx: &mut PgConnection, identity: &Identity) -> Result<Owner, Error> {
+pub async fn find_owner(tx: &mut PgConnection, identity: &Identity) -> Result<Owner, Error> {
     if let Some(hash) = identity.session_hash {
         let user: Option<i64> = sqlx::query_scalar(
             "SELECT user_id FROM sessions WHERE token_hash = $1 AND expires_at > now()

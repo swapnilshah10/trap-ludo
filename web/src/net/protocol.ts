@@ -100,6 +100,9 @@ export type ClientMsg =
   | { type: 'join'; code: string; name: string }
   | { type: 'resume'; code: string; key: string } // after a reload or lost connection
   | { type: 'leave' }
+  // Lobby only. Swaps two seats, open and bot seats included. The host may swap any two,
+  // others only their own seat with an open one. Whoever moved gets a new `joined`.
+  | { type: 'swap_seats'; a: Seat; b: Seat }
   | { type: 'start' } // host only; open seats become medium bots
   // `seat` is needed in local mode, where one screen plays every human seat.
   // Online, the server ignores it and uses the sender's seat.
@@ -116,7 +119,7 @@ export type ErrorCode =
   | 'bad_message' | 'room_not_found' | 'room_full' | 'already_started' | 'not_host'
   | 'not_in_room' | 'rate_limited' | 'server_full' | 'bad_key'
   | 'wrong_phase' | 'not_your_turn' | 'already_placed' | 'bad_markers' | 'bad_dice'
-  | 'illegal_move' | 'unknown_seat' | 'bad_options' | 'already_played';
+  | 'illegal_move' | 'unknown_seat' | 'bad_options' | 'already_played' | 'daily_off';
 
 export type ServerMsg =
   // Reply to create, join and resume. Keep `key` in localStorage; it is the seat's secret.

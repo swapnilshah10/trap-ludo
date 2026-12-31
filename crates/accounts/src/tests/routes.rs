@@ -131,16 +131,18 @@ async fn track_names_match_the_contract() {
     let (_, list) = contract.split_once("TRACK_NAMES = [").unwrap();
     let (list, _) = list.split_once(']').unwrap();
     let names: Vec<_> = list.split('\'').skip(1).step_by(2).collect();
-    assert_eq!(names.len(), 14);
+    assert_eq!(names.len(), 21);
     let events: Vec<_> = names
         .iter()
         .map(|n| json!({"name": n, "value": "step-1"}))
         .collect();
     let mut b = Browser::new(without_database().router());
-    let (status, _) = b
-        .send("POST", "/api/track", &json!({"events": events}).to_string())
-        .await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
+    for events in events.chunks(20) {
+        let (status, _) = b
+            .send("POST", "/api/track", &json!({"events": events}).to_string())
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    }
 }
 
 #[tokio::test]

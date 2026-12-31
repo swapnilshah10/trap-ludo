@@ -11,7 +11,7 @@ use tokio::{
 };
 
 use crate::{
-    Inner,
+    DailyRun, Inner, daily,
     db::{self, Db},
     save::{self, Queued, Track},
 };
@@ -30,6 +30,7 @@ const MAX_FAILURES: u32 = 6;
 
 pub enum Job {
     Game(Box<Queued>),
+    Daily(Arc<DailyRun>),
     /// Answers when everything before it is done.
     Flush(oneshot::Sender<()>),
 }
@@ -47,7 +48,12 @@ pub async fn run(inner: Arc<Inner>, mut jobs: mpsc::Receiver<Job>) {
             biased;
             job = jobs.recv() => match job {
                 Some(Job::Game(item)) => {
-                    writer.save(&item).await;
+                    writer.save(Item::Game(&item)).await;
+                    inner.waiting.fetch_sub(1, Ordering::Relaxed);
+                }
+                Some(Job::Daily(run)) => {
+                    writer.save(Item::Daily(&run)).await;
+                    inner.daily_waiting().retain(|r| !Arc::ptr_eq(r, &run));
                     inner.waiting.fetch_sub(1, Ordering::Relaxed);
                 }
                 Some(Job::Flush(done)) => {
@@ -67,6 +73,12 @@ pub async fn run(inner: Arc<Inner>, mut jobs: mpsc::Receiver<Job>) {
         writer.save_tracks().await;
         writer.clean().await;
     }
+}
+
+#[derive(Clone, Copy)]
+enum Item<'a> {
+    Game(&'a Queued),
+    Daily(&'a DailyRun),
 }
 
 struct Writer<'a> {
@@ -90,29 +102,32 @@ impl Writer<'_> {
         self.clean().await;
     }
 
-    async fn save(&self, item: &Queued) {
+    async fn save(&self, item: Item<'_>) {
         let mut pause = Duration::from_secs(1);
         let mut failures = 0;
         loop {
             let error = match self.db.conn(CONNECT_WAIT).await {
-                Ok(mut conn) => match save::save_game(&mut conn, item).await {
-                    Ok(()) => return,
-                    Err(e) => {
-                        failures += 1;
-                        if !db::is_temporary(&e) || failures >= MAX_FAILURES {
-                            log_dropped(item, &db::reason(&e));
-                            return;
+                Ok(mut conn) => {
+                    let saved = match item {
+                        Item::Game(game) => save::save_game(&mut conn, game).await,
+                        Item::Daily(run) => daily::save(&mut conn, run).await,
+                    };
+                    let Err(e) = saved else { return };
+                    failures += 1;
+                    if !db::is_temporary(&e) || failures >= MAX_FAILURES {
+                        let reason = db::reason(&e);
+                        match item {
+                            Item::Game(game) => log_dropped(game, &reason),
+                            Item::Daily(run) => daily::log_dropped(run, &reason),
                         }
-                        e
+                        return;
                     }
-                },
+                    e
+                }
                 // Never a reason to drop a game: the queue is bounded.
                 Err(e) => e,
             };
-            tracing::warn!(
-                reason = db::reason(&error),
-                "game not saved yet, trying again"
-            );
+            tracing::warn!(reason = db::reason(&error), "not saved yet, trying again");
             self.pause(&mut pause).await;
         }
     }

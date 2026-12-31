@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use engine::{Event, SlideKind};
+use engine::{Event, SlideKind, TrapKind};
 use serde_json::json;
 
 use super::site::{Site, bot, events, game, human};
@@ -24,7 +24,7 @@ async fn nobody_has_no_games() {
             "total": level, "vs_people": level,
             "vs_bots": {"easy": level, "medium": level, "hard": level},
             "current_streak": 0, "best_streak": 0, "traps_landed": 0, "bluffs_called": 0,
-            "times_trapped": 0, "captures": 0, "times_captured": 0, "snakes": 0, "ladders": 0,
+            "times_trapped": 0, "captures": 0, "times_captured": 0, "snakes": 0, "ladders": 0, "fakes_believed": 0,
             "play_seconds": 0, "fastest_win_seconds": null,
         })
     );
@@ -67,6 +67,7 @@ async fn stats_add_up() {
     ];
     games[5].finished = false;
     games[5].ranking = vec![];
+    games[5].winners = vec![];
     // The fastest win, with some counted events.
     games[1].started_at = games[1].ended_at - Duration::from_secs(40);
     games[1].events = events(&[
@@ -75,6 +76,7 @@ async fn stats_add_up() {
             token: 0,
             cell: 5,
             owner: 0,
+            kind: TrapKind::Home,
         },
         Event::Captured {
             by: 0,
@@ -127,6 +129,7 @@ async fn stats_add_up() {
             token: 0,
             cell: 7,
             owner: 2,
+            kind: TrapKind::Home,
         },
     ]);
     let count = games.len() as i64;
@@ -149,7 +152,7 @@ async fn stats_add_up() {
             "vs_bots": {"easy": tally(2, 2), "medium": tally(0, 0), "hard": tally(1, 0)},
             "current_streak": 2, "best_streak": 3,
             "traps_landed": 1, "bluffs_called": 1, "times_trapped": 1,
-            "captures": 2, "times_captured": 1, "snakes": 1, "ladders": 1,
+            "captures": 2, "times_captured": 1, "snakes": 1, "ladders": 1, "fakes_believed": 0,
             "play_seconds": 540, "fastest_win_seconds": 40,
         })
     );
