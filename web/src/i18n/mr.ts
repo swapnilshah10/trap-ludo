@@ -579,7 +579,7 @@ const texts: Dictionary = {
   'Your first run counts. This one took {n} rolls.': 'तुमचा पहिलाच खेळ मोजला जातो. यात {n} रोल लागले.',
   'The daily board needs a connection. Everybody plays the same one, so it comes from our server.': 'आजच्या बोर्डसाठी इंटरनेट हवं. सगळे एकच बोर्ड खेळतात, म्हणून तो आमच्या सर्व्हरवरून येतो.',
   'You finished board {number} in {n} rolls. The next one is out already.': 'तुम्ही बोर्ड {number} {n} रोलमध्ये पूर्ण केला. पुढचा बोर्ड आला आहे.',
-  'Milo put down 6 flags. Only 2 are real traps. Get both tokens home in as few rolls as you can.': 'मायलोने 6 झेंडे लावले आहेत. खरे सापळे फक्त 2. कमीत कमी रोलमध्ये दोन्ही सोंगट्या घरी न्या.',
+  'Milo put down 6 flags. Only 2 are real traps. Get both tokens home in as few rolls as you can.': 'मायलोने 6 झेंडे लावले आहेत. खरे सापळे फक्त 2 आहेत. कमीत कमी रोलमध्ये दोन्ही सोंगट्या घरी न्या.',
   'Play today’s board': 'आजचा बोर्ड खेळा',
   'Everybody gets the same dice. Your first finished run counts.': 'सगळ्यांना सारखेच फासे मिळतात. पहिला पूर्ण केलेला खेळच मोजला जातो.',
   'Nobody is keeping score right now, so your result will not be saved.': 'आत्ता स्कोअर ठेवला जात नाही, म्हणून तुमचा निकाल सेव्ह होणार नाही.',

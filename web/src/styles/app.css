@@ -360,6 +360,9 @@ svg { display: block; }
 .run dt { font-size: 15px; font-weight: 600; color: var(--quiet); }
 .run dd { margin: 0; font: 600 24px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 
+/* These lines hide what is too wide. The padding leaves room for the vowel signs
+   above and below Devanagari and Gujarati letters; the margin takes it back. */
+.bar h1, .player-name, .player-state { padding-block: 0.2em; margin-block: -0.2em; }
 .players { grid-area: players; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 0 6px 6px; }
 .players li {
   position: relative;
@@ -384,12 +387,21 @@ svg { display: block; }
 .n4 li, .n3 li { grid-template-columns: 26px minmax(0, 1fr); column-gap: 4px; padding-inline: 4px 2px; }
 .n4 li > svg, .n3 li > svg { width: 26px; }
 .n4 .player-name { font-size: 14px; letter-spacing: -0.01em; }
+.n4 .player-state { font-size: 12px; letter-spacing: -0.01em; }
 /* Partners stand on one common base, with a gap between the teams. */
 .players.teams li { background: var(--well); }
 .players.teams li:nth-child(odd) { border-radius: 14px 4px 4px 14px; }
 .players.teams li:nth-child(even) { border-radius: 4px 14px 14px 4px; }
 .players.teams li:nth-child(3) { margin-left: 5px; }
 .players.teams li:nth-child(2) { margin-right: 5px; }
+/* Four names on a small phone: "Player 4" must fit in every tile. */
+@media (max-width: 400px) and (orientation: portrait) {
+  .n4 li { grid-template-columns: 24px minmax(0, 1fr); column-gap: 3px; padding-inline: 3px 1px; }
+  .n4 li > svg { width: 24px; }
+  .n4 .player-name { font-size: 13px; }
+  .players.teams li:nth-child(3) { margin-left: 3px; }
+  .players.teams li:nth-child(2) { margin-right: 3px; }
+}
 .players.teams li.active { background: var(--surface); }
 .sticker-pop { position: absolute; z-index: 5; top: 30px; left: 6px; pointer-events: none; }
 .sticker-pop .sticker-art { filter: drop-shadow(0 3px 4px var(--shade)); }
@@ -615,7 +627,7 @@ svg { display: block; }
     padding: 6px 8px;
   }
   .bar { flex-wrap: wrap; height: auto; padding: 0; }
-  .bar h1 { flex: 1 0 100%; order: 5; margin-top: 4px; }
+  .bar h1 { flex: 1 0 100%; order: 5; margin-top: 0; }
   .bar .clock { margin-left: auto; order: 4; }
   .board-box { align-self: center; }
   .players { grid-auto-flow: row; margin-top: 6px; }

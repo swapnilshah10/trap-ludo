@@ -26,6 +26,13 @@ Use these words everywhere. If a word changes, change it in every text of that l
 | game | गेम m | गेम m | ગેમ f |
 | bot: easy, medium, hard | आसान, मीडियम, मुश्किल | सोपा, मीडियम, कठीण | સહેલો, મીડિયમ, અઘરો |
 | Milo | माइलो | मायलो | માઇલો |
+| room | रूम | रूम | રૂમ |
+| rematch | रीमैच | रीमॅच | રીમેચ |
+| freeze (trap) | फ़्रीज़ | फ्रीज | ફ્રીઝ |
+| swap (trap) | स्वैप | स्वॅप | સ્વેપ |
+| steal (trap) | चोरी | चोरी | ચોરી |
+| my stats | मेरे आँकड़े | माझे आकडे | મારા આંકડા |
+| account | अकाउंट | अकाउंट | અકાઉન્ટ |
 
 ## Voice
 - Talk to the player as a friend, politely: Hindi `तुम` (दबाओ, खेलो), Marathi `तुम्ही` (दाबा, खेळा), Gujarati `તમે` (દબાવો, રમો). Never तू or તું, and no stiff आप or कृपया.

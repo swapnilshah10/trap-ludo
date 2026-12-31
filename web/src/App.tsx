@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DailyPage, MePage, PrivacyPage, track } from './account';
 import { t } from './i18n';
 import { useGame } from './net/game';
-import { helpShown, roomKeys } from './net/storage';
+import { dailyRunning, helpShown, roomKeys } from './net/storage';
 import type { Problem } from './net/store';
 import { markTutorialSeen, Tutorial, tutorialSeen } from './tutorial';
 import { Button, Dialog } from './ui/controls';
@@ -111,6 +111,7 @@ export function App() {
   const leave = useCallback(() => {
     const game = useGame.getState();
     if (game.room?.started && game.shown?.phase !== 'over') track('game_leave');
+    dailyRunning.set(false);
     game.leave();
     setLeaving(false);
     go('/', true);
@@ -125,6 +126,15 @@ export function App() {
     track('daily_start');
     useGame.getState().playDaily(myName.trim() || t('Player'));
   };
+
+  // A reload in the middle of today's run goes straight on with it. The daily
+  // page keeps its address, so the tab itself has to remember that it was playing.
+  const running = room?.mode === 'daily' ? shown?.phase !== 'over' : null;
+  useEffect(() => {
+    if (running === null) {
+      if (route.page === 'daily' && dailyRunning.get()) playDaily();
+    } else dailyRunning.set(running);
+  }, [running]);
 
   const askToLeave = () => (shown?.phase === 'over' ? leave() : setLeaving(true));
   const openSettings = () => setSettings(true);

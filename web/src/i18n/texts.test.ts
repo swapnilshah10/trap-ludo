@@ -9,7 +9,7 @@ import { collect, placeholders } from './texts';
 
 // Folders whose English texts are final. A missing translation here fails;
 // elsewhere it is only reported. When all are final, make this ['/'].
-const FINAL = ['/tutorial/'];
+const FINAL = ['/'];
 
 const DICTIONARIES: Record<string, Dictionary> = { hi, mr, gu };
 const SOURCES = import.meta.glob<string>(

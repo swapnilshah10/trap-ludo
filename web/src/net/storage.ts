@@ -46,6 +46,14 @@ export const helpShown = {
   mark: (): void => write('help', today()),
 };
 
+// Whether this tab is in the middle of a daily run.
+export const dailyRunning = {
+  get: (): boolean => { try { return sessionStorage.getItem('trapludo.daily') !== null; } catch { return false; } },
+  set: (on: boolean): void => {
+    try { if (on) sessionStorage.setItem('trapludo.daily', '1'); else sessionStorage.removeItem('trapludo.daily'); } catch { /* private window */ }
+  },
+};
+
 // Tips of the first games: how many games were started, and which tips were shown.
 export const tipsKept = {
   get: (): { games: number; seen: string[] } => read('tips', { games: 0, seen: [] }),
