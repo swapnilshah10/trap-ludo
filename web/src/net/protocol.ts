@@ -5,6 +5,9 @@ export type Seat = number; // 0..3
 export type Phase = 'placing' | 'rolling' | 'moving' | 'over';
 export type BotLevel = 'easy' | 'medium' | 'hard';
 
+export type TrapKind = 'home' | 'freeze' | 'swap' | 'steal';
+export interface Options { length: 'normal' | 'blitz'; teams: boolean; traps: 'classic' | 'mixed' }
+
 export interface Move { token: number; die: number } // die = index 0|1, not pips
 
 export interface Layout {
@@ -15,7 +18,7 @@ export interface Layout {
 }
 
 export interface SeatView { seat: Seat; placed: boolean; tokens: [number, number] }
-export interface MarkerView { id: number; owner: Seat; cell: number; real: boolean | null }
+export interface MarkerView { id: number; owner: Seat; cell: number; real: boolean | null; kind: TrapKind | null } // kind: only on a real flag that the viewer may know
 
 export interface GameView {
   phase: Phase;
@@ -27,6 +30,10 @@ export interface GameView {
   legal: Move[];
   rolls_used: number;
   ranking: Seat[];
+  options: Options;
+  winners: Seat[]; // filled in 'over'; both partners in teams
+  frozen: Seat[]; // these miss their next turn
+  rolls_total: number; // rolls by everyone so far; the score of a daily run
 }
 
 export type GameEvent =
@@ -38,14 +45,18 @@ export type GameEvent =
   | { type: 'moved'; seat: Seat; token: number; die: number; from: number; to: number }
   | { type: 'slid'; seat: Seat; token: number; kind: 'snake' | 'ladder'; from: number; to: number }
   | { type: 'bluffed'; seat: Seat; token: number; cell: number; owner: Seat }
-  | { type: 'trapped'; seat: Seat; token: number; cell: number; owner: Seat }
+  | { type: 'trapped'; seat: Seat; token: number; cell: number; owner: Seat; kind: TrapKind } // kind = what really happens; a swap that is not possible is 'home'
+  | { type: 'swapped'; seat: Seat; token: number; from: number; to: number; owner: Seat; owner_token: number; owner_from: number; owner_to: number }
+  | { type: 'skipped'; seat: Seat } // a frozen player misses this turn
+  | { type: 'stolen'; seat: Seat; by: Seat } // the turn of `seat` goes to `by`
+  | { type: 'time_up' } // blitz: the last round begins
   | { type: 'markers_removed'; ids: number[] }
   | { type: 'captured'; by: Seat; seat: Seat; token: number; cell: number }
   | { type: 'reached_home'; seat: Seat; token: number }
   | { type: 'bonus'; seat: Seat; reason: 'six' | 'capture' | 'home' | 'trapped' }
-  | { type: 'won'; seat: Seat };
+  | { type: 'won'; seat: Seat; seats: Seat[] }; // seats = all winners
 
-export type RoomMode = 'online' | 'local'; // local = pass and play on one screen
+export type RoomMode = 'online' | 'local' | 'daily'; // local = pass and play on one screen
 
 export interface Player {
   seat: Seat;
@@ -63,6 +74,8 @@ export interface RoomInfo {
   mode: RoomMode;
   host: Seat;
   started: boolean;
+  options: Options;
+  daily: number | null; // number of the daily board
   players: Player[]; // in seat order
 }
 
@@ -82,14 +95,15 @@ export interface ChatLine {
 export type ClientMsg =
   // Creates a room and seats the sender as host in seat 0.
   // online: seats not covered by `bots` stay open. local: `names` fills the human seats.
-  | { type: 'create'; mode: RoomMode; players: 2 | 3 | 4; name: string; names?: string[]; bots: BotLevel[] }
+  | { type: 'create'; mode: RoomMode; players: 2 | 3 | 4; name: string; names?: string[]; bots: BotLevel[]; options?: Options }
+  | { type: 'daily'; name: string } // starts or continues today's run
   | { type: 'join'; code: string; name: string }
   | { type: 'resume'; code: string; key: string } // after a reload or lost connection
   | { type: 'leave' }
   | { type: 'start' } // host only; open seats become medium bots
   // `seat` is needed in local mode, where one screen plays every human seat.
   // Online, the server ignores it and uses the sender's seat.
-  | { type: 'place'; seat?: Seat; cells: [number, number, number]; real: number }
+  | { type: 'place'; seat?: Seat; cells: [number, number, number]; real: number; trap?: TrapKind } // trap: only with mixed traps, default 'home'
   | { type: 'roll'; seat?: Seat }
   | { type: 'move'; seat?: Seat; token: number; die: number }
   | { type: 'react'; reaction: Reaction }
@@ -102,7 +116,7 @@ export type ErrorCode =
   | 'bad_message' | 'room_not_found' | 'room_full' | 'already_started' | 'not_host'
   | 'not_in_room' | 'rate_limited' | 'server_full' | 'bad_key'
   | 'wrong_phase' | 'not_your_turn' | 'already_placed' | 'bad_markers' | 'bad_dice'
-  | 'illegal_move' | 'unknown_seat';
+  | 'illegal_move' | 'unknown_seat' | 'bad_options' | 'already_played';
 
 export type ServerMsg =
   // Reply to create, join and resume. Keep `key` in localStorage; it is the seat's secret.
@@ -111,7 +125,7 @@ export type ServerMsg =
   | { type: 'room'; room: RoomInfo } // any lobby, connection or rematch change
   // `events` lead from the previous view to `view`. Empty after a resume.
   // `seq` rises by 1 per update in a room. `ms_left` is the time left for the current step.
-  | { type: 'update'; seq: number; events: GameEvent[]; view: GameView; ms_left: number | null }
+  | { type: 'update'; seq: number; events: GameEvent[]; view: GameView; ms_left: number | null; clock_ms: number | null } // clock_ms: blitz time left, 0 in the last round
   | { type: 'reaction'; seat: Seat; reaction: Reaction }
   | { type: 'chat'; line: ChatLine } // sent to everyone, the writer included
   | { type: 'chat_log'; lines: ChatLine[] } // after `joined` in online rooms, oldest first
