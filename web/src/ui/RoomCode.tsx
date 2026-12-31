@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { track } from '../account';
+import { t } from '../i18n';
 import { useGame } from '../net/game';
 import { roomKeys } from '../net/storage';
 import { Button, Dialog } from './controls';
@@ -15,15 +16,15 @@ export function RoomCode({ name, onClose }: { name: string; onClose: () => void 
     go(`/r/${code}`);
     // A seat we hold already is taken back by the room page, and a player
     // without a name is asked for one there.
-    if (roomKeys.get(code) || !name.trim()) return;
+    if (roomKeys.get(code) || !name.trim() || !navigator.onLine) return;
     track('room_join');
     useGame.getState().joinRoom(code, name.trim());
   };
   return (
-    <Dialog title="Join a room" onClose={onClose}>
+    <Dialog title={t('Join a room')} onClose={onClose}>
       <form className="room-code" onSubmit={submit}>
         <label className="field">
-          <span>Room code, 5 letters</span>
+          <span>{t('Room code, 5 letters')}</span>
           <input
             type="text"
             value={code}
@@ -36,7 +37,7 @@ export function RoomCode({ name, onClose }: { name: string; onClose: () => void 
             onChange={(e) => setCode(readCode(e.target.value))}
           />
         </label>
-        <Button type="submit" fill="gold" className="wide big" disabled={code.length < CODE_LENGTH}>Join</Button>
+        <Button type="submit" fill="gold" className="wide big" disabled={code.length < CODE_LENGTH}>{t('Join')}</Button>
       </form>
     </Dialog>
   );

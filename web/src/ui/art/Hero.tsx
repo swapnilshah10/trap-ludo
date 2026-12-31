@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { EmblemArt, type Mood } from '../../board/Emblem';
 import { sound } from '../../board';
+import { t } from '../../i18n';
 import type { Seat } from '../../net/protocol';
-import { box, circle, EDGE, INK, Line, PAPER, SLATE, Toy } from './ink';
+import { box, circle, EDGE, Line, OUTLINE, PAPER, PIT, SLATE, Toy, WOOD_DEEP } from './ink';
 
 // 0: any moment now. 1: Frog is caught. 2: so is Fox.
 type Act = 0 | 1 | 2;
@@ -56,11 +57,11 @@ export function Hero() {
   }, []);
 
   return (
-    <button type="button" className="hero" aria-label="Spring the trap" onClick={() => { sound.tap(); play(); }}>
+    <button type="button" className="hero" aria-label={t('Spring the trap')} onClick={() => { sound.tap(); play(); }}>
       <svg viewBox="0 58 440 186" aria-hidden="true">
         <Tile x={6} w={158} /><Tile x={246} w={82} /><Tile x={378} w={56} />
-        <ellipse cx="205" cy={GROUND + 18} rx="40" ry="14" fill={INK} />
-        <ellipse cx="353" cy={GROUND + 18} rx="22" ry="10" fill={INK} />
+        <ellipse cx="205" cy={GROUND + 18} rx="40" ry="14" fill={PIT} />
+        <ellipse cx="353" cy={GROUND + 18} rx="22" ry="10" fill={PIT} />
 
         <g transform={`translate(44 ${GROUND})`}><Body seat={2} size={1.1} mood={act ? 'laugh' : 'calm'} tilt={act ? 0 : 6} /></g>
         <g className="hero-push" style={{ transform: act ? 'translateX(-10px)' : 'none' }}>
@@ -77,11 +78,11 @@ export function Hero() {
         <g className="hero-fox" style={{ transform: act === 2 ? `translate(290px, ${GROUND - 5}px)` : `translate(290px, ${GROUND}px)` }}>
           <Body seat={0} size={1.2} mood={act === 0 ? 'calm' : act === 1 ? 'laugh' : 'sad'} tail />
           <g className="hero-rod" style={{ transform: act ? 'translateY(-46px) rotate(70deg)' : 'none', opacity: act ? 0 : 1 }}>
-            <Line w={4} color="#b97f3d" d="M-32-26L-72-134" />
+            <Line w={4} color={WOOD_DEEP} d="M-32-26L-72-134" />
             <g className="hero-fly">
               <Line w={1.6} color={SLATE} d="M-72-134V-106" />
               <path d={circle(-79, -106, 7, 4) + circle(-65, -106, 7, 4)} fill={PAPER} stroke={EDGE} strokeWidth="1.5" />
-              <path d={circle(-72, -100, 5.5, 7)} fill={INK} />
+              <path d={circle(-72, -100, 5.5, 7)} fill={OUTLINE} />
             </g>
           </g>
           <Line w={12} color="var(--seat-0)" d="M-20-31L-33-28" />
@@ -101,8 +102,8 @@ export const Wordmark = () => (
       Trap Lud
       <svg viewBox="0 0 40 40">
         <circle cx="20" cy="20" r="19.5" fill="currentColor" />
-        <path d={circle(13.5, 19, 5.4, 6.4) + circle(27, 19, 5.4, 6.4)} fill={PAPER} />
-        <path d={circle(15, 20.5, 2.6) + circle(28.5, 20.5, 2.6)} fill={INK} />
+        <path d={circle(13.5, 19, 5.4, 6.4) + circle(27, 19, 5.4, 6.4)} fill="var(--bg)" />
+        <path d={circle(15, 20.5, 2.6) + circle(28.5, 20.5, 2.6)} fill="currentColor" />
       </svg>
     </span>
   </h1>

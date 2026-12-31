@@ -69,3 +69,25 @@ export const savedMutes = {
   },
   save: (code: string, seats: number[]): void => write('mutes', { code, seats }),
 };
+
+export type ThemeChoice = 'auto' | 'light' | 'dark';
+// public/theme.js reads the same entry before the first paint.
+export const savedTheme = {
+  get: (): ThemeChoice => {
+    const kept = read<unknown>('theme', 'auto');
+    return kept === 'light' || kept === 'dark' ? kept : 'auto';
+  },
+  save: (choice: ThemeChoice): void => write('theme', choice),
+};
+
+// The install hint: at most three times, never twice in a row, and never again
+// after a "no".
+const HINTS = 3;
+interface InstallKept { games: number; shown: number; off: boolean }
+const readInstall = (): InstallKept => ({ games: 0, shown: 0, off: false, ...read<Partial<InstallKept>>('install', {}) });
+export const installKept = {
+  finished: (): void => write('install', { ...readInstall(), games: readInstall().games + 1 }),
+  due: (): boolean => { const k = readInstall(); return !k.off && k.shown < HINTS && k.games % 2 === 1; },
+  shown: (): void => write('install', { ...readInstall(), shown: readInstall().shown + 1 }),
+  stop: (): void => write('install', { ...readInstall(), off: true }),
+};

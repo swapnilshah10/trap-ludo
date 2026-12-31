@@ -13,7 +13,7 @@ export interface SocketLike {
   close(): void;
 }
 
-export type Hello = Extract<ClientMsg, { type: 'create' | 'join' | 'resume' }>;
+export type Hello = Extract<ClientMsg, { type: 'create' | 'join' | 'resume' | 'daily' }>;
 
 export interface ClientHandlers {
   onStatus(status: ConnStatus, failedTries: number): void;
@@ -21,7 +21,8 @@ export interface ClientHandlers {
   // How to get back into the current room. Null when we are in no room.
   resume(): Hello | null;
   // The line dropped after create or join was sent and before the answer.
-  // Sending it again could take a second seat, so the player decides.
+  // Sending it again could take a second seat, so the player decides. A daily
+  // run is the same run however often it is asked for.
   onHelloLost(): void;
   // The same seat was opened in another tab. Coming back by ourselves would
   // make the two tabs throw each other out forever.
@@ -33,6 +34,7 @@ const CLOSE_REPLACED = 4000; // CLOSE_REPLACED in crates/server/src/hub.rs
 const PING_EVERY = 12_000;
 const SILENT_LIMIT = 30_000;
 const PROBE_LIMIT = 4_000;
+const OPEN_LIMIT = 6_000; // a network without internet can leave a socket hanging
 const BACKOFF = [400, 1_000, 2_000, 4_000, 8_000];
 
 export class Client {
@@ -45,9 +47,11 @@ export class Client {
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private pingTimer: ReturnType<typeof setInterval> | undefined;
   private probeTimer: ReturnType<typeof setTimeout> | undefined;
+  private openTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
-    private readonly makeSocket: () => SocketLike,
+    // Told what the socket is for and how often it has failed.
+    private readonly makeSocket: (hello: Hello | null, failedTries: number) => SocketLike,
     private readonly handlers: ClientHandlers,
     // Something that should be done before the first connection, if anything.
     private ready: Promise<unknown> | null = null,
@@ -96,11 +100,14 @@ export class Client {
 
   private open(): void {
     this.detach();
-    const socket = this.makeSocket();
+    const socket = this.makeSocket(this.hello, this.failedTries);
     this.socket = socket;
     this.lastHeard = Date.now();
 
+    this.openTimer = setTimeout(() => this.dropped(), OPEN_LIMIT);
+
     socket.onopen = () => {
+      clearTimeout(this.openTimer);
       if (this.hello) {
         socket.send(JSON.stringify(this.hello));
         this.awaitingReply = true;
@@ -137,7 +144,7 @@ export class Client {
 
   private dropped(): void {
     this.detach();
-    if (this.awaitingReply && this.hello?.type !== 'resume') {
+    if (this.awaitingReply && this.hello?.type !== 'resume' && this.hello?.type !== 'daily') {
       this.stop();
       this.handlers.onHelloLost();
       return;
@@ -158,6 +165,7 @@ export class Client {
   private detach(): void {
     clearTimeout(this.retryTimer);
     clearTimeout(this.probeTimer);
+    clearTimeout(this.openTimer);
     clearInterval(this.pingTimer);
     this.retryTimer = undefined;
     const socket = this.socket;

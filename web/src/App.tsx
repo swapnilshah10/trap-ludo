@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MePage, PrivacyPage, track } from './account';
+import { DailyPage, MePage, PrivacyPage, track } from './account';
+import { t } from './i18n';
 import { useGame } from './net/game';
 import { helpShown, roomKeys } from './net/storage';
 import type { Problem } from './net/store';
@@ -17,8 +18,8 @@ import { Connecting, JoinForm, ProblemScreen } from './ui/States';
 
 // What the end of the tutorial offers: a first game, or the way back.
 type Finish = 'play' | { text: string; button: string };
-const BACK_TO_LOBBY: Finish = { text: 'Now you know how to play. Your room is waiting.', button: 'Back to the lobby' };
-const BACK_TO_PAGE: Finish = { text: 'Now you know how to play.', button: 'Done' };
+const BACK_TO_LOBBY: Finish = { text: t('Now you know how to play. Your room is waiting.'), button: t('Back to the lobby') };
+const BACK_TO_PAGE: Finish = { text: t('Now you know how to play.'), button: t('Done') };
 const trackStep = (step: number) => track('tutorial_step', String(step));
 
 export function App() {
@@ -35,7 +36,7 @@ export function App() {
 
   // While we sit in a room, the address is that room. The back button asks
   // before it gives up the seat.
-  const roomPath = room && `/r/${room.code}`;
+  const roomPath = room && (room.mode === 'daily' ? '/daily' : `/r/${room.code}`);
   const wasInRoom = useRef(false);
   useEffect(() => {
     if (roomPath && path !== roomPath) {
@@ -95,7 +96,7 @@ export function App() {
     track('tutorial_finish');
     if (learning !== 'play') return;
     track('bot_game_start', 'easy');
-    useGame.getState().createRoom({ type: 'create', mode: 'online', players: 2, name: myName || 'You', bots: ['easy'] }, true);
+    useGame.getState().createRoom({ type: 'create', mode: 'online', players: 2, name: myName || t('You'), bots: ['easy'] }, true);
   });
   // The friends are ready: the real game comes first.
   const started = room?.started ?? false;
@@ -103,7 +104,7 @@ export function App() {
 
   // Rooms and setup pages are not worth a place in a search engine.
   useEffect(() => {
-    const page = route.page === 'guide' ? '/how-to-play' : route.page === 'privacy' ? '/privacy' : '/';
+    const page = route.page === 'guide' ? '/how-to-play' : route.page === 'privacy' ? '/privacy' : route.page === 'daily' ? '/daily' : '/';
     document.querySelector('link[rel=canonical]')?.setAttribute('href', `https://ludo.silentkillerop.me${page}`);
   }, [route.page]);
 
@@ -114,6 +115,17 @@ export function App() {
     setLeaving(false);
     go('/', true);
   }, []);
+  // The run of today is finished already: its page shows the result.
+  useEffect(() => {
+    if (blocked !== 'already_played') return;
+    useGame.getState().clearBlocked();
+    go('/daily', true);
+  }, [blocked]);
+  const playDaily = () => {
+    track('daily_start');
+    useGame.getState().playDaily(myName.trim() || t('Player'));
+  };
+
   const askToLeave = () => (shown?.phase === 'over' ? leave() : setLeaving(true));
   const openSettings = () => setSettings(true);
 
@@ -129,8 +141,9 @@ export function App() {
     if (route.page === 'new') return <Setup key={route.mode} mode={route.mode} />;
     if (route.page === 'guide') return <GuidePage onLearn={review} />;
     if (route.page === 'me') return <MePage onBack={() => go('/')} onPlay={() => go('/new/bot')} />;
+    if (route.page === 'daily') return <DailyPage onBack={() => go('/')} onPlay={playDaily} />;
     if (route.page === 'privacy') return <PrivacyPage onBack={() => go('/')} />;
-    return <Home onLearn={() => learn('play')} />;
+    return <Home onLearn={() => learn('play')} onSettings={openSettings} />;
   };
 
   return (
@@ -150,16 +163,17 @@ export function App() {
       {settings && <SettingsPanel onClose={() => setSettings(false)} onHelp={() => { setSettings(false); setHelp(true); }} />}
       {help && <GuideDialog onClose={() => setHelp(false)} onLearn={started ? undefined : review} />}
       {leaving && room && (
-        <Dialog title="Leave this game?" onClose={() => setLeaving(false)}>
+        <Dialog title={room.mode === 'daily' ? t('Take a break?') : t('Leave this game?')} onClose={() => setLeaving(false)}>
           <p>
-            {!room.started ? 'Your seat opens up for someone else.'
-              : room.mode === 'local' ? 'The game ends for everyone on this phone.'
-              : room.players.some((p) => p.kind === 'human' && p.seat !== you) ? 'A bot takes your seat, and you cannot come back to it.'
-              : 'The game ends here, and you cannot come back to it.'}
+            {room.mode === 'daily' ? t('Your run is kept. You can go on until the next board comes.')
+              : !room.started ? t('Your seat opens up for someone else.')
+              : room.mode === 'local' ? t('The game ends for everyone on this phone.')
+              : room.players.some((p) => p.kind === 'human' && p.seat !== you) ? t('A bot takes your seat, and you cannot come back to it.')
+              : t('The game ends here, and you cannot come back to it.')}
           </p>
           <div className="dialog-actions">
-            <Button autoFocus onClick={() => setLeaving(false)}>Stay</Button>
-            <Button fill="red" onClick={leave}>Leave</Button>
+            <Button autoFocus onClick={() => setLeaving(false)}>{t('Stay')}</Button>
+            <Button fill="red" onClick={leave}>{t('Leave')}</Button>
           </div>
         </Dialog>
       )}
@@ -168,13 +182,13 @@ export function App() {
 }
 
 const NOTICES: Partial<Record<Problem, string>> = {
-  rate_limited: 'Easy! One thing at a time.',
-  not_your_turn: 'Too late, that turn has passed.',
-  wrong_phase: 'Too late, the game has moved on.',
-  already_placed: 'Your flags are planted already.',
-  bad_markers: 'Those cells do not work. Pick three others.',
-  illegal_move: 'That move is not possible.',
-  not_host: 'Only the host can start.',
+  rate_limited: t('Easy! One thing at a time.'),
+  not_your_turn: t('Too late, that turn has passed.'),
+  wrong_phase: t('Too late, the game has moved on.'),
+  already_placed: t('Your flags are planted already.'),
+  bad_markers: t('Those cells do not work. Pick three others.'),
+  illegal_move: t('That move is not possible.'),
+  not_host: t('Only the host can do that.'),
 };
 
 function NoticeLine() {
@@ -182,8 +196,8 @@ function NoticeLine() {
   const clear = useGame((s) => s.clearNotice);
   useEffect(() => {
     if (!notice) return;
-    const t = setTimeout(clear, 3200);
-    return () => clearTimeout(t);
+    const timer = setTimeout(clear, 3200);
+    return () => clearTimeout(timer);
   }, [notice, clear]);
-  return <div className="notice-line" role="status">{notice && <p key={notice.id}>{NOTICES[notice.code] ?? 'That did not work. Try again.'}</p>}</div>;
+  return <div className="notice-line" role="status">{notice && <p key={notice.id}>{NOTICES[notice.code] ?? t('That did not work. Try again.')}</p>}</div>;
 }

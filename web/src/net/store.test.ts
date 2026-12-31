@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SocketLike } from './client';
-import type { ClientMsg, GameEvent, GameView, RoomInfo, ServerMsg } from './protocol';
+import type { ClientMsg, GameEvent, GameView, Options, RoomInfo, ServerMsg } from './protocol';
 import { roomKeys } from './storage';
 import { createGameStore, secondsLeft, unreadIn } from './store';
 
@@ -19,14 +19,16 @@ class FakeSocket implements SocketLike {
   get(msg: ServerMsg) { this.onmessage?.({ data: JSON.stringify(msg) }); }
 }
 
-const room: RoomInfo = { code: 'MANGO', mode: 'online', host: 0, started: true, players: [] };
+const CLASSIC: Options = { length: 'normal', teams: false, traps: 'classic' };
+const room: RoomInfo = { code: 'MANGO', mode: 'online', host: 0, started: true, options: CLASSIC, daily: null, players: [] };
 const view = (over: Partial<GameView> = {}): GameView => ({
   phase: 'rolling', layout: { ladders: [], snakes: [], safe: [], placeable: [] },
-  seats: [], markers: [], turn: 0, dice: null, legal: [], rolls_used: 0, ranking: [], ...over,
+  seats: [], markers: [], turn: 0, dice: null, legal: [], rolls_used: 0, ranking: [],
+  options: CLASSIC, winners: [], frozen: [], rolls_total: 0, ...over,
 });
 const roll = (seat: number): GameEvent[] => [{ type: 'rolled', seat, dice: [1, 2] }];
-const update = (seq: number, events = roll(0), over: Partial<GameView> = {}, ms_left: number | null = null): ServerMsg =>
-  ({ type: 'update', seq, events, view: view({ rolls_used: seq, ...over }), ms_left });
+const update = (seq: number, events = roll(0), over: Partial<GameView> = {}, ms_left: number | null = null, clock_ms: number | null = null): ServerMsg =>
+  ({ type: 'update', seq, events, view: view({ rolls_used: seq, ...over }), ms_left, clock_ms });
 
 let clock = 1_000;
 function started() {
@@ -280,5 +282,49 @@ describe('the same seat in two tabs', () => {
     FakeSocket.last.get({ type: 'joined', room, you: 0, key: 'k' });
     vi.advanceTimersByTime(3000);
     expect(now()).toMatchObject({ blocked: null, status: 'open' });
+  });
+});
+
+describe('sprint 2', () => {
+  it('keeps the blitz clock, and knows the last round', () => {
+    const { now } = started();
+    FakeSocket.last.get(update(2, roll(0), {}, null, 90_000));
+    expect(now().gameEnds).toBe(clock + 90_000);
+    FakeSocket.last.get(update(3, [{ type: 'time_up' }], {}, null, 0));
+    expect(now().lastRound).toBe(true);
+  });
+
+  it('keeps every update of the game for the share picture, and starts anew with the next one', () => {
+    const { now } = started();
+    FakeSocket.last.get(update(2));
+    FakeSocket.last.get(update(3, [], { phase: 'over' }));
+    expect(now().log.map((x) => x.seq)).toEqual([1, 2, 3]);
+    FakeSocket.last.get(update(4, [], { phase: 'placing' }));
+    expect(now().log.map((x) => x.seq)).toEqual([4]);
+  });
+
+  it('takes a new seat in the lobby and leaves an open chat alone', () => {
+    const { now } = started();
+    now().openChat(true);
+    FakeSocket.last.get({ type: 'joined', room: { ...room, started: false }, you: 2, key: 'k' });
+    FakeSocket.last.get({ type: 'chat_log', lines: [{ id: 4, seat: 2, name: 'Ada', text: 'hi' }] });
+    expect(now()).toMatchObject({ you: 2, chatOpen: true, readUpTo: 4, status: 'open' });
+  });
+
+  it('says when the server knows more than this page', () => {
+    const { now } = started();
+    expect(now().outdated).toBe(false);
+    FakeSocket.last.get(update(2, [{ type: 'teleported', seat: 0 } as unknown as GameEvent]));
+    expect(now().outdated).toBe(true);
+  });
+
+  it('asks again for the daily run by itself, because it is the same run', () => {
+    const game = createGameStore({ makeSocket: () => new FakeSocket(), now: () => clock });
+    game.getState().playDaily('Ada');
+    FakeSocket.last.onopen!();
+    FakeSocket.last.onclose!();
+    vi.advanceTimersByTime(1_000);
+    FakeSocket.last.onopen!();
+    expect(FakeSocket.last.sent[0]).toEqual({ type: 'daily', name: 'Ada' });
   });
 });

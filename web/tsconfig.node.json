@@ -1,0 +1,8 @@
+{
+  // The build script and the tests run in Node. Its global types stay out of
+  // the app, where setTimeout and friends belong to the browser.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["vite/client", "node"] },
+  "include": ["vite.config.ts", "src/**/*.test.ts", "src/**/*.test.tsx"],
+  "exclude": []
+}

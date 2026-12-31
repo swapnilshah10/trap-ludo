@@ -1,16 +1,15 @@
-// Addresses: /, /new/<mode>, /r/<code>, /how-to-play, /me and /privacy.
+// Addresses: /, /new/<mode>, /r/<code>, /how-to-play, /daily, /me and /privacy.
 import { useSyncExternalStore } from 'react';
 
 export type NewMode = 'friends' | 'local' | 'bot';
-export type Route = { page: 'home' } | { page: 'new'; mode: NewMode } | { page: 'room'; code: string } | { page: 'guide' } | { page: 'me' } | { page: 'privacy' };
+export type Route = { page: 'home' } | { page: 'new'; mode: NewMode } | { page: 'room'; code: string } | { page: 'guide' } | { page: 'me' } | { page: 'daily' } | { page: 'privacy' };
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((f) => f());
 window.addEventListener('popstate', notify);
 
-// ?mock=1 and friends survive navigation in dev.
 export function go(path: string, replace = false): void {
-  history[replace ? 'replaceState' : 'pushState'](null, '', path + (import.meta.env.DEV ? location.search : ''));
+  history[replace ? 'replaceState' : 'pushState'](null, '', path);
   window.scrollTo(0, 0);
   notify();
 }
@@ -20,7 +19,7 @@ export function parseRoute(path: string): Route {
   if (page === 'r' && arg) return { page: 'room', code: decodeURIComponent(arg).toUpperCase() };
   if (page === 'new' && (arg === 'friends' || arg === 'local' || arg === 'bot')) return { page: 'new', mode: arg };
   if (page === 'how-to-play') return { page: 'guide' };
-  if (page === 'me' || page === 'privacy') return { page };
+  if (page === 'me' || page === 'daily' || page === 'privacy') return { page };
   return { page: 'home' };
 }
 

@@ -1,77 +1,106 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { SignInPrompt, track } from '../account';
 import { Emblem } from '../board';
+import { t } from '../i18n';
 import { useGame } from '../net/game';
-import type { GameView, RoomInfo } from '../net/protocol';
+import type { GameView, RoomInfo, Seat } from '../net/protocol';
+import { installKept } from '../net/storage';
+import { InstallHint, useInstallHint } from '../pwa/InstallHint';
+import { ShareButton } from '../share';
 import { Chat, ChatButton, hasChat } from './Chat';
 import { Button } from './controls';
 import { winsText } from './Lobby';
-import { nameOf, type Cast } from './logic/narrate';
+import { winText, type Cast } from './logic/narrate';
 import { funnyLine } from './logic/results';
 
 const HOME = 56;
 
-function rankNote(view: GameView, seat: number): string {
-  const home = view.seats.find((s) => s.seat === seat)?.tokens.filter((t) => t === HOME).length ?? 0;
-  return home === 2 ? 'Both tokens home' : home === 1 ? 'One token home' : 'Still on the road';
+function rankNote(view: GameView, seat: Seat): string {
+  const tokens = view.seats.find((s) => s.seat === seat)?.tokens ?? [];
+  const home = tokens.filter((x) => x === HOME).length;
+  if (home === 2) return t('Both tokens home');
+  // Blitz is decided by the way travelled, so that is what we show.
+  if (view.options.length === 'blitz') return t('{n} of 112 cells', { n: tokens.reduce((sum, x) => sum + Math.max(0, x), 0) });
+  return home === 1 ? t('One token home') : t('Still on the road');
 }
+
+const listed = (names: string[]): string =>
+  names.length < 2 ? names.join('') : t('{names} and {last}', { names: names.slice(0, -1).join(', '), last: names.at(-1)! });
+
+let counted = ''; // the finished game that was counted last
 
 export function Results({ room, view, cast, onLeave }: { room: RoomInfo; view: GameView; cast: Cast; onLeave: () => void }) {
   const tally = useGame((s) => s.tally);
+  const log = useGame((s) => s.log);
+  const gameNo = useGame((s) => s.gameNo);
   const status = useGame((s) => s.status);
   const act = useGame((s) => s.act);
   const batch = useGame((s) => s.batch);
   const batchDone = useGame((s) => s.batchDone);
   const line = useMemo(() => funnyLine(tally, cast), [tally, cast]);
+  useState(() => {
+    const id = `${room.code}/${gameNo}`;
+    if (id !== counted) installKept.finished();
+    counted = id;
+  });
+  const offerInstall = useInstallHint();
 
   // No board is on this screen, so nothing else would finish the batches that
   // start the rematch.
   useEffect(() => { if (batch) batchDone(batch.seq); }, [batch, batchDone]);
 
-  const winner = view.ranking[0]!;
+  const { teams } = view.options;
+  const winners = view.winners.length > 0 ? view.winners : view.ranking.slice(0, 1);
+  const first = winners.includes(cast.you ?? -1) ? cast.you! : winners[0]!;
+  const heads = [first, ...winners.filter((s) => s !== first)];
+  const order = teams ? [...heads, ...view.ranking.filter((s) => !winners.includes(s))] : view.ranking;
+
   const humans = room.players.filter((p) => p.kind === 'human' && p.connected);
   const asked = room.mode === 'local' ? humans.some((p) => p.wants_rematch) : humans.some((p) => p.seat === cast.you && p.wants_rematch);
   const others = humans.filter((p) => p.seat !== cast.you);
   const waitingFor = others.filter((p) => !p.wants_rematch).map((p) => p.name);
   const keen = others.filter((p) => p.wants_rematch).map((p) => p.name);
-  const list = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
   const rematchNote =
     room.mode === 'local' ? ''
-    : asked ? (waitingFor.length > 0 ? `Waiting for ${list(waitingFor)}` : 'Starting…')
-    : keen.length > 0 ? `${list(keen)} ${keen.length === 1 ? 'wants' : 'want'} a rematch` : '';
+    : asked ? (waitingFor.length > 0 ? t('Waiting for {names}', { names: listed(waitingFor) }) : t('Starting…'))
+    : keen.length === 1 ? t('{name} wants a rematch', { name: keen[0]! })
+    : keen.length > 1 ? t('{names} want a rematch', { names: listed(keen) }) : '';
 
   return (
     <main className="page">
       <div className="label results">
-        <div className={`podium${winner === 2 ? ' honey' : ''}`} style={{ '--seat': `var(--seat-deep-${winner})` } as React.CSSProperties}>
-          <Emblem seat={winner} size={132} mood="laugh" />
-          <h1>{winner === cast.you ? 'You win!' : `${nameOf(cast, winner)} wins!`}</h1>
+        <div className={`podium${first === 2 ? ' honey' : ''}${heads.length > 1 ? ' pair' : ''}`} style={{ '--seat': `var(--seat-deep-${first})` } as React.CSSProperties}>
+          <div className="podium-heads">{heads.map((s) => <Emblem key={s} seat={s} size={heads.length > 1 ? 112 : 132} mood="laugh" />)}</div>
+          <h1>{winText(heads, cast)}</h1>
         </div>
         <div className="results-rest">
           <p className="funny">{line}</p>
-          <ol className="ranking" aria-label="Final places">
-            {view.ranking.map((seat, i) => {
+          <ol className={`ranking${teams ? ' teams' : ''}`} aria-label={t('Final places')}>
+            {order.map((seat, i) => {
               const p = room.players.find((x) => x.seat === seat);
+              const place = teams ? (winners.includes(seat) ? 1 : 2) : i + 1;
               return (
                 <li key={seat}>
-                  <b>{i + 1}</b>
-                  <Emblem seat={seat} size={36} mood={i === 0 ? 'laugh' : 'sad'} />
+                  <b>{place}</b>
+                  <Emblem seat={seat} size={36} mood={place === 1 ? 'laugh' : 'sad'} />
                   <span className="seat-name">{p?.name}<small>{rankNote(view, seat)}</small></span>
                   {p && p.wins > 0 && <span className="wins">{winsText(p.wins)}</span>}
-                  {room.mode === 'online' && p?.wants_rematch && <span className="stamp">Again!</span>}
+                  {room.mode === 'online' && p?.wants_rematch && <span className="stamp">{t('Again!')}</span>}
                 </li>
               );
             })}
           </ol>
-          <p className="waiting" role="status">{status === 'open' ? rematchNote : 'Lost the line. Getting you back…'}</p>
+          <p className="waiting" role="status">{status === 'open' ? rematchNote : t('Lost the connection. Getting you back…')}</p>
           <div className="results-actions">
             <Button fill="gold" className="big" disabled={asked || status !== 'open'} onClick={() => { track('rematch_tap'); act({ type: 'rematch' }); }}>
-              {asked ? 'You are in' : 'Rematch'}
+              {asked ? t('You are in') : t('Rematch')}
             </Button>
-            <Button className="big" onClick={onLeave}>Leave</Button>
+            <ShareButton room={room} view={view} you={cast.you} log={log} className="big" />
+            <Button className="big" onClick={onLeave}>{t('Leave')}</Button>
             {hasChat(room, cast.you) && <ChatButton />}
           </div>
-          <SignInPrompt />
+          {/* One offer at a time. */}
+          {offerInstall ? <InstallHint /> : <SignInPrompt />}
         </div>
       </div>
       <Chat room={room} you={cast.you} />

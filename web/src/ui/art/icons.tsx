@@ -1,15 +1,23 @@
 import type { ReactNode } from 'react';
-import { Art, BLUE, box, circle, Dot, Flag, GOLD, Head, INK, Line, PAPER, Pit, RED, SLATE, TEAL, Toy, WOOD, WOOD_DEEP } from './ink';
+import { Art, BLUE, box, circle, Dot, Flag, GOLD, Head, INK, Line, OUTLINE, PAPER, PIT, Pit, RED, RIM, SLATE, TEAL, Toy, WOOD, WOOD_DEEP } from './ink';
 
+// Icons take the colour of the text around them.
+const Stroke = ({ d, w }: { d: string; w?: number }) => <Line d={d} w={w} color="currentColor" />;
 const icon = (paths: ReactNode) => ({ size = 24 }: { size?: number }) => <Art box="0 0 24 24" size={size}>{paths}</Art>;
 
-export const LeaveIcon = icon(<Line d="M10 4H4V20H10M9 12H20M15.5 7L20.5 12L15.5 17" />);
-export const BackIcon = icon(<Line d="M20 12H4.5M10.5 5.5L4 12L10.5 18.5" />);
-export const CloseIcon = icon(<Line d="M5 5L19 19M19 5L5 19" />);
-export const FaceIcon = icon(<><Line d={circle(12, 12, 9)} w={2.2} /><Dot x={8.8} y={10} r={1.5} /><Dot x={15.2} y={10} r={1.5} /><Line d="M7.8 14Q12 19 16.2 14" w={2.2} /></>);
+export const LeaveIcon = icon(<Stroke d="M10 4H4V20H10M9 12H20M15.5 7L20.5 12L15.5 17" />);
+export const BackIcon = icon(<Stroke d="M20 12H4.5M10.5 5.5L4 12L10.5 18.5" />);
+export const CloseIcon = icon(<Stroke d="M5 5L19 19M19 5L5 19" />);
+export const FaceIcon = icon(<><Stroke d={circle(12, 12, 9)} w={2.2} /><Dot fill="currentColor" x={8.8} y={10} r={1.5} /><Dot fill="currentColor" x={15.2} y={10} r={1.5} /><Stroke d="M7.8 14Q12 19 16.2 14" w={2.2} /></>);
 
-export const ChatIcon = icon(<><Line d="M3.5 4H20.5V16H12L7 20.5V16H3.5Z" w={2.3} /><Line d="M8 8.5H16M8 11.8H13" w={2} /></>);
-export const SettingsIcon = icon(<><Line d="M3 7H11M17 7H21M3 17H7M13 17H21" /><Line d={circle(14, 7, 2.8) + circle(10, 17, 2.8)} /></>);
+export const NextIcon = icon(<Stroke d="M8.5 5L16 12L8.5 19" />);
+export const ClockIcon = icon(<><Stroke d={circle(12, 13.5, 8)} w={2.4} /><Stroke d="M12 9V13.5L15 15.5M9.5 2.5H14.5" w={2.4} /></>);
+export const SwapIcon = icon(<Stroke d="M4 8.5H19M15 4L19.5 8.5L15 13M20 16H5M9 11.5L4.5 16L9 20.5" w={2.2} />);
+/** The share sign of iPhone and iPad, so that people can find it. */
+export const ShareIosIcon = icon(<Stroke d="M12 15V3M7.5 7L12 2.8L16.5 7M8 10.5H5V21.5H19V10.5H16" w={2} />);
+
+export const ChatIcon = icon(<><Stroke d="M3.5 4H20.5V16H12L7 20.5V16H3.5Z" w={2.3} /><Stroke d="M8 8.5H16M8 11.8H13" w={2} /></>);
+export const SettingsIcon = icon(<><Stroke d="M3 7H11M17 7H21M3 17H7M13 17H21" /><Stroke d={circle(14, 7, 2.8) + circle(10, 17, 2.8)} /></>);
 
 export const FriendsArt = () => (
   <Art box="0 0 60 56"><Head seat={1} x={40} y={22} size={36} /><Head seat={0} x={21} y={34} size={42} mood="laugh" /></Art>
@@ -18,12 +26,13 @@ export const FriendsArt = () => (
 export const PassArt = () => (
   <Art box="0 0 60 56">
     <g transform="rotate(-9 26 30)">
+      <path d={box(10, 4, 32, 50, 8)} fill="none" stroke={RIM} strokeWidth="1.5" />
       <Toy fill={INK} edge={2} d={box(11, 5, 30, 46, 7)} />
       <path d={box(14.5, 9, 23, 38, 4)} fill={PAPER} />
       <path d={box(16.5, 11.5, 8.5, 15, 2)} fill={RED} /><path d={box(27, 11.5, 8.5, 15, 2)} fill={TEAL} />
       <path d={box(16.5, 29, 8.5, 15, 2)} fill={GOLD} /><path d={box(27, 29, 8.5, 15, 2)} fill={BLUE} />
     </g>
-    <Line w={3.4} d="M46 13Q57 20 53.5 35M48 31.5L53 37L58.5 31.5" />
+    <Line w={3.4} color={OUTLINE} d="M46 13Q57 20 53.5 35M48 31.5L53 37L58.5 31.5" />
   </Art>
 );
 
@@ -31,7 +40,7 @@ export const PassArt = () => (
 export const Robot = ({ fill = SLATE, mouth = 'M22 40Q30 45 38 40', brow }: { fill?: string; mouth?: string; brow?: string }) => (
   <>
     <Line w={3.4} d="M30 14V7" color={SLATE} /><Dot x={30} y={5} r={4} fill={GOLD} />
-    <path d={box(6, 24, 7, 13, 3) + box(47, 24, 7, 13, 3)} fill={INK} />
+    <path d={box(6, 24, 7, 13, 3) + box(47, 24, 7, 13, 3)} fill={OUTLINE} />
     <Toy fill={fill} edge={4} round={0} d={box(10, 12, 40, 37, 12)} />
     <path d={box(14.5, 18.5, 31, 16.5, 8)} fill={INK} />
     <Dot x={23} y={26.8} r={4} fill={PAPER} /><Dot x={37} y={26.8} r={4} fill={PAPER} />
@@ -77,7 +86,7 @@ export const SnakeLadderArt = () => (
 
 export const ThreePitsArt = () => (
   <Art box="0 0 76 60">
-    {[12, 36, 60].map((x) => <path key={x} d={circle(x, 48, 11, 5.5)} fill={INK} />)}
+    {[12, 36, 60].map((x) => <path key={x} d={circle(x, 48, 11, 5.5)} fill={PIT} />)}
     <path d="M27 47l3 6l3-6l3 6l3-6l3 6l3-6Q45 55 36 55T27 47Z" fill={PAPER} />
     {[10, 34, 58].map((x) => <Flag key={x} x={x} y={47} fill={RED} h={30} />)}
   </Art>
@@ -96,3 +105,20 @@ export const HomeArt = () => (
   </Art>
 );
 
+
+// The daily board: a calendar page with the five of a die on it.
+export const DailyArt = () => (
+  <Art box="0 0 60 56">
+    <Toy fill={PAPER} edge={4} d={box(9, 8, 42, 40, 9)} />
+    <path d="M18 8H42A9 9 0 0 1 51 17V20H9V17A9 9 0 0 1 18 8Z" fill={RED} />
+    <Line w={3.6} d="M20 5V12M40 5V12" />
+    <Dot x={21} y={28} r={3.2} /><Dot x={39} y={28} r={3.2} /><Dot x={30} y={34} r={3.2} /><Dot x={21} y={40} r={3.2} /><Dot x={39} y={40} r={3.2} />
+  </Art>
+);
+
+export const Flame = ({ size = 20 }: { size?: number }) => (
+  <Art box="0 0 24 24" size={size}>
+    <path d="M12.5 1.5C13 6 19.5 9 19.5 15A7.5 7.5 0 0 1 4.5 15C4.5 11.5 6.5 10 7 7.5C8.5 8.5 9.3 9.6 9.5 11C11.5 8.5 12.8 5.5 12.5 1.5Z" fill={RED} />
+    <path d="M12.3 12C12.8 14.2 15.5 15 15.5 17.6A3.5 3.5 0 0 1 8.5 17.6C8.5 15.5 11 14.5 12.3 12Z" fill={GOLD} />
+  </Art>
+);

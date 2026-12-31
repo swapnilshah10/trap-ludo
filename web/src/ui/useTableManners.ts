@@ -2,6 +2,7 @@
 // back when the page is in the background.
 import { useEffect } from 'react';
 import { sound } from '../board';
+import { t } from '../i18n';
 import type { EventBatch } from '../board/contract';
 import { useGame } from '../net/game';
 import type { Seat } from '../net/protocol';
@@ -18,7 +19,7 @@ export function useTableManners(yourTurn: boolean, you: Seat | null, batch: Even
     buzz(60);
     if (!document.hidden) return;
     const title = document.title;
-    document.title = 'Your turn! | Trap Ludo';
+    document.title = t('Your turn! | Trap Ludo');
     sound.tap();
     const seen = () => { if (!document.hidden) document.title = title; };
     document.addEventListener('visibilitychange', seen);

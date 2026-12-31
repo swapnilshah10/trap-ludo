@@ -1,87 +1,108 @@
 import { useState, type FormEvent } from 'react';
-import { Emblem } from '../board';
 import { track } from '../account';
+import { Emblem } from '../board';
+import { t } from '../i18n';
 import { useGame } from '../net/game';
 import { BackIcon } from './art/icons';
 import { Button, Choice, IconButton, NameField } from './controls';
-import { botRange, createMessage, fitBots, SEATS, type Count, type Draft } from './logic/setup';
+import { CLASSIC, optionsOn } from './logic/options';
+import { botRange, changeDraft, createMessage, fitBots, SEATS, type Count, type Draft } from './logic/setup';
+import { OptionsRow } from './Options';
 import { go, type NewMode } from './router';
+import { Seats } from './Seats';
+import { NeedsConnection } from './States';
 import { useMyName } from './useMyName';
+import { useOnline } from './useOnline';
 
-const TITLES: Record<NewMode, string> = { friends: 'Play with friends', local: 'Pass and play', bot: 'Play a bot' };
+const TITLES: Record<NewMode, string> = { friends: t('Play with friends'), local: t('Pass and play'), bot: t('Play a bot') };
 const LEVELS = [
-  { value: 'easy', label: 'Easy', about: 'Relaxed and careless. Best for your first game.' },
-  { value: 'medium', label: 'Medium', about: 'Moves well and keeps away from flags.' },
-  { value: 'hard', label: 'Hard', about: 'Plans ahead and weighs up every flag.' },
+  { value: 'easy', label: t('Easy'), bot: t('Easy bot'), about: t('Relaxed and careless. Best for your first game.') },
+  { value: 'medium', label: t('Medium'), bot: t('Medium bot'), about: t('Moves well and keeps away from flags.') },
+  { value: 'hard', label: t('Hard'), bot: t('Hard bot'), about: t('Plans ahead and weighs up every flag.') },
 ] as const;
 
 // Kept here so that a failed connection does not wipe the form.
-let kept: Draft = { players: 2, bots: 0, level: 'easy', names: [] };
+let kept: Draft = { players: 2, bots: 0, level: 'easy', names: [], options: CLASSIC };
 
 export function Setup({ mode }: { mode: NewMode }) {
   const [draft, setDraft] = useState(() => fitBots(mode, kept));
   const [myName, setMyName] = useMyName();
+  const online = useOnline();
   const change = (part: Partial<Draft>) => {
-    kept = fitBots(mode, { ...draft, ...part });
+    kept = changeDraft(mode, draft, part);
     setDraft(kept);
   };
-  const { players, bots, level } = draft;
+  const { players, bots, options } = draft;
+  // The Hard bot thinks on the server, and it is no better than Medium at
+  // anything but the classic game.
+  const hard = online && optionsOn(options).length === 0;
+  const levels = LEVELS.filter((l) => hard || l.value !== 'hard');
+  const levelInfo = levels.find((l) => l.value === draft.level) ?? levels.at(-1)!;
+  const level = levelInfo.value;
   const names = [myName, ...draft.names.slice(1)];
-  const levelInfo = LEVELS.find((l) => l.value === level)!;
   const [minBots, maxBots] = botRange(mode, players);
   const seats = SEATS[players];
   const people = players - bots;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (mode === 'bot') track('bot_game_start', level);
+    if (!online) track('offline_game_start', mode === 'bot' ? level : 'local');
+    else if (mode === 'bot') track('bot_game_start', level);
     else track(mode === 'local' ? 'local_game_start' : 'room_create');
-    useGame.getState().createRoom(createMessage(mode, { ...draft, names }), mode !== 'friends');
+    useGame.getState().createRoom(createMessage(mode, { ...draft, level, names }), mode !== 'friends');
   };
+
+  if (mode === 'friends' && !online) {
+    return <NeedsConnection text={t('Friends join over the internet, and this device is offline. These two work right now.')} />;
+  }
 
   return (
     <main className="page">
       <form className="label setup" onSubmit={submit}>
         <header className="page-head">
-          <IconButton label="Back" onClick={() => go('/')}><BackIcon /></IconButton>
+          <IconButton label={t('Back')} onClick={() => go('/')}><BackIcon /></IconButton>
           <h1>{TITLES[mode]}</h1>
         </header>
 
         <div className="setup-options">
+          {!online && <p className="offline-note">{t('You are offline. The game runs on this device and is not saved in your history.')}</p>}
           <Choice
-            legend="Players"
+            legend={t('Players')}
             value={players}
             options={([2, 3, 4] as const).map((n) => ({ value: n, label: String(n) }))}
             onChange={(n: Count) => change({ players: n })}
           />
           {maxBots > minBots && (
             <Choice
-              legend="How many are bots?"
+              legend={t('How many are bots?')}
               value={bots}
-              options={Array.from({ length: maxBots + 1 }, (_, n) => ({ value: n, label: n === 0 ? 'None' : String(n) }))}
+              options={Array.from({ length: maxBots + 1 }, (_, n) => ({ value: n, label: n === 0 ? t('None') : String(n) }))}
               onChange={(n) => change({ bots: n })}
             />
           )}
           {bots > 0 && (
             <div>
-              <Choice legend={bots === 1 ? 'Bot level' : 'Level of the bots'} value={level} options={[...LEVELS]} onChange={(l) => change({ level: l })} />
+              <Choice legend={bots === 1 ? t('Bot level') : t('Level of the bots')} value={level} options={[...levels]} onChange={(l) => change({ level: l })} />
               <p className="about" role="status">{levelInfo.about}</p>
             </div>
           )}
+          <OptionsRow options={options} onChange={(o) => change({ options: o })} />
         </div>
 
-        <ul className="seats" aria-label="Seats">
-          {seats.map((seat, i) => {
+        <Seats seats={seats} teams={options.teams} you={mode === 'local' ? null : 0} label={t('Seats')}>
+          {(seat) => {
+            const i = seats.indexOf(seat);
             const isBot = i >= people;
             const editable = i === 0 || (mode === 'local' && !isBot);
+            const player = t('Player {n}', { n: i + 1 });
             return (
-              <li key={seat}>
+              <li>
                 <Emblem seat={seat} size={40} />
                 {editable ? (
                   <NameField
-                    label={mode === 'local' ? `Player ${i + 1}` : 'Your name'}
+                    label={mode === 'local' ? player : t('Your name')}
                     value={names[i] ?? ''}
-                    placeholder={mode === 'local' ? `Player ${i + 1}` : 'Type a name'}
+                    placeholder={mode === 'local' ? player : t('Type a name')}
                     onChange={(v) => {
                       if (i === 0) return setMyName(v);
                       const next = Array.from({ length: 4 }, (_, k) => names[k] ?? '');
@@ -90,14 +111,14 @@ export function Setup({ mode }: { mode: NewMode }) {
                     }}
                   />
                 ) : (
-                  <span className="seat-note">{isBot ? `${levelInfo.label} bot` : 'A friend with your link'}</span>
+                  <span className="seat-note">{isBot ? levelInfo.bot : t('A friend with your link')}</span>
                 )}
               </li>
             );
-          })}
-        </ul>
+          }}
+        </Seats>
 
-        <Button type="submit" fill="gold" className="wide big">{mode === 'friends' ? 'Open the room' : 'Start'}</Button>
+        <Button type="submit" fill="gold" className="wide big">{mode === 'friends' ? t('Open the room') : t('Start')}</Button>
       </form>
     </main>
   );

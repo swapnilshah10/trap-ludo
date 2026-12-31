@@ -5,7 +5,10 @@ import type { Seat } from '../../net/protocol';
 
 export const INK = 'var(--ink)';
 export const PAPER = 'var(--paper)';
-export const EDGE = 'var(--edge)';
+export const EDGE = 'var(--paper-edge)';
+export const OUTLINE = 'var(--outline)'; // lines that stand on a surface, not on a toy
+export const PIT = 'var(--pit)'; // a hole in the ground
+export const RIM = 'var(--rim)'; // keeps dark toys visible in the dark theme
 export const RED = 'var(--seat-0)';
 export const TEAL = 'var(--seat-1)';
 export const GOLD = 'var(--seat-2)';
@@ -75,7 +78,7 @@ export const Head = ({ seat, x, y, size, mood, turn = 0 }: { seat: Seat; x: numb
 // A flag, with its foot at x, y.
 export const Flag = ({ x, y, fill, h = 34 }: { x: number; y: number; fill: string; h?: number }) => (
   <g transform={`translate(${x} ${y})`}>
-    <Line w={3.2} d={`M0 0V${-h}`} />
+    <Line w={3.2} color={OUTLINE} d={`M0 0V${-h}`} />
     <Toy fill={fill} edge={2} d={`M1.5 ${-h}L${h * 0.55} ${-h * 0.76}L1.5 ${-h * 0.52}Z`} />
   </g>
 );
@@ -84,7 +87,7 @@ const TEETH = 'l3.4 8l3.4-8l3.4 8l3.4-8l3.4 8l3.4-8';
 // The open mouth of a real trap, 48 wide, centre at x, y.
 export const Pit = ({ x, y, children }: { x: number; y: number; children?: ReactNode }) => (
   <g transform={`translate(${x} ${y})`}>
-    <ellipse rx="24" ry="11" fill={INK} />
+    <ellipse rx="24" ry="11" fill={PIT} />
     {children}
     <path d={`M-22 1Q-20 3-18.6 1${TEETH}l3.4 8l3.4-8l3.4 8l3.4-8l3.2 0Q21 3 23 1Q23 13 0 13T-22 1Z`} fill={PAPER} stroke={EDGE} strokeWidth="1.2" strokeLinejoin="round" />
   </g>

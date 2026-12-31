@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { sound } from '../board';
+import { t } from '../i18n';
 import { CloseIcon } from './art/icons';
 
 // gold: the one next action of a screen. red: something that cannot be undone.
@@ -20,7 +21,7 @@ export const IconButton = ({ label, className = '', ...rest }: ButtonHTMLAttribu
   <button type="button" className={`icon-btn ${className}`} aria-label={label} title={label} {...rest} />
 );
 
-interface ChoiceProps<T> { legend: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }
+interface ChoiceProps<T> { legend: string; value: T; options: { value: T; label: string; lang?: string }[]; onChange: (v: T) => void }
 
 // A row of real radio buttons, so arrow keys and screen readers work.
 export function Choice<T extends string | number>({ legend, value, options, onChange }: ChoiceProps<T>) {
@@ -36,13 +37,22 @@ export function Choice<T extends string | number>({ legend, value, options, onCh
               checked={o.value === value}
               onChange={() => { sound.tap(); onChange(o.value); }}
             />
-            <span>{o.label}</span>
+            <span lang={o.lang}>{o.label}</span>
           </label>
         ))}
       </div>
     </fieldset>
   );
 }
+
+interface SwitchProps { label: string; note?: string; on: boolean; onChange: (on: boolean) => void }
+
+export const Switch = ({ label, note, on, onChange }: SwitchProps) => (
+  <label className="switch">
+    <span>{label}{note && <small>{note}</small>}</span>
+    <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />
+  </label>
+);
 
 export const NAME_LENGTH = 16;
 
@@ -94,7 +104,7 @@ export function Dialog({ title, onClose, children, className = '' }: DialogProps
       <div className="dialog-body">
         <header>
           <h2>{title}</h2>
-          <IconButton label="Close" onClick={onClose}><CloseIcon /></IconButton>
+          <IconButton label={t('Close')} onClick={onClose}><CloseIcon /></IconButton>
         </header>
         {children}
       </div>

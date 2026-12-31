@@ -3,7 +3,7 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import type { EventBatch } from '../board/contract';
 import { Client, type ConnStatus, type Hello, type SocketLike } from './client';
-import { CHAT_KEEP, type ChatLine, type ClientMsg, type ErrorCode, type GameView, type Reaction, type RoomInfo, type Seat, type ServerMsg } from './protocol';
+import { CHAT_KEEP, type ChatLine, type ClientMsg, type ErrorCode, type GameEvent, type GameView, type Reaction, type RoomInfo, type Seat, type ServerMsg } from './protocol';
 import { roomKeys, savedMutes, savedSettings, type Settings } from './storage';
 import { addEvents, emptyTally, type Tally } from './tally';
 
@@ -29,12 +29,16 @@ export interface GameState {
   roll: Roll | null; // last roll the board has started to show
   seq: number | null; // newest update received
   deadline: number | null; // local clock time at which the current step ends
+  gameEnds: number | null; // blitz: local clock time at which the last round begins
+  lastRound: boolean; // blitz: the clock has run out
   gameNo: number; // rises with every new game in this room
   tally: Tally;
+  log: EventBatch[]; // every update of this game that we have received
 
   acting: boolean; // an action was sent and its answer is not here yet
   notice: { id: number; code: Problem } | null; // small problem, game goes on
   blocked: Problem | null; // we could not get into the room
+  outdated: boolean; // the server sent something that this version does not know
   stickers: Sticker[];
 
   chat: ChatLine[]; // oldest first
@@ -45,6 +49,7 @@ export interface GameState {
   settings: Settings;
 
   createRoom(msg: Extract<ClientMsg, { type: 'create' }>, autoStart: boolean): void;
+  playDaily(name: string): void;
   joinRoom(code: string, name: string): void;
   resumeRoom(code: string, key: string): void;
   act(msg: ClientMsg): void;
@@ -63,18 +68,22 @@ export interface GameState {
 
 // Errors that answer create, join or resume.
 const BLOCKING: ReadonlySet<Problem> = new Set<Problem>([
-  'room_not_found', 'room_full', 'already_started', 'server_full', 'bad_key', 'not_in_room', 'connection_lost',
+  'room_not_found', 'room_full', 'already_started', 'server_full', 'bad_key', 'not_in_room', 'connection_lost', 'already_played', 'daily_off',
 ]);
-// Actions that the server answers with an update.
-const ANSWERED: ReadonlySet<ClientMsg['type']> = new Set(['place', 'roll', 'move', 'start']);
+const EVENTS: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>([
+  'placed', 'placement_done', 'turn', 'rolled', 'no_move', 'moved', 'slid', 'bluffed', 'trapped', 'swapped', 'skipped',
+  'stolen', 'time_up', 'markers_removed', 'captured', 'reached_home', 'bonus', 'won',
+]);
+// Actions whose answer we wait for, one at a time.
+const ANSWERED: ReadonlySet<ClientMsg['type']> = new Set(['place', 'roll', 'move', 'start', 'swap_seats']);
 
 const NO_ROOM = {
   room: null, you: null, key: null, shown: null, latest: null, batch: null, queue: [], lastDone: null, roll: null,
-  seq: null, deadline: null, gameNo: 0, tally: emptyTally(), acting: false, notice: null, stickers: [],
+  seq: null, deadline: null, gameEnds: null, lastRound: false, gameNo: 0, tally: emptyTally(), log: [], acting: false, notice: null, stickers: [],
   chat: [], chatOpen: false, readUpTo: null, bubbles: [], muted: [],
 } satisfies Partial<GameState>;
 
-export interface StoreDeps { makeSocket: () => SocketLike; now?: () => number; ready?: Promise<unknown> }
+export interface StoreDeps { makeSocket: (hello: Hello | null, failedTries: number) => SocketLike; now?: () => number; ready?: Promise<unknown> }
 
 export function createGameStore({ makeSocket, now = Date.now, ready }: StoreDeps): UseBoundStore<StoreApi<GameState>> {
   let autoStart = false;
@@ -102,7 +111,7 @@ export function createGameStore({ makeSocket, now = Date.now, ready }: StoreDeps
       clearTimeout(seatLost);
       autoStart = start;
       expectSnapshot = true;
-      target = hello.type === 'create' ? null : hello.code;
+      target = 'code' in hello ? hello.code : null;
       set({ ...NO_ROOM, blocked: null });
       client.connect(hello);
     }
@@ -113,17 +122,15 @@ export function createGameStore({ makeSocket, now = Date.now, ready }: StoreDeps
           expectSnapshot = true;
           target = msg.room.code;
           roomKeys.save(msg.room.code, msg.key);
-          set({ room: msg.room, you: msg.you, key: msg.key, blocked: null, acting: false, muted: savedMutes.get(msg.room.code) });
+          // In the lobby this also comes when we got another seat.
+          set({ room: msg.room, you: msg.you, key: msg.key, blocked: null, acting: false, muted: stillMuted(savedMutes.get(msg.room.code), msg.room) });
           if (autoStart && !msg.room.started) client.send({ type: 'start' });
           autoStart = false;
           break;
         case 'room': {
-          // A mute is for a person, not for whoever sits there next.
-          const nameAt = (r: RoomInfo | null, seat: Seat) => r?.players.find((p) => p.seat === seat && p.kind === 'human')?.name;
-          const { room, muted } = get();
-          const still = muted.filter((seat) => nameAt(room, seat) === nameAt(msg.room, seat));
-          if (still.length < muted.length) savedMutes.save(msg.room.code, still);
-          set({ room: msg.room, muted: still });
+          const muted = stillMuted(get().muted, msg.room);
+          // A swap of seats in the lobby is answered with this.
+          set(msg.room.started ? { room: msg.room, muted } : { room: msg.room, muted, acting: false });
           break;
         }
         case 'update':
@@ -161,10 +168,22 @@ export function createGameStore({ makeSocket, now = Date.now, ready }: StoreDeps
           break;
         case 'pong':
           break;
+        default:
+          set({ outdated: true });
       }
     }
 
-    function update({ seq, events, view, ms_left }: Extract<ServerMsg, { type: 'update' }>): void {
+    // A mute is for a person, not for whoever sits there next.
+    function stillMuted(muted: Seat[], next: RoomInfo): Seat[] {
+      const nameAt = (r: RoomInfo, seat: Seat) => r.players.find((p) => p.seat === seat && p.kind === 'human')?.name;
+      const { room } = get();
+      if (room?.code !== next.code) return muted;
+      const still = muted.filter((seat) => nameAt(room, seat) === nameAt(next, seat));
+      if (still.length < muted.length) savedMutes.save(next.code, still);
+      return still;
+    }
+
+    function update({ seq, events, view, ms_left, clock_ms }: Extract<ServerMsg, { type: 'update' }>): void {
       const s = get();
       const isNext = s.seq !== null && seq === s.seq + 1;
       if (!expectSnapshot && s.seq !== null && seq <= s.seq) return; // seen already
@@ -173,6 +192,7 @@ export function createGameStore({ makeSocket, now = Date.now, ready }: StoreDeps
         s.seq === null ? view.phase !== 'placing' : seq > s.seq + (expectSnapshot ? 0 : 1);
       expectSnapshot = false;
       ignoreRefusal = false;
+      if (events.some((e) => !EVENTS.has(e.type))) set({ outdated: true });
 
       const newGame = s.latest === null || (s.latest.phase === 'over' && view.phase !== 'over');
       const tally = addEvents(newGame ? emptyTally() : s.tally, events);
@@ -180,9 +200,12 @@ export function createGameStore({ makeSocket, now = Date.now, ready }: StoreDeps
         seq,
         latest: view,
         deadline: ms_left === null ? null : now() + ms_left,
+        gameEnds: clock_ms == null ? null : now() + clock_ms,
+        lastRound: clock_ms === 0,
         acting: false,
         gameNo: newGame ? s.gameNo + 1 : s.gameNo,
         tally: jump && missed ? { ...tally, partial: true } : tally,
+        log: [...(newGame ? [] : s.log), { seq, events, view }],
       };
       if (jump) {
         const roll = view.dice ? { seat: view.turn, dice: view.dice } : null;
@@ -230,9 +253,11 @@ export function createGameStore({ makeSocket, now = Date.now, ready }: StoreDeps
       status: 'idle',
       failedTries: 0,
       blocked: null,
+      outdated: false,
       settings: savedSettings.get(),
 
       createRoom: (msg, start) => enter(msg, start),
+      playDaily: (name) => enter({ type: 'daily', name }),
       joinRoom: (code, name) => enter({ type: 'join', code, name }),
       resumeRoom: (code, key) => enter({ type: 'resume', code, key }),
       act(msg) {

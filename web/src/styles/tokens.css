@@ -1,39 +1,125 @@
+/* Colours by role, for both themes. See "Dark theme" in docs/DESIGN.md.
+   theme.js in web/public keeps data-theme on <html> up to date. */
+
 :root {
-  --snake: #5fa8a0; /* the snakes in pictures, same colour as on the board */
-  --snake-spot: #bfe3dc;
-  --paper: #ffffff;
-  --paper-deep: #e4ebf6;
-  --ink: #1d2545;
-  --night: #1d2545;
-  --seat-0: #f2503f;
-  --seat-1: #12a06e;
-  --seat-2: #ffb51f;
-  --seat-3: #2e77f0;
   --font-display: 'Fredoka Variable', 'Fredoka', sans-serif;
   --font-text: 'Figtree Variable', 'Figtree', sans-serif;
   --line: 2px;
   --radius: 18px;
+  --radius-s: 12px;
+  --radius-l: 28px;
   --tap: 44px;
   --fast: 140ms;
   --slow: 240ms;
-  /* Darker shades for white text and lower edges. */
+  --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --off: 4px; /* depth of the solid lower edge */
+}
+
+/* data-look="light" keeps a part of the page in the light look, for the share picture. */
+:root, [data-look='light'] {
+  color-scheme: light;
+  /* surfaces */
+  --bg: #eaf1fa;
+  --surface: #ffffff; /* cards, board, buttons */
+  --surface-hover: #f6f9fe;
+  --raised: #edf1f9; /* track cells, fields and boxes on a card */
+  --well: #e4ebf6; /* sunk row of choices, disabled buttons, pressed icons */
+  --edge: #c3cfe4; /* solid lower edge of a surface */
+  --line-soft: #d5dfee; /* dividers and rims without a meaning of their own */
+  --line-strong: #7986a8; /* border of a field: 3:1 */
+  --scrim: rgb(29 37 69 / 0.6); /* behind a dialog */
+  --shade: rgb(29 37 69 / 0.28); /* colour of small soft shadows */
+  --shadow: 0 20px 48px -20px rgb(29 37 69 / 0.28);
+  /* text */
+  --text: #1d2545;
+  --quiet: #56607f;
+  --link: #4231b0; /* links, focus ring, coloured text */
+  --good: #0a7550; /* text */
+  --bad: #c22f20; /* text */
+  /* fills that carry white text */
+  --on-fill: #ffffff;
+  --action: #5b45e0;
+  --action-hover: #6a55ea;
+  --action-deep: #4231b0;
+  --danger: #c22f20;
+  --danger-deep: #8f1f13;
+  --go: #0a7550; /* a switch that is on */
+  /* small loud things: toasts, bubbles, stamps, the chosen option */
+  --pop: #1d2545;
+  --on-pop: #ffffff;
+  /* seats: large areas and marks, tints for yards, and deep fills for text */
+  --seat-0: #f2503f;
+  --seat-1: #12a06e;
+  --seat-2: #ffb51f;
+  --seat-3: #2e77f0;
+  --tint-0: #fee3df;
+  --tint-1: #d3f1e4;
+  --tint-2: #fff0cd;
+  --tint-3: #dbe8fe;
+  /* art */
+  --outline: #1d2545; /* lines that stand on a surface, such as flag poles */
+  --pit: #1d2545; /* a hole in the ground */
+  --rim: transparent; /* thin light rim around dark parts of characters */
+  --paper: #ffffff; /* white toys: dice, eyes, paper */
+  --paper-edge: #c3cfe4;
+  --snake: #5fa8a0;
+  --snake-spot: #bfe3dc;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #12172b;
+  --surface: #1c2340;
+  --surface-hover: #232b4e;
+  --raised: #28315a;
+  --well: #262f56;
+  --edge: #0a0e1d;
+  --line-soft: #333d6a;
+  --line-strong: #808dc0;
+  --scrim: rgb(6 9 20 / 0.72);
+  --shade: rgb(4 6 14 / 0.5);
+  --shadow: 0 12px 28px -16px rgb(4 6 14 / 0.6);
+  --text: #eef2ff;
+  --quiet: #a9b4d6;
+  --link: #b3a8ff;
+  --good: #4fd6a4;
+  --bad: #ff9486;
+  --action: #6a55ea;
+  --action-hover: #7160eb;
+  --action-deep: #4130a8;
+  --danger: #cb3a2a;
+  --danger-deep: #7d1b10;
+  --go: #0e8258;
+  --pop: #eef2ff;
+  --on-pop: #1d2545;
+  --seat-0: #ff6a58;
+  --seat-1: #2cc48c;
+  --seat-2: #ffc145;
+  --seat-3: #5c98ff;
+  --tint-0: #47293f;
+  --tint-1: #1b4250;
+  --tint-2: #473d3f;
+  --tint-3: #283d6e;
+  --outline: #97a4d2;
+  --pit: #070a16;
+  --rim: #8d95b6; /* opaque, because ears and head overlap */
+  --paper: #f1f4fc;
+  --paper-edge: #aab6d6;
+  --snake: #68b3aa;
+  --snake-spot: #c4e6e0;
+}
+
+/* The same in both themes. */
+:root, [data-look='light'] {
+  --ink: #1d2545; /* dark ink inside art and on bright colours. Text uses --text. */
   --red-deep: #c22f20;
   --teal-deep: #0a7550;
   --blue-deep: #1f5bc4;
-  --off: 4px; /* depth of the solid lower edge */
-  --bg: #eaf1fa;
-  --line-soft: #d5dfee;
-  --quiet: #56607f;
-  --action: #5b45e0;
-  --action-deep: #4231b0;
-  --radius-s: 12px;
-  --radius-l: 28px;
-  --edge: #c3cfe4; /* lower edge of white toys and plain buttons */
-  --line-strong: #7f8cad; /* edge of a field, 3:1 on white */
   --seat-deep-0: var(--red-deep);
   --seat-deep-1: var(--teal-deep);
   --seat-deep-2: var(--seat-2); /* honey stays bright and carries dark ink */
   --seat-deep-3: var(--blue-deep);
-  --shadow: 0 20px 48px -20px rgb(29 37 69 / 0.28);
-  --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+  /* Old names, until every folder has moved to the roles above. */
+  --night: var(--ink);
+  --paper-deep: var(--well);
 }

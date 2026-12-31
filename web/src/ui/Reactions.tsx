@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
 import { useGame } from '../net/game';
 import { REACTIONS } from '../net/protocol';
 import { FaceIcon } from './art/icons';
@@ -31,15 +32,15 @@ export function Reactions() {
 
   useEffect(() => {
     if (!resting) return;
-    const t = setTimeout(() => setResting(false), PAUSE_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setResting(false), PAUSE_MS);
+    return () => clearTimeout(timer);
   }, [resting]);
 
   return (
     <div className="reactions" ref={box}>
-      <IconButton label="Send a sticker" aria-expanded={open} disabled={resting} onClick={() => setOpen(!open)}><FaceIcon size={28} /></IconButton>
+      <IconButton label={t('Send a sticker')} aria-expanded={open} disabled={resting} onClick={() => setOpen(!open)}><FaceIcon size={28} /></IconButton>
       {open && (
-        <div className="sticker-sheet" role="group" aria-label="Stickers">
+        <div className="sticker-sheet" role="group" aria-label={t('Stickers')}>
           {REACTIONS.map((r) => (
             <button key={r} type="button" aria-label={reactionLabel(r)} onClick={() => { act({ type: 'react', reaction: r }); setOpen(false); setResting(true); }}>
               <StickerArt reaction={r} />

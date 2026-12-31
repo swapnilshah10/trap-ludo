@@ -1,7 +1,7 @@
 // One small picture for every step of the guide, 76 x 60 each.
 import { Emblem } from '../../board';
 import { Die, HomeArt, SnakeLadderArt, ThreePitsArt, TwoDiceArt } from './icons';
-import { Art, box, Flag, GOLD, Head, INK, Line, PAPER, Pit, RED, SLATE, star, Toy } from './ink';
+import { Art, box, Flag, GOLD, Head, INK, Line, OUTLINE, PAPER, Pit, RED, SLATE, star, Toy } from './ink';
 
 const Cells = ({ y = 46, fill = PAPER }: { y?: number; fill?: string }) => (
   <>{[2, 21, 40, 59].map((x) => <Toy key={x} fill={fill} edge={2.5} round={0} d={box(x, y, 16, 10, 3.5)} />)}</>
@@ -18,7 +18,7 @@ const SetupArt = () => (
 const YardArt = () => (
   <Art box="0 0 76 60">
     <Die x={2} y={2} size={23} pips={1} /><Die x={2} y={32} size={23} pips={6} />
-    <Line w={3.4} d="M31 30H40M36 25L41 30L36 35" />
+    <Line w={3.4} color={OUTLINE} d="M31 30H40M36 25L41 30L36 35" />
     <Head seat={0} x={58} y={31} size={34} mood="laugh" />
   </Art>
 );
@@ -40,7 +40,7 @@ const KnockArt = () => (
 const BonusArt = () => (
   <Art box="0 0 76 60">
     <Die x={24} y={20} size={28} pips={6} />
-    <Line w={4} d="M12 40C4 18 22 4 40 5C58 6 68 20 65 36M58 30.5L65 38L71.5 30" />
+    <Line w={4} color={OUTLINE} d="M12 40C4 18 22 4 40 5C58 6 68 20 65 36M58 30.5L65 38L71.5 30" />
   </Art>
 );
 const ExactArt = () => (

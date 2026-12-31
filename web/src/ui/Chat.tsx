@@ -2,13 +2,14 @@
 // not modal, so the game goes on behind it, and it says when it is your turn.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Emblem } from '../board';
+import { t } from '../i18n';
 import { useGame } from '../net/game';
 import { CHAT_MAX, type RoomInfo, type Seat } from '../net/protocol';
 import { unreadIn } from '../net/store';
 import { ChatIcon, CloseIcon, FaceIcon } from './art/icons';
 import { Button, IconButton } from './controls';
 
-const PHRASES = ['Good luck!', 'Nice trap!', 'It’s a bluff!', 'Hurry up!', 'Oh no!', 'So close!', 'Well played!', 'One more game?'];
+const PHRASES = [t('Good luck!'), t('Nice trap!'), t('It’s a bluff!'), t('Hurry up!'), t('Oh no!'), t('So close!'), t('Well played!'), t('One more game?')];
 const EMOJI = [...'😀😂🤣😅😊😍😎🤔😏😱😭😡🥳🤯😴🙈👍👎👏🙏💪🤞🤝👀🔥🎉💯💀🐍🎲'];
 const PAUSE_MS = 1000; // the server takes one message a second
 
@@ -22,7 +23,7 @@ export function ChatButton() {
   const openChat = useGame((s) => s.openChat);
   return (
     <IconButton
-      label={unread > 0 ? `Chat, ${unread} new` : 'Chat'}
+      label={unread > 0 ? t('Chat, {n} new', { n: unread }) : t('Chat')}
       className="chat-btn"
       aria-expanded={open}
       onClick={() => openChat(!open)}
@@ -83,8 +84,8 @@ function Panel({ room, you, yourTurn }: { room: RoomInfo; you: Seat | null; your
 
   useEffect(() => {
     if (!resting) return;
-    const t = setTimeout(() => setResting(false), PAUSE_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setResting(false), PAUSE_MS);
+    return () => clearTimeout(timer);
   }, [resting]);
 
   const canSend = online && !resting;
@@ -108,59 +109,59 @@ function Panel({ room, you, yourTurn }: { room: RoomInfo; you: Seat | null; your
       ref={panel}
       className="chat"
       role="dialog"
-      aria-label="Chat"
+      aria-label={t('Chat')}
       tabIndex={-1}
       style={{ '--seats': room.players.length } as React.CSSProperties}
       onKeyDown={(e) => { if (e.key === 'Escape') openChat(false); }}
     >
       <header>
-        <h2>Chat</h2>
-        {yourTurn && <Button fill="gold" className="your-turn" onClick={() => openChat(false)}>Your turn! Play</Button>}
-        <IconButton label="Close the chat" onClick={() => openChat(false)}><CloseIcon /></IconButton>
+        <h2>{t('Chat')}</h2>
+        {yourTurn && <Button fill="gold" className="your-turn" onClick={() => openChat(false)}>{t('Your turn! Play')}</Button>}
+        <IconButton label={t('Close the chat')} onClick={() => openChat(false)}><CloseIcon /></IconButton>
       </header>
-      {!emoji && <ul className="mutes" aria-label="People">
+      {!emoji && <ul className="mutes" aria-label={t('People')}>
         {others.map((p) => (
           <li key={p.seat}>
             <Emblem seat={p.seat} size={24} />
             <span>{p.name}</span>
-            <button type="button" className="link" aria-pressed={muted.includes(p.seat)} aria-label={`Mute ${p.name}`} onClick={() => toggleMute(p.seat)}>
-              {muted.includes(p.seat) ? 'Unmute' : 'Mute'}
+            <button type="button" className="link" aria-pressed={muted.includes(p.seat)} aria-label={t('Mute {name}', { name: p.name })} onClick={() => toggleMute(p.seat)}>
+              {muted.includes(p.seat) ? t('Unmute') : t('Mute')}
             </button>
           </li>
         ))}
       </ul>}
-      <ul className="lines" role="log" aria-label="Messages" tabIndex={0} ref={list}>
-        {lines.length === 0 && <li className="none">No messages yet. Say hello, or start bluffing.</li>}
+      <ul className="lines" role="log" aria-label={t('Messages')} tabIndex={0} ref={list}>
+        {lines.length === 0 && <li className="none">{t('No messages yet. Say hello, or start bluffing.')}</li>}
         {lines.map((l) => (
           <li key={l.id} className={l.seat === you ? 'own' : ''}>
             <Emblem seat={l.seat} size={26} />
-            <p dir="auto"><b>{l.seat === you ? 'You' : l.name}</b> {l.text}</p>
+            <p dir="auto"><b>{l.seat === you ? t('You') : l.name}</b> {l.text}</p>
           </li>
         ))}
       </ul>
       {emoji ? (
-        <div className="emoji" role="group" aria-label="Emoji">
+        <div className="emoji" role="group" aria-label={t('Emoji')}>
           {EMOJI.map((e) => <button key={e} type="button" onClick={() => type(text + e)}>{e}</button>)}
         </div>
       ) : (
-        <div className="phrases" role="group" aria-label="Quick messages">
+        <div className="phrases" role="group" aria-label={t('Quick messages')}>
           {PHRASES.map((p) => <button key={p} type="button" disabled={!canSend} onClick={() => send(p)}>{p}</button>)}
         </div>
       )}
       <form onSubmit={submit}>
-        <IconButton label="Emoji" aria-pressed={emoji} onClick={() => setEmoji(!emoji)}><FaceIcon size={26} /></IconButton>
+        <IconButton label={t('Emoji')} aria-pressed={emoji} onClick={() => setEmoji(!emoji)}><FaceIcon size={26} /></IconButton>
         <input
           ref={field}
           type="text"
-          aria-label="Message"
-          placeholder="Message"
+          aria-label={t('Message')}
+          placeholder={t('Message')}
           value={text}
           autoComplete="off"
           enterKeyHint="send"
           onChange={(e) => type(e.target.value)}
         />
-        {left <= 30 && <span className="left" aria-label={`${left} characters left`}>{left}</span>}
-        <Button type="submit" disabled={!canSend || text.trim() === ''}>Send</Button>
+        {left <= 30 && <span className="left" aria-label={t('{n} characters left', { n: left })}>{left}</span>}
+        <Button type="submit" disabled={!canSend || text.trim() === ''}>{t('Send')}</Button>
       </form>
     </div>
   );
