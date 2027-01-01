@@ -5,9 +5,8 @@ Use these words everywhere. If a word changes, change it in every text of that l
 | English | Hindi | Marathi | Gujarati |
 |---|---|---|---|
 | token (plural) | गोटी f (गोटियाँ) | सोंगटी f (सोंगट्या) | કૂકરી f (કૂકરી) |
-| flag (plural) | झंडा m (झंडे) | झेंडा m (झेंडे) | ઝંડો m (ઝંડા) |
 | trap | जाल m | सापळा m | જાળ f |
-| real / fake | असली / नकली | खरा / खोटा | અસલી / નકલી |
+| real (trap) | असली | खरा | અસલી |
 | snake | साँप m | साप m | સાપ m |
 | ladder | सीढ़ी f | शिडी f | સીડી f |
 | yard | बेस m | बेस m | બેઝ m |
@@ -40,6 +39,6 @@ Use these words everywhere. If a word changes, change it in every text of that l
 - "Tap" is दबाओ, दाबा, દબાવો.
 - Do not guess the player's gender. Say `जीत तुम्हारी!`, not `तुम जीत गए!`, and `सीधे ऊपर!`, not `तुम चढ़ गए!`.
 - Write Milo as above. `मिलो` means "meet" in Hindi.
-- "Real" describes the flag or trap, "home" is only the goal, and "yard" is always the base. Never call the yard घर or ઘર. Marathi cells are चौकोन, because घर is the goal.
+- "Real" describes the trap, "home" is only the goal, and "yard" is always the base. Never call the yard घर or ઘર. Marathi cells are चौकोन, because घर is the goal.
 - Digits stay 0 to 9, as on the dice. Hindi sentences end with `।`, the others with a full stop. Titles and buttons have none.
 - Name a button with exactly the word on it.
