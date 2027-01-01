@@ -9,7 +9,8 @@ import { createServer, defineConfig, loadEnv, type Plugin } from 'vite';
 // Loaded only when used: other languages and other alphabets of the fonts.
 const ON_DEMAND = /^\/assets\/((hi|mr|gu)-.*\.js|.*-(cyrillic|cyrillic-ext|greek|greek-ext|hebrew|vietnamese|symbols|math)-.*\.woff2?)$/;
 // Needed by browsers and other sites, but not to play.
-const NOT_KEPT = /^\/(og|img|screens|icons\/icon-1024|[0-9a-f]{32}\.txt)/; // the last one is the public key for IndexNow
+// theme.js is kept under its name with a hash, see below.
+const NOT_KEPT = /^\/(theme\.js|og|img|screens|icons\/icon-1024|[0-9a-f]{32}\.txt)/; // the last one is the public key for IndexNow
 
 /** Writes sw.js with the list of files of this build, and preloads the app chunk. */
 function serviceWorker(): Plugin {
@@ -31,11 +32,21 @@ function serviceWorker(): Plugin {
       },
     },
     generateBundle(_options, bundle) {
+      // The page and theme.js belong together, but the network in front of the
+      // server keeps files for an hour. With a hash in its name a new one shows at once.
+      const page = bundle['index.html'];
+      const theme = readFileSync(join(publicDir, 'theme.js'), 'utf8');
+      const themeFile = `assets/theme-${createHash('sha256').update(theme).digest('hex').slice(0, 8)}.js`;
+      if (page?.type !== 'asset' || !String(page.source).includes('src="/theme.js"')) throw new Error('The page does not load theme.js');
+      page.source = String(page.source).replace('src="/theme.js"', `src="/${themeFile}"`);
+      this.emitFile({ type: 'asset', fileName: themeFile, source: theme });
+
       const hash = createHash('sha256');
       const built = Object.values(bundle).filter((f) => !f.fileName.endsWith('.map'));
       const index = built.find((f) => f.fileName === 'index.html');
       const main = built.find((f) => f.type === 'chunk' && f.isEntry);
       if (index?.type !== 'asset' || !main) throw new Error('The build has no page or no entry');
+      hash.update(themeFile);
       for (const f of built.sort((a, b) => (a.fileName < b.fileName ? -1 : 1))) hash.update(f.fileName).update(f.type === 'chunk' ? f.code : f.source);
 
       const still = readdirSync(publicDir, { recursive: true, withFileTypes: true })
@@ -45,7 +56,7 @@ function serviceWorker(): Plugin {
         .sort();
       for (const path of still) hash.update(path).update(readFileSync(join(publicDir, path)));
 
-      const assets = built.map((f) => `/${f.fileName}`).filter((path) => path !== '/index.html');
+      const assets = [...new Set([...built.map((f) => f.fileName), themeFile])].map((file) => `/${file}`).filter((path) => path !== '/index.html');
       const source = readFileSync(join(import.meta.dirname, 'src/pwa/sw.js'), 'utf8')
         .replace('__VERSION__', JSON.stringify(hash.digest('hex').slice(0, 12)))
         .replace('__FILES__', JSON.stringify([...assets.filter((path) => !ON_DEMAND.test(path)), ...still]))
