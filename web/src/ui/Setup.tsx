@@ -5,8 +5,8 @@ import { t } from '../i18n';
 import { useGame } from '../net/game';
 import { BackIcon } from './art/icons';
 import { Button, Choice, IconButton, NameField } from './controls';
-import { CLASSIC, optionsOn, PIECES } from './logic/options';
-import { botRange, changeDraft, createMessage, fitBots, SEATS, type Count, type Draft } from './logic/setup';
+import { PIECES } from './logic/options';
+import { botRange, changeDraft, createMessage, firstDraft, hardHelps, SEATS, type Count, type Draft } from './logic/setup';
 import { OptionsRow } from './Options';
 import { go, type NewMode } from './router';
 import { Seats } from './Seats';
@@ -22,20 +22,20 @@ const LEVELS = [
 ] as const;
 
 // Kept here so that a failed connection does not wipe the form.
-let kept: Draft = { players: 2, bots: 0, level: 'easy', names: [], options: CLASSIC };
+const kept: Partial<Record<NewMode, Draft>> = {};
 
 export function Setup({ mode }: { mode: NewMode }) {
-  const [draft, setDraft] = useState(() => fitBots(mode, kept));
+  const [draft, setDraft] = useState(() => kept[mode] ?? firstDraft(mode));
   const [myName, setMyName] = useMyName();
   const online = useOnline();
   const change = (part: Partial<Draft>) => {
-    kept = changeDraft(mode, draft, part);
-    setDraft(kept);
+    const next = changeDraft(mode, draft, part);
+    kept[mode] = next;
+    setDraft(next);
   };
   const { players, bots, options } = draft;
-  // The Hard bot thinks on the server, and it is no better than Medium at
-  // anything but the classic game.
-  const hard = online && optionsOn(options).length === 0 && options.pieces === 2;
+  // The Hard bot thinks on the server.
+  const hard = online && hardHelps(options);
   const levels = LEVELS.filter((l) => hard || l.value !== 'hard');
   const levelInfo = levels.find((l) => l.value === draft.level) ?? levels.at(-1)!;
   const level = levelInfo.value;

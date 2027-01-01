@@ -10,6 +10,7 @@ import { Home } from './ui/Home';
 import { GuideDialog, GuidePage } from './ui/Guide';
 import { Lobby } from './ui/Lobby';
 import { Play } from './ui/Play';
+import { firstDraft } from './ui/logic/setup';
 import { go, parseRoute, usePath } from './ui/router';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { Setup } from './ui/Setup';
@@ -96,7 +97,7 @@ export function App() {
     track('tutorial_finish');
     if (learning !== 'play') return;
     track('bot_game_start', 'easy');
-    useGame.getState().createRoom({ type: 'create', mode: 'online', players: 2, name: myName || t('You'), bots: ['easy'] }, true);
+    useGame.getState().createRoom({ type: 'create', mode: 'online', players: 2, name: myName || t('You'), bots: ['easy'], options: firstDraft('bot').options }, true);
   });
   // The friends are ready: the real game comes first.
   const started = room?.started ?? false;

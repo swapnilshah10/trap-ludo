@@ -76,8 +76,14 @@ async function activate() {
   for (const page of await self.clients.matchAll({ type: 'window' })) void page.navigate(page.url).catch(() => undefined);
 }
 
+// The server first, so that a new release shows at once. The kept page is for
+// players who are offline, or whose connection is slow.
+const PATIENCE = 2500; // milliseconds
 async function page(request) {
-  return (await own('/')) ?? fetch(request);
+  const kept = await own('/');
+  if (!kept) return fetch(request);
+  const fresh = fetch(request).then((response) => (response.ok ? response : kept), () => kept);
+  return Promise.race([fresh, new Promise((done) => setTimeout(done, PATIENCE, kept))]);
 }
 
 // The names carry a hash, so any cache that has the file has the right one.

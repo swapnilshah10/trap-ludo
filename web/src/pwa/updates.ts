@@ -34,26 +34,41 @@ export async function reloadFresh(): Promise<void> {
   else location.reload();
 }
 
+/** Whether the server's page starts the same code as this one. */
+async function isNewest(): Promise<boolean> {
+  const entry = document.querySelector<HTMLScriptElement>('script[type="module"][src^="/assets/"]')?.getAttribute('src');
+  const page = await fetch('/', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '');
+  return entry != null && page.includes(entry);
+}
+
 export async function startWorker(): Promise<void> {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   const sw = navigator.serviceWorker;
   // The first worker of a new visitor brings the same version: nothing to reload.
   let first = sw.controller === null;
+  let current = false; // this page is already the new version, only its worker is not
   let stale = false; // a new version is in charge, but this page is the old one
   const reloadWhenIdle = () => { if (stale && (wanted || idle())) location.reload(); };
   sw.addEventListener('controllerchange', () => {
-    if (first) { first = false; return; }
+    if (first || current) { first = current = false; return; }
     stale = true;
     reloadWhenIdle();
   });
 
   const reg = await sw.register('/sw.js').catch(() => null);
   if (!reg) return;
-  const offer = () => { if (reg.waiting && sw.controller) useUpdate.setState({ waiting: reg.waiting }); };
-  offer();
+  const offer = async () => {
+    const next = reg.waiting;
+    if (!next || !sw.controller) return;
+    if (await isNewest()) {
+      current = true;
+      next.postMessage('take-over');
+    } else useUpdate.setState({ waiting: next });
+  };
+  void offer();
   reg.addEventListener('updatefound', () => {
     const next = reg.installing;
-    next?.addEventListener('statechange', () => { if (next.state === 'installed') offer(); });
+    next?.addEventListener('statechange', () => { if (next.state === 'installed') void offer(); });
   });
 
   let checked = Date.now();

@@ -6,7 +6,7 @@ import { CLASSIC, optionsOn } from './options';
 import { surprise } from './placement';
 import { funnyLine } from './results';
 import { readCode } from './code';
-import { changeDraft, createMessage, type Draft } from './setup';
+import { changeDraft, createMessage, firstDraft, hardHelps, type Draft } from './setup';
 import { reachOf, tipFor } from './tips';
 
 const placeable = [0, 13, 26, 39].flatMap((s) => [5, 7, 9, 11].map((o) => s + o));
@@ -105,6 +105,15 @@ describe('options', () => {
   it('are classic unless chosen', () => {
     expect(createMessage('friends', draft).options).toEqual(CLASSIC);
     expect(optionsOn(CLASSIC)).toEqual([]);
+  });
+  it('starts with 3 pieces against bots and 2 with friends', () => {
+    expect(firstDraft('bot')).toMatchObject({ players: 2, bots: 1, options: { ...CLASSIC, pieces: 3 } });
+    expect(firstDraft('friends').options).toEqual(CLASSIC);
+    expect(firstDraft('local').options).toEqual(CLASSIC);
+  });
+  it('offers Hard only where it is better than Medium', () => {
+    expect([1, 2, 3, 4].map((pieces) => hardHelps({ ...CLASSIC, pieces: pieces as 1 | 2 | 3 | 4 }))).toEqual([false, true, true, true]);
+    expect(hardHelps({ ...CLASSIC, teams: true })).toBe(false);
   });
   it('keeps the number of pieces', () => {
     const three = changeDraft('bot', draft, { options: { ...CLASSIC, pieces: 3 } });
