@@ -16,6 +16,7 @@ pub struct Pos {
 /// What does not change during a turn.
 pub struct Model<'a> {
     pub layout: &'a Layout,
+    /// Who still plays. Without teams, a player with all tokens home is out.
     pub playing: [bool; SEATS],
     pub pieces: usize,
     pub teams: bool,
@@ -49,7 +50,7 @@ impl<'a> Model<'a> {
         let mut pieces = 0;
         for s in &view.seats {
             let i = usize::from(s.seat) % SEATS;
-            playing[i] = true;
+            playing[i] = view.options.teams || s.tokens.iter().any(|&t| t != HOME);
             pos.armed[i] = s.armed;
             pieces = s.tokens.len().min(PIECES);
             pos.tokens[i][..pieces].copy_from_slice(&s.tokens[..pieces]);
@@ -128,7 +129,8 @@ impl<'a> Model<'a> {
         };
         if self.layout.placeable.contains(&cell) {
             let mut clear = 1.0;
-            let spent = self.rivals(seat).filter(|&o| pos.armed[o]);
+            // The trap of a player who is out can still fire.
+            let spent = (0..SEATS).filter(|&o| pos.armed[o] && !self.same_side(seat, o));
             for (i, o) in spent.enumerate() {
                 clear *= 1.0 - 1.0 / self.layout.placeable.len() as f32;
                 if i == 0 {

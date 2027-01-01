@@ -154,6 +154,9 @@ export function planBatch(events: readonly GameEvent[], from: Shown, _view: Game
         shown = put(shown, e.seat, e.token, HOME);
         add(620, { kind: 'home', seat: e.seat, token: e.token });
         break;
+      case 'finished':
+        add(1300, { kind: 'win', seats: [e.seat] });
+        break;
       case 'won':
         add(1300, { kind: 'win', seats: e.seats });
         break;

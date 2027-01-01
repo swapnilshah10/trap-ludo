@@ -781,6 +781,7 @@ fn animation_time(events: &[Event]) -> u64 {
             Event::Skipped { .. } | Event::Stolen { .. } => 700,
             Event::Captured { .. } => 520,
             Event::ReachedHome { .. } => 620,
+            Event::Finished { .. } => 1300,
             Event::NoMove { .. } => 1270,
             _ => 0,
         })

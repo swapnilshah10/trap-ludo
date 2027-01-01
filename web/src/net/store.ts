@@ -72,7 +72,7 @@ const BLOCKING: ReadonlySet<Problem> = new Set<Problem>([
 ]);
 const EVENTS: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>([
   'placed', 'placement_done', 'turn', 'rolled', 'no_move', 'moved', 'slid', 'trapped', 'swapped', 'skipped',
-  'stolen', 'time_up', 'captured', 'reached_home', 'bonus', 'won',
+  'stolen', 'time_up', 'captured', 'reached_home', 'bonus', 'finished', 'won',
 ]);
 // Actions whose answer we wait for, one at a time.
 const ANSWERED: ReadonlySet<ClientMsg['type']> = new Set(['place', 'roll', 'move', 'start', 'swap_seats']);

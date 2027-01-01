@@ -72,7 +72,7 @@ fn the_last_player_keeps_all_rolls_of_the_turn() {
 }
 
 #[test]
-fn both_tokens_home_wins_at_once_in_the_last_round_too() {
+fn who_finishes_before_the_time_is_up_keeps_the_place() {
     for time_up in [false, true] {
         let mut g = game_with(3, 0, BLITZ);
         set_tokens(&mut g, 0, [HOME, 55]);
@@ -81,8 +81,18 @@ fn both_tokens_home_wins_at_once_in_the_last_round_too() {
             g.time_up().unwrap();
         }
         let events = turn(&mut g, 1, mv(1));
+        assert_eq!(events[2], Event::Finished { seat: 0, place: 1 });
+        if !time_up {
+            g.time_up().unwrap();
+        }
+        // The round is played to its end.
+        set_tokens(&mut g, 1, [YARD, YARD]);
+        assert_eq!(g.turn(), 1);
+        pass(&mut g);
+        assert_eq!(g.turn(), 2);
+        let events = pass(&mut g);
         assert!(matches!(events.last(), Some(Event::Won { seat: 0, .. })));
-        assert_eq!(g.view(None).ranking, [0, 1, 2]);
+        assert_eq!(g.view(None).ranking, [0, 2, 1]);
     }
 }
 

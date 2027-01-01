@@ -605,12 +605,10 @@ fn a_turn_never_has_more_than_three_rolls() {
 // End
 
 #[test]
-fn both_tokens_home_wins_and_ranks_by_progress() {
-    let mut g = game(4, 0);
+fn two_players_end_with_the_first_win() {
+    let mut g = game(2, 0);
     set_tokens(&mut g, 0, [HOME, 50]);
-    set_tokens(&mut g, 1, [5, YARD]);
     set_tokens(&mut g, 2, [20, 20]);
-    set_tokens(&mut g, 3, [30, YARD]);
     let events = turn(&mut g, 6, mv(1));
     assert_eq!(
         events[1..],
@@ -624,10 +622,75 @@ fn both_tokens_home_wins_and_ranks_by_progress() {
     );
     let v = g.view(None);
     assert_eq!(v.phase, Phase::Over);
-    assert_eq!(v.ranking, [0, 2, 3, 1]);
+    assert_eq!(v.ranking, [0, 2]);
     assert_eq!((v.die, v.legal.len(), v.turn), (None, 0, 0));
     assert_eq!(g.roll(0, 1), Err(RuleError::WrongPhase));
     assert_eq!(g.play(0, mv(0)), Err(RuleError::WrongPhase));
+}
+
+#[test]
+fn four_players_play_on_for_every_place() {
+    let mut g = game(4, 0);
+    set_tokens(&mut g, 0, [HOME, 50]);
+    set_tokens(&mut g, 1, [5, YARD]);
+    set_tokens(&mut g, 2, [HOME, 55]);
+    set_tokens(&mut g, 3, [HOME, 54]);
+    // A six and a token home, but no bonus roll: nothing is left to move.
+    let events = turn(&mut g, 6, mv(1));
+    assert_eq!(
+        events[1..],
+        [
+            Event::ReachedHome { seat: 0, token: 1 },
+            Event::Finished { seat: 0, place: 1 },
+            Event::Turn { seat: 1 },
+        ]
+    );
+    let v = g.view(None);
+    assert_eq!((v.phase, v.ranking), (Phase::Rolling, vec![0]));
+    assert!(v.winners.is_empty());
+    assert!(g.has_finished(0) && !g.has_finished(2));
+    // Seat 1 has the least progress of the others.
+    assert_eq!(g.standings(), [0, 2, 3, 1]);
+
+    g.roll(1, 2).unwrap();
+    g.play(1, mv(0)).unwrap();
+    let events = turn(&mut g, 1, mv(1));
+    assert_eq!(events[2], Event::Finished { seat: 2, place: 2 });
+    // Seat 3 cannot use a six, and the finished seat 0 is skipped.
+    let events = g.roll(3, 6).unwrap();
+    assert_eq!(events.last(), Some(&Event::Turn { seat: 1 }));
+    g.roll(1, 2).unwrap();
+    g.play(1, mv(0)).unwrap();
+    let events = turn(&mut g, 2, mv(1));
+    let won = Event::Won {
+        seat: 0,
+        seats: vec![0],
+    };
+    assert_eq!(events[2..], [won]);
+    let v = g.view(None);
+    assert_eq!((v.phase, v.ranking), (Phase::Over, vec![0, 2, 3, 1]));
+    assert_eq!(v.winners, [0]);
+}
+
+#[test]
+fn the_trap_of_a_finished_player_still_fires() {
+    let mut g = game(3, 0);
+    set_tokens(&mut g, 0, [HOME, 55]);
+    set_tokens(&mut g, 1, [3, YARD]);
+    set_trap(&mut g, 0, 18, TrapKind::Steal);
+    turn(&mut g, 1, mv(1));
+    let events = turn(&mut g, 2, mv(0));
+    // There is nobody to play the stolen turn, so the token goes to its yard.
+    assert!(matches!(
+        events[1],
+        Event::Trapped {
+            owner: 0,
+            kind: TrapKind::Home,
+            ..
+        }
+    ));
+    assert_eq!(tokens(&g, 1), [YARD, YARD]);
+    assert_eq!(g.turn(), 1);
 }
 
 #[test]
@@ -637,5 +700,5 @@ fn equal_progress_ranks_in_seat_order() {
     set_tokens(&mut g, 0, [10, 5]);
     set_tokens(&mut g, 1, [15, 0]);
     turn(&mut g, 1, mv(1));
-    assert_eq!(g.view(None).ranking, [2, 0, 1]);
+    assert_eq!(g.standings(), [2, 0, 1]);
 }

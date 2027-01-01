@@ -597,10 +597,12 @@ impl Room {
 
     fn leave(&mut self, i: usize) {
         self.detach(i);
-        if let Some(history) = &mut self.history {
+        let seat = self.slots[i].seat;
+        // Who has a place already can go without losing it.
+        let finished = self.game.as_ref().is_some_and(|g| g.has_finished(seat));
+        if let Some(history) = self.history.as_mut().filter(|_| !finished) {
             history.left(i);
         }
-        let seat = self.slots[i].seat;
         self.slots[i] = if self.game.is_some() {
             Slot::new(seat, self.bot_name(i), Kind::Bot(STAND_IN))
         } else {
@@ -1416,6 +1418,7 @@ fn animation_time(events: &[Event]) -> Duration {
             Event::TimeUp => 0,
             Event::Captured { .. } => 520,
             Event::ReachedHome { .. } => 620,
+            Event::Finished { .. } => 1300,
             Event::NoMove { .. } => 1270,
             _ => 0,
         })

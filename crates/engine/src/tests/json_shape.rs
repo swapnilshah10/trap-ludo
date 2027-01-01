@@ -112,6 +112,10 @@ fn samples() -> Vec<(Event, Value)> {
             json!({"type": "bonus", "seat": 0, "reason": "trapped"}),
         ),
         (
+            Event::Finished { seat: 2, place: 1 },
+            json!({"type": "finished", "seat": 2, "place": 1}),
+        ),
+        (
             Event::Won {
                 seat: 3,
                 seats: vec![3, 1],
@@ -173,7 +177,7 @@ fn events_match_protocol_ts() {
         .iter()
         .map(|(_, v)| (v["type"].as_str().unwrap().to_string(), keys(v)))
         .collect();
-    assert_eq!(in_rust.len(), 16);
+    assert_eq!(in_rust.len(), 17);
     assert_eq!(in_rust, in_ts);
 }
 
