@@ -12,12 +12,8 @@ import { prefersReducedMotion } from './useBatch';
 
 const TUMBLE_MS = 480;
 
-/** An ivory die. In play it takes the player's colour. */
 const Face = ({ pips, seat, on }: { pips: number; seat: Seat; on: boolean }) => (
-  <svg viewBox="-26 -26 52 52" aria-hidden="true">
-    <ellipse cx="2" cy="23" rx="24" ry="5" fill="var(--tl-drop)" />
-    <DieFace seat={on ? seat : null} pips={pips} />
-  </svg>
+  <svg viewBox="-30 -30 60 60" aria-hidden="true"><DieFace seat={seat} pips={pips} on={on} /></svg>
 );
 
 const randomPips = () => 1 + Math.floor(Math.random() * 6);

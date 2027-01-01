@@ -1,15 +1,20 @@
 // Tokens, and the mark of the trap being hidden.
 import { memo } from 'react';
 import type { Seat, TrapKind } from '../net/protocol';
+import { EmblemArt, Silhouette, seatDeep } from './Emblem';
 import { cellPoint } from './geometry';
-import { tokenSrc } from './renders';
 import { TrapIconArt } from './TrapIcon';
 
-/** A medal with the crest of its owner, and the shadow that it throws on the board. */
+/** A chunky toy head: the same face as the avatar, on a solid edge and a white rim, with its shadow on the board. */
 export const TokenArt = memo(({ seat }: { seat: Seat }) => (
-  <svg viewBox="-21 -20 42 42" aria-hidden="true">
-    <circle r="20.5" cx="1.2" cy="2.6" fill="var(--tl-drop)" opacity=".5" /><circle r="20.3" cx=".6" cy="1.4" fill="var(--tl-drop)" />
-    <image href={tokenSrc(seat)} x="-21" y="-21" width="42" height="42" />
+  <svg viewBox="-21.4 -20.4 42.8 42.8" aria-hidden="true">
+    <g transform="translate(1.2 4.6)" fill="#000" stroke="#000" strokeWidth="5.5" strokeLinejoin="round" opacity=".26"><Silhouette seat={seat} /></g>
+    <g fill="#fff" stroke="#fff" strokeWidth="5.5" strokeLinejoin="round">
+      <Silhouette seat={seat} />
+      <g transform="translate(0 3)"><Silhouette seat={seat} /></g>
+    </g>
+    <g transform="translate(0 3)" fill={seatDeep(seat)}><Silhouette seat={seat} /></g>
+    <EmblemArt seat={seat} rim={false} />
   </svg>
 ));
 

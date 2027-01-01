@@ -43,11 +43,11 @@ function Yard({ seat, me, name, teams, pieces }: { seat: Seat; me: Seat | null; 
       {Array.from({ length: pieces }, (_, t) => {
         const s = progressPose(seat, t, -1, me, pieces);
         return (
-          <circle key={t} cx={s.x} cy={s.y} r={(0.47 * s.s).toFixed(3)} fill={seatColour(seat)} opacity="var(--tl-ghost)" />
+          <g key={t} transform={`translate(${s.x} ${s.y}) scale(${(0.056 * s.s).toFixed(4)})`} opacity="var(--tl-ghost)"><Glyph seat={seat} fill={seatColour(seat)} /></g>
         );
       })}
       {teams && <TeamBadge seat={seat} x={p.x} y={p.y + 1.24} />}
-      <text x={p.x} y={p.y - 0.72} textAnchor="middle" className="tl-name" fontSize={Math.min(0.74, 3.1 / (Math.max(1, label.length) * 0.54))}>{label}</text>
+      <text x={p.x} y={p.y - (pieces > 2 ? 1.06 : 0.72)} textAnchor="middle" className="tl-name" fontSize={Math.min(0.74, 3.1 / (Math.max(1, label.length) * 0.54))}>{label}</text>
     </>
   );
 }

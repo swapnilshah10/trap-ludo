@@ -2,7 +2,7 @@
 // the picture always has the light look, whatever theme the app is in.
 import type { ReactNode } from 'react';
 import { DieFace } from '../board/DieFace';
-import { type Mood, PieceArt } from '../board/Emblem';
+import { EmblemArt, type Mood, seatDeep as toyDeep, toyColour } from '../board/Emblem';
 import type { Seat } from '../net/protocol';
 import { box } from '../ui/art/ink';
 
@@ -19,16 +19,44 @@ export const Solid = ({ d, fill, deep, edge = 10 }: { d: string; fill: string; d
   <><path d={d} fill={deep} transform={`translate(0 ${edge})`} /><path d={d} fill={fill} /></>
 );
 
-interface CharacterProps { seat: Seat; mood?: Mood; x: number; y: number; size: number; tilt?: number; children?: ReactNode }
+type Arms = 'up' | 'down' | 'point' | 'hold' | 'cheeks';
+// Left arm first, in the units of the body.
+const ARMS: Record<Arms, [string, string]> = {
+  up: ['M-15-27C-28-34-35-46-37-60', 'M15-27C28-34 35-46 37-60'],
+  down: ['M-16-26C-24-22-27-15-26-8', 'M16-26C24-22 27-15 26-8'],
+  point: ['M-15-25C-25-20-24-10-14-9', 'M15-27C27-28 38-31 48-36'],
+  hold: ['M-15-25C-22-14-16-9-6-11', 'M15-25C22-14 16-9 6-11'],
+  cheeks: ['M-15-24C-30-28-31-40-22-46', 'M15-24C30-28 31-40 22-46'],
+};
 
-/** A piece with its foot at x, y. About 98 units high. */
-export const Character = ({ seat, mood, x, y, size, tilt = 0, children }: CharacterProps) => (
-  <g transform={`translate(${x} ${y}) rotate(${tilt}) scale(${size})`}>
-    <ellipse cx="2" cy="-1" rx="24" ry="4" fill={INK} opacity=".3" />
-    <g transform="scale(1.1)"><PieceArt seat={seat} mood={mood} /></g>
-    {children}
-  </g>
-);
+interface CharacterProps { seat: Seat; mood?: Mood; x: number; y: number; size: number; arms?: Arms; tilt?: number; children?: ReactNode }
+
+/** Stands with its feet at x, y. About 98 units high. */
+export function Character({ seat, mood, x, y, size, arms = 'down', tilt = 0, children }: CharacterProps) {
+  const fill = toyColour(seat);
+  const deep = toyDeep(seat);
+  const limbs = ARMS[arms].map((d) => (
+    <g key={d} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={d} stroke={deep} strokeWidth="11" transform="translate(0 2)" /><path d={d} stroke={fill} strokeWidth="10" /></g>
+  ));
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${tilt}) scale(${size})`}>
+      {seat === 0 && (
+        <g fill="none" strokeLinecap="round">
+          <path d="M-12-8C-34 0-46-8-50-24" stroke={deep} strokeWidth="15" transform="translate(0 2)" />
+          <path d="M-12-8C-34 0-46-8-50-24" stroke={fill} strokeWidth="14" /><path d="M-49.5-22L-50.5-28" stroke={WHITE} strokeWidth="12" />
+        </g>
+      )}
+      {seat === 3 && <circle cx="-19" cy="-9" r="7" fill={WHITE} />}
+      {arms === 'up' && limbs}
+      <Solid edge={4} fill={fill} deep={deep} d="M-20-8C-22-28-13-42 0-42S22-28 20-8Q19-3 13-3H-13Q-19-3-20-8Z" />
+      <ellipse cy="-15" rx="11.5" ry="10.5" fill={WHITE} opacity=".6" />
+      {(arms === 'down' || arms === 'point' || arms === 'hold') && limbs}
+      {children}
+      <g transform="translate(0 -60) scale(1.72)"><EmblemArt seat={seat} mood={mood} rim={false} /></g>
+      {arms === 'cheeks' && limbs}
+    </g>
+  );
+}
 
 /** One star for every day of a streak. */
 export const Star = ({ x, y, r = 38 }: { x: number; y: number; r?: number }) => {
@@ -79,7 +107,7 @@ export const Ice = ({ x, y, w, h }: { x: number; y: number; w: number; h: number
 );
 
 export const Die = ({ x, y, size, pips, turn = 0 }: { x: number; y: number; size: number; pips: 5 | 6; turn?: number }) => (
-  <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size / 48})`}><DieFace seat={null} pips={pips} /></g>
+  <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size / 54})`}><DieFace seat={null} pips={pips} /></g>
 );
 
 /** A step. Its feet stand on the table. */

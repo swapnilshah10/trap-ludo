@@ -31,7 +31,7 @@ export const dailyCard = (run: DailyRun, link: string): Card =>
 // The heads take their colours from the page. In the picture these are always
 // the light ones, also when the app is dark.
 const LIGHT: Record<string, string> = {
-  '--ink': INK, '--outline': INK, '--paper': WHITE, '--rim': 'transparent',
+  '--ink': INK, '--outline': INK, '--paper': WHITE, '--paper-edge': '#b9c3cb', '--rim': 'transparent',
   ...Object.fromEntries([0, 1, 2, 3].flatMap((s) => [[`--seat-${s}`, seatColour(s)], [`--seat-deep-${s}`, seatDeep(s)]])),
 };
 
@@ -51,21 +51,6 @@ export function svgOf(card: Card, scale: number): string {
   const text = new XMLSerializer().serializeToString(box.firstElementChild!);
   root.unmount();
   return text.replace(/var\((--[\w-]+)[^)]*\)/g, (all, name: string) => LIGHT[name] ?? all);
-}
-
-/** An SVG image may not load other files, so its pictures travel inside it. */
-async function withPictures(svg: string): Promise<string> {
-  const names = [...new Set(svg.match(/\/art\/[\w-]+\.webp/g))];
-  const data = await Promise.all(names.map(async (name) => {
-    const blob = await (await fetch(name)).blob();
-    return new Promise<string>((done, fail) => {
-      const reader = new FileReader();
-      reader.onload = () => done(String(reader.result));
-      reader.onerror = () => fail(reader.error);
-      reader.readAsDataURL(blob);
-    });
-  }));
-  return names.reduce((text, name, i) => text.replaceAll(name, data[i]!), svg);
 }
 
 async function imageOf(svg: string): Promise<HTMLImageElement> {
@@ -99,7 +84,7 @@ async function drawAt(card: Card, scale: number): Promise<File> {
   const labels = [...scene.labels, ...footer(card.places, card.streak, card.link).labels];
   const everything = [words.title, words.line, ...labels.map((l) => l.text)].join(' ');
   const [image] = await Promise.all([
-    withPictures(svgOf(card, scale)).then(imageOf),
+    imageOf(svgOf(card, scale)),
     // Without the font, the next one in the list is used.
     Promise.all([500, 600].map((w) => document.fonts.load(fontOf(100, w), everything))).catch(() => undefined),
   ]);

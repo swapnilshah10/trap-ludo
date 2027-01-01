@@ -1,19 +1,23 @@
 # Design direction
 
-**Idea:** a well-made board game on a table, photographed in a studio. Carved, lacquered pieces with brass inlay, a wooden board, steel traps. Calm screens around it. Grown-up, never cute.
+**Idea:** bright toy animals on a well-made wooden board. The board looks real: wood, stone tiles, steel traps, scaly snakes. The animals and the dice are flat drawings with a solid lower edge, so they stand out from it at once. Calm screens around them.
 
-The pieces, tokens, dice, board, snake heads and trap jaws are path-traced 3D models (`web/public/art`, names in `web/src/board/renders.ts`). Heads are 1024 px and boards 2160 px, which is the full height of a 4K screen. Everything else is vector. The studio with the models is in `art/`; see its README.
+The board, its coloured tiles, snake heads and trap jaws are path-traced pictures (`web/public/art`, names in `web/src/board/renders.ts`). Boards are 2160 px, the full height of a 4K screen. Everything else is vector, so it is sharp at any size. The studio with the models is in `art/`; see its README.
 
-It replaces the "toy table" and the "matchbox label" looks. Avoid: googly eyes, blushing cheeks, bubble letters, rubbery shine, bouncing, folk ornaments, casino style, purple, neon, glass cards, emoji as icons.
+Carved 3D animals and 3D dice were tried and rejected by the owner on 1 January 2027. Do not bring them back.
+
+It replaces the "matchbox label" look. Avoid: bubble letters, rubbery shine, bouncing, folk ornaments, casino style, purple, neon, glass cards, emoji as icons.
 
 ## Cast (seat, colour, silhouette)
 The outline alone must tell them apart at 20 px, without colour.
-- 0 **Fox**, red lacquer: two tall pointed ears, ivory cheeks.
+- 0 **Fox**, red: two tall pointed ears, white cheeks.
 - 1 **Frog**, green: two raised eyes, very wide mouth.
-- 2 **Bear**, amber with black inlay: two small ears, short snout.
-- 3 **Bunny**, blue: two long ears.
+- 2 **Bear**, amber: two round ears, short light snout.
+- 3 **Bunny**, blue: one straight and one folded ear.
 
-Few large facets with slightly broken edges, slit eyes in brass. Moods: calm, laugh, sad; only eyes and mouth change. The head is the avatar, the whole piece stands on the home screen and the share picture, and the token is a medal with the crest.
+Drawn in `web/src/board/Emblem.tsx`. Moods: calm, laugh, sad. The head is the avatar and, with a white rim and a shadow, the token. Animals with bodies are on the home screen and the share picture.
+
+Dice are flat, rounded and in the player's own bright colour. A one is the player's head.
 
 ## Colour
 - All roles and values are in `web/src/styles/tokens.css`. Cool grey page, white cards, ink text.
@@ -45,6 +49,6 @@ The same table in the evening: a walnut board with slate tiles on a near-black b
 
 - `--ink` stays the dark ink used inside art and on bright colours in both themes; text uses `--text`.
 - In the dark, surfaces show depth by being lighter, plus a darker solid lower edge. Soft wide shadows nearly vanish.
-- Yards are dark tints of the seat colours. The rendered pieces are the same in both themes.
+- Yards are dark tints of the seat colours. The animals are the same in both themes.
 - The share picture always uses the light look.
 - Contrast in both themes: text 4.5:1, icons, borders of fields and board marks that carry meaning 3:1.

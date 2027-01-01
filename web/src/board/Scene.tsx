@@ -113,7 +113,7 @@ const SwapTrap = ({ seat, owner }: { seat: Seat; owner: Seat }) => {
 };
 
 const DieArt = ({ x, y, turn, pips }: { x: number; y: number; turn: number; pips: number }) => (
-  <g transform={`translate(${x} ${y}) rotate(${turn}) scale(.56)`}><DieFace seat={null} pips={pips} /></g>
+  <g transform={`translate(${x} ${y}) rotate(${turn}) scale(.5)`}><DieFace seat={null} pips={pips} /></g>
 );
 
 /** The owner as a burglar in the light of a torch, with the die. */

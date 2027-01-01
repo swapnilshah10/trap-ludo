@@ -72,7 +72,7 @@ export const Art = ({ box: viewBox, size, label, className, children }: ArtProps
 
 // A player's animal inside another picture: centre and width.
 export const Head = ({ seat, x, y, size, mood, turn = 0 }: { seat: Seat; x: number; y: number; size: number; mood?: Mood; turn?: number }) => (
-  <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size / 48})`}><EmblemArt seat={seat} mood={mood} small /></g>
+  <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size / 48})`}><EmblemArt seat={seat} mood={mood} /></g>
 );
 
 const TEETH = 'l3.4 8l3.4-8l3.4 8l3.4-8l3.4 8l3.4-8';

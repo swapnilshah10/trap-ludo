@@ -56,7 +56,7 @@ export const BotArt = ({ size }: { size?: number }) => (
 
 // Pictures for the how-to-play cards, 76 x 60.
 export const Die = ({ x, y, size = 28, pips, off }: { x: number; y: number; size?: number; pips: 1 | 2 | 6; off?: boolean }) => (
-  <g transform={`translate(${x + size / 2} ${y + size / 2}) scale(${size / 48})`} opacity={off ? 0.55 : 1}><DieFace seat={null} pips={pips} /></g>
+  <g transform={`translate(${x + size / 2} ${y + size / 2}) scale(${size / 54})`} opacity={off ? 0.55 : 1}><DieFace seat={null} pips={pips} /></g>
 );
 
 export const OneDieArt = () => (
