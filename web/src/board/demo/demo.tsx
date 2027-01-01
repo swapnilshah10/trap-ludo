@@ -1,6 +1,6 @@
 // Development page for the board: npx vite --port 5191, then /src/board/demo/demo.html
 // ?state=play|moving|placing|full|four|fourMoving|yards|fourPlacing  &me=0..3  &play=<event button>  &cell=<trap cell>  &theme=dark
-import '@fontsource-variable/fredoka';
+import '@fontsource-variable/bricolage-grotesque/wght.css';
 import '@fontsource-variable/figtree';
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';

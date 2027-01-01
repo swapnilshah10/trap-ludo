@@ -8,8 +8,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#eaf1fa",
-  "theme_color": "#eaf1fa",
+  "background_color": "#e7ebee",
+  "theme_color": "#e7ebee",
   "categories": ["games", "entertainment"],
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
@@ -25,8 +25,8 @@
     { "name": "Play a bot", "url": "/new/bot", "icons": [{ "src": "/icons/bot-192.png", "sizes": "192x192", "type": "image/png" }] }
   ],
   "screenshots": [
-    { "src": "/screens/phone-board.webp", "sizes": "1440x2560", "type": "image/webp", "form_factor": "narrow", "label": "The board, where hidden traps wait" },
-    { "src": "/screens/phone-home.webp", "sizes": "1440x2560", "type": "image/webp", "form_factor": "narrow", "label": "Play with friends, pass and play, or play a bot" },
-    { "src": "/screens/wide-board.webp", "sizes": "2560x1440", "type": "image/webp", "form_factor": "wide", "label": "A game of four on a big screen" }
+    { "src": "/screens/phone-board.webp", "sizes": "2160x3840", "type": "image/webp", "form_factor": "narrow", "label": "The board, where hidden traps wait" },
+    { "src": "/screens/phone-home.webp", "sizes": "2160x3840", "type": "image/webp", "form_factor": "narrow", "label": "Play with friends, pass and play, or play a bot" },
+    { "src": "/screens/wide-board.webp", "sizes": "3840x2160", "type": "image/webp", "form_factor": "wide", "label": "A game of four on a big screen" }
   ]
 }

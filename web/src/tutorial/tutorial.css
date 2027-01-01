@@ -15,7 +15,7 @@
 .tut-progress { flex: 1; min-width: 0; display: grid; gap: 3px; padding: 0 4px; }
 .tut-progress h1 { font-size: 18px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tut-progress [role='progressbar'] { display: flex; gap: 3px; }
-.tut-progress i { flex: 1; height: 7px; border-radius: 4px; background: var(--line-soft); }
+.tut-progress i { flex: 1; height: 7px; border-radius: 3px; background: var(--line-soft); }
 .tut-progress i.past { background: var(--quiet); }
 .tut-progress i.now { background: var(--action); }
 

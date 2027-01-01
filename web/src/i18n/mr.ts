@@ -63,7 +63,9 @@ const texts: Dictionary = {
   'Frog': 'बेडूक',
   'Bear': 'अस्वल',
   'Bunny': 'ससा',
-  'Brrr!': 'बर्रर्र!',
+  'Trapped!': 'अडकलात!',
+  'Frozen!': 'गोठलात!',
+  'Misses a turn': 'पाळी चुकली',
   'Swap!': 'अदलाबदली!',
   'Mine!': 'माझी पाळी!',
   '{name} is frozen and misses a turn': '{name} फ्रीज, एक पाळी गेली',
@@ -393,7 +395,6 @@ const texts: Dictionary = {
   'The four mixed traps': 'चार वेगवेगळे सापळे',
 
   // Sharing
-  'Hee!': 'ही ही!',
   'Share': 'शेअर',
   'Trap Ludo daily board {number}: 1 roll. Can you beat that?': 'Trap Ludo, आजचा बोर्ड {number}: 1 रोल. याहून कमी जमेल?',
   'Trap Ludo daily board {number}: {rolls} rolls. Can you beat that?': 'Trap Ludo, आजचा बोर्ड {number}: {rolls} रोल. याहून कमी जमेल?',

@@ -1,17 +1,17 @@
 // The cast with bodies, and their props, for the share picture. Fixed colours:
 // the picture always has the light look, whatever theme the app is in.
 import type { ReactNode } from 'react';
-import { EmblemArt, type Mood } from '../board/Emblem';
+import { DieFace } from '../board/DieFace';
+import { type Mood, PieceArt } from '../board/Emblem';
 import type { Seat } from '../net/protocol';
 import { box } from '../ui/art/ink';
 
-export const INK = '#1d2545';
+export const INK = '#17212b';
 export const WHITE = '#ffffff';
-const EDGE = '#c3cfe4';
-const STEEL = '#e6edf8';
-const STEEL_DEEP = '#93a4c4';
-const SEATS = ['#f2503f', '#12a06e', '#ffb51f', '#2e77f0'];
-const SEATS_DEEP = ['#c22f20', '#0a7550', '#d98500', '#1f5bc4'];
+const STEEL = '#dfe5e8';
+const STEEL_DEEP = '#85939d';
+const SEATS = ['#c8432f', '#1b7f5f', '#dda233', '#2f64ad'];
+const SEATS_DEEP = ['#95301f', '#115641', '#a06a12', '#1f4579'];
 export const seatColour = (seat: Seat) => SEATS[seat % 4]!;
 export const seatDeep = (seat: Seat) => SEATS_DEEP[seat % 4]!;
 
@@ -19,44 +19,16 @@ export const Solid = ({ d, fill, deep, edge = 10 }: { d: string; fill: string; d
   <><path d={d} fill={deep} transform={`translate(0 ${edge})`} /><path d={d} fill={fill} /></>
 );
 
-type Arms = 'up' | 'down' | 'point' | 'hold' | 'cheeks';
-// Left arm first, in the units of the body.
-const ARMS: Record<Arms, [string, string]> = {
-  up: ['M-15-27C-28-34-35-46-37-60', 'M15-27C28-34 35-46 37-60'],
-  down: ['M-16-26C-24-22-27-15-26-8', 'M16-26C24-22 27-15 26-8'],
-  point: ['M-15-25C-25-20-24-10-14-9', 'M15-27C27-28 38-31 48-36'],
-  hold: ['M-15-25C-22-14-16-9-6-11', 'M15-25C22-14 16-9 6-11'],
-  cheeks: ['M-15-24C-30-28-31-40-22-46', 'M15-24C30-28 31-40 22-46'],
-};
+interface CharacterProps { seat: Seat; mood?: Mood; x: number; y: number; size: number; tilt?: number; children?: ReactNode }
 
-interface CharacterProps { seat: Seat; mood?: Mood; x: number; y: number; size: number; arms?: Arms; tilt?: number; children?: ReactNode }
-
-/** Stands with its feet at x, y. About 98 units high. */
-export function Character({ seat, mood, x, y, size, arms = 'down', tilt = 0, children }: CharacterProps) {
-  const fill = seatColour(seat);
-  const deep = seatDeep(seat);
-  const limbs = ARMS[arms].map((d) => (
-    <g key={d} fill="none" strokeLinecap="round" strokeLinejoin="round"><path d={d} stroke={deep} strokeWidth="11" transform="translate(0 2)" /><path d={d} stroke={fill} strokeWidth="10" /></g>
-  ));
-  return (
-    <g transform={`translate(${x} ${y}) rotate(${tilt}) scale(${size})`}>
-      {seat === 0 && (
-        <g fill="none" strokeLinecap="round">
-          <path d="M-12-8C-34 0-46-8-50-24" stroke={deep} strokeWidth="15" transform="translate(0 2)" />
-          <path d="M-12-8C-34 0-46-8-50-24" stroke={fill} strokeWidth="14" /><path d="M-49.5-22L-50.5-28" stroke={WHITE} strokeWidth="12" />
-        </g>
-      )}
-      {seat === 3 && <circle cx="-19" cy="-9" r="7" fill={WHITE} />}
-      {arms === 'up' && limbs}
-      <Solid edge={4} fill={fill} deep={deep} d="M-20-8C-22-28-13-42 0-42S22-28 20-8Q19-3 13-3H-13Q-19-3-20-8Z" />
-      <ellipse cy="-15" rx="11.5" ry="10.5" fill={WHITE} opacity=".6" />
-      {(arms === 'down' || arms === 'point' || arms === 'hold') && limbs}
-      {children}
-      <g transform="translate(0 -60) scale(1.72)"><EmblemArt seat={seat} mood={mood} rim={false} /></g>
-      {arms === 'cheeks' && limbs}
-    </g>
-  );
-}
+/** A piece with its foot at x, y. About 98 units high. */
+export const Character = ({ seat, mood, x, y, size, tilt = 0, children }: CharacterProps) => (
+  <g transform={`translate(${x} ${y}) rotate(${tilt}) scale(${size})`}>
+    <ellipse cx="2" cy="-1" rx="24" ry="4" fill={INK} opacity=".3" />
+    <g transform="scale(1.1)"><PieceArt seat={seat} mood={mood} /></g>
+    {children}
+  </g>
+);
 
 /** One star for every day of a streak. */
 export const Star = ({ x, y, r = 38 }: { x: number; y: number; r?: number }) => {
@@ -99,26 +71,19 @@ export const Jaws = ({ x, y, w = 200, children }: { x: number; y: number; w?: nu
 
 export const Ice = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => (
   <g transform={`translate(${x - w / 2} ${y - h})`}>
-    <path d={box(0, 12, w, h, 48)} fill="#6fb4e8" opacity=".5" />
-    <path d={box(0, 0, w, h, 48)} fill="#bfe4ff" opacity=".34" />
-    <path d={box(0, 0, w, h, 48)} fill="none" stroke={WHITE} strokeWidth="10" />
+    <path d={box(0, 12, w, h, 22)} fill="#6fb4e8" opacity=".5" />
+    <path d={box(0, 0, w, h, 22)} fill="#bfe4ff" opacity=".34" />
+    <path d={box(0, 0, w, h, 22)} fill="none" stroke={WHITE} strokeWidth="10" />
     <path d={`M44 ${h * 0.42}V96Q44 48 92 48H${w * 0.42}M${w - 46} ${h - 130}V${h - 84}`} fill="none" stroke={WHITE} strokeWidth="18" strokeLinecap="round" />
   </g>
 );
 
-const PIPS: Record<5 | 6, [number, number][]> = {
-  5: [[0.27, 0.27], [0.73, 0.27], [0.5, 0.5], [0.27, 0.73], [0.73, 0.73]],
-  6: [[0.3, 0.24], [0.7, 0.24], [0.3, 0.5], [0.7, 0.5], [0.3, 0.76], [0.7, 0.76]],
-};
 export const Die = ({ x, y, size, pips, turn = 0 }: { x: number; y: number; size: number; pips: 5 | 6; turn?: number }) => (
-  <g transform={`translate(${x} ${y}) rotate(${turn}) translate(${-size / 2} ${-size / 2})`}>
-    <Solid fill={WHITE} deep={EDGE} edge={size * 0.1} d={box(0, 0, size, size, size * 0.26)} />
-    {PIPS[pips].map(([a, b]) => <circle key={`${a}-${b}`} cx={a * size} cy={b * size} r={size * 0.095} fill={INK} />)}
-  </g>
+  <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size / 48})`}><DieFace seat={null} pips={pips} /></g>
 );
 
 /** A step. Its feet stand on the table. */
-export const Block = ({ x, y, w, h, fill }: { x: number; y: number; w: number; h: number; fill: string }) => <path d={box(x - w / 2, y, w, h, 36)} fill={fill} />;
+export const Block = ({ x, y, w, h, fill }: { x: number; y: number; w: number; h: number; fill: string }) => <path d={box(x - w / 2, y, w, h, 14)} fill={fill} />;
 
 const SPOTS = [
   [70, 470, 17], [150, 610, 11], [96, 760, 14], [250, 480, 12], [1006, 480, 16], [930, 600, 12],

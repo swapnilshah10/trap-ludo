@@ -5,11 +5,9 @@ import { memo } from 'react';
 import type { Layout, Seat } from '../net/protocol';
 import { type Pt, cellPoint, offsetOf } from './geometry';
 import { heading, linkPath } from './links';
+import { SNAKE_SRC } from './renders';
 
-const WHITE = '#fff';
-const GAP = 'var(--surface)'; // keeps a slide apart from what lies under it
-const SKIN = 'var(--snake)';
-const EDGE = 'var(--tl-snake-deep)';
+const DROP = 'var(--tl-drop)'; // the shadow on the board
 const n = (v: number) => v.toFixed(3);
 const poly = (pts: Pt[], close = false) =>
   pts.map((p, i) => `${i ? 'L' : 'M'}${n(p.x)} ${n(p.y)}`).join('') + (close ? 'Z' : '');
@@ -33,38 +31,39 @@ const Snake = memo(({ from, to, me, part }: Props) => {
   if (part === 'body') {
     const width = (i: number) => {
       const t = i / last;
-      return 0.19 * (t < 0.55 ? 1 : 1 - 0.72 * ((t - 0.55) / 0.45) ** 1.2);
+      return 0.155 * (t < 0.55 ? 1 : 1 - 0.72 * ((t - 0.55) / 0.45) ** 1.2);
     };
     const left = path.map((p, i) => side(p, heading(path, i), width(i)));
     const right = path.map((p, i) => side(p, heading(path, i), -width(i)));
     const body = poly([...left, ...right.reverse()], true);
     const spots = [];
-    for (let i = 7; i < last - 8; i += 6) spots.push(<circle key={i} cx={n(path[i].x)} cy={n(path[i].y)} r={n(width(i) * 0.42)} />);
+    for (let i = 7; i < last - 8; i += 5) {
+      const h = heading(path, i);
+      const [long, wide] = [0.13, width(i) * 0.62];
+      const at = (k: number): Pt => ({ x: path[i].x + h.x * k, y: path[i].y + h.y * k });
+      spots.push(<path key={i} d={poly([at(-long), side(path[i], h, wide), at(long), side(path[i], h, -wide)], true)} />);
+    }
+    const ridge = poly(path.slice(0, Math.round(last * 0.62)));
+    const tail = poly(path.slice(Math.round(last * 0.6), last - 2));
     return (
       <g strokeLinejoin="round" strokeLinecap="round">
-        <path d={body} fill={GAP} stroke={GAP} strokeWidth=".26" />
-        <path d={body} fill={EDGE} transform="translate(0 .07)" />
-        <path d={body} fill={SKIN} />
-        <g fill="var(--snake-spot)">{spots}</g>
+        <g fill={DROP} stroke={DROP}><path d={body} strokeWidth=".16" transform="translate(.07 .12)" opacity=".5" /><path d={body} strokeWidth=".06" transform="translate(.04 .08)" /></g>
+        <path d={body} fill="#12261f" stroke="#12261f" strokeWidth=".05" />
+        <path d={body} fill="#3d6253" transform="translate(-.012 -.022)" />
+        <path d={ridge} fill="none" stroke="#5d8774" strokeWidth=".17" transform="translate(-.02 -.035)" opacity=".75" />
+        <path d={tail} fill="none" stroke="#5d8774" strokeWidth=".07" transform="translate(-.014 -.024)" opacity=".7" />
+        <path d={ridge} fill="none" stroke="#1d3a30" strokeWidth=".3" strokeDasharray=".025 .095" strokeLinecap="butt" opacity=".5" />
+        <g fill="#15291f" stroke="#c9a04e" strokeWidth=".022">{spots}</g>
+        <path d={ridge} fill="none" stroke="#dcebe2" strokeWidth=".035" transform="translate(-.045 -.075)" opacity=".5" />
       </g>
     );
   }
 
-  const head = 'M-.44-.17C-.3-.4 0-.46 .22-.36 .5-.24 .5 .24 .22 .36 0 .46-.3 .4-.44 .17Z';
-  const tongue = 'M.4 0H.6M.6 0L.7-.08M.6 0L.7 .08';
   return (
-    <g transform={`translate(${n(path[0].x)} ${n(path[0].y)}) rotate(${n(angle(heading(path, 1)) + 180)})`} strokeLinejoin="round" strokeLinecap="round">
-      <path d={head} fill={GAP} stroke={GAP} strokeWidth=".2" />
-      <path d={tongue} fill="none" stroke="var(--seat-0)" strokeWidth=".08" />
-      <path d={head} fill={SKIN} />
-      {[-1, 1].map((m) => (
-        <g key={m}>
-          <circle cx="-.02" cy={0.21 * m} r=".155" fill={WHITE} />
-          <circle cx=".03" cy={0.2 * m} r=".09" fill="var(--ink)" />
-          <circle cx=".06" cy={0.2 * m - 0.03} r=".03" fill={WHITE} />
-          <circle cx=".34" cy={0.07 * m} r=".025" fill={EDGE} />
-        </g>
-      ))}
+    <g transform={`translate(${n(path[0].x)} ${n(path[0].y)}) rotate(${n(angle(heading(path, 1)) + 180)})`} strokeLinecap="round" strokeLinejoin="round">
+      <ellipse cx=".03" cy=".05" rx=".44" ry=".3" fill={DROP} />
+      <path d="M.4 0H.6M.6 0L.7-.08M.6 0L.7 .08" fill="none" stroke="#a3281b" strokeWidth=".045" />
+      <image href={SNAKE_SRC} transform="rotate(90)" x="-.51" y="-.54" width="1.02" height="1.02" />
     </g>
   );
 });
@@ -73,7 +72,7 @@ const Snake = memo(({ from, to, me, part }: Props) => {
 const Ladder = memo(({ from, to, me, part }: Props) => {
   const path = linkPath(from, to, 'ladder', me);
   const last = path.length - 1;
-  const OFF = 0.23;
+  const OFF = 0.2;
   const [a, b] = part === 'body' ? [0, last] : [0, 5];
   const some = path.slice(a, b + 1);
   const rails = [OFF, -OFF].map((o) => poly(some.map((p, i) => side(p, heading(path, i + a), o)))).join('');
@@ -84,10 +83,14 @@ const Ladder = memo(({ from, to, me, part }: Props) => {
   }
   return (
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <path d={rails} stroke={GAP} strokeWidth=".32" />
-      <path d={rungs} stroke="var(--tl-wood-deep)" strokeWidth=".13" />
-      <path d={rails} stroke="var(--tl-wood-deep)" strokeWidth=".17" transform="translate(0 .06)" />
-      <path d={rails} stroke="var(--tl-wood)" strokeWidth=".17" />
+      {part === 'body' && <g stroke={DROP}><path d={rails} strokeWidth=".16" transform="translate(.07 .12)" opacity=".5" /><path d={rails + rungs} strokeWidth=".11" transform="translate(.04 .08)" /></g>}
+      <path d={rungs} stroke="#3f2611" strokeWidth=".11" />
+      <path d={rungs} stroke="#a8763f" strokeWidth=".07" />
+      <path d={rungs} stroke="#dcb47c" strokeWidth=".02" transform="translate(-.01 -.02)" />
+      <path d={rails} stroke="#3f2611" strokeWidth=".15" />
+      <path d={rails} stroke="#9c6a36" strokeWidth=".115" />
+      <path d={rails} stroke="#c8935a" strokeWidth=".05" transform="translate(-.014 -.02)" />
+      <path d={rails} stroke="#f0d3a4" strokeWidth=".016" transform="translate(-.028 -.034)" opacity=".8" />
     </g>
   );
 });
@@ -103,7 +106,7 @@ function Stars({ layout, me }: { layout: Layout; me: Seat | null }) {
       {layout.safe.filter((c) => offsetOf(c) !== 0).map((c) => {
         const p = cellPoint(c, me);
         return (
-          <path key={c} transform={`translate(${p.x} ${p.y})`} fill="var(--line-strong)" stroke="var(--line-strong)" strokeWidth=".1" strokeLinejoin="round"
+          <path key={c} transform={`translate(${p.x} ${p.y})`} fill="var(--tl-star)" stroke="var(--tl-star)" strokeWidth=".1" strokeLinejoin="round"
             d="M0-.3L.085-.11 .29-.09 .137 .045 .18 .245 0 .14-.18 .245-.137 .045-.29-.09-.085-.11Z" />
         );
       })}

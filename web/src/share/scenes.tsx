@@ -11,16 +11,16 @@ import { Bits, Block, Character, Die, Ice, INK, Jaws, seatColour, seatDeep, Soli
 export const WIDTH = 1080;
 export const HEIGHT = 1350;
 const GROUND = 905;
-const SOFT = '#d5dfee';
-const QUIET = '#56607f';
-const ACTION = '#5b45e0';
-const ACTION_DEEP = '#4231b0';
+const SOFT = '#d2d9de';
+const QUIET = '#4e5c68';
+const ACTION = '#17495a';
+const ACTION_DEEP = '#0f3340';
 
 export interface Label { text: string; x: number; y: number; width: number; height: number; size: number; colour: string; turn?: number; align?: 'left' | 'center' }
 export interface Scene { art: ReactNode; labels: Label[]; back: string; onBack: string }
 
 // Dark enough for white letters, except honey, which carries ink.
-const BACKS = ['#c22f20', '#0a7550', '#ffb51f', '#1f5bc4'];
+const BACKS = ['#95301f', '#115641', '#dda233', '#1f4579'];
 /** A seat colour that nobody in the picture has, so that everybody stands out. */
 function backFor(shown: Seat[]): { seat: Seat; back: string; onBack: string } {
   const seat = [3, 1, 0, 2].find((s) => !shown.includes(s)) ?? 3;
@@ -31,26 +31,22 @@ const NIGHT = { back: INK, onBack: WHITE };
 export const Table = () => (
   <>
     <path d={`M0 ${GROUND - 30}H1080V1350H0Z`} fill={WHITE} />
-    {Array.from({ length: 9 }, (_, i) => <path key={i} d={box(6 + i * 120, GROUND - 14, 108, 62, 18)} fill={[2, 6].includes(i) ? SOFT : '#eaf1fa'} />)}
+    {Array.from({ length: 9 }, (_, i) => <path key={i} d={box(6 + i * 120, GROUND - 14, 108, 62, 18)} fill={[2, 6].includes(i) ? SOFT : '#e7ebee'} />)}
   </>
 );
-const giggle = (x: number, y: number, turn: number, size: number, colour: string): Label =>
-  ({ text: t('Hee!'), x, y, width: 260, height: size * 1.3, size, colour, turn });
-// The bright blue is too dark on the night colour.
-const shout = (seat: Seat) => (seat === 3 ? '#7db0ff' : seatColour(seat));
 
 function trapScene({ owner, victim, trap }: Extract<Moment, { kind: 'trap' }>): Scene {
   if (trap === 'steal') {
     return {
       ...NIGHT,
-      labels: [giggle(400, 500, -8, 62, shout(owner))],
+      labels: [],
       art: (
         <>
-          <Character seat={victim} mood="sad" x={262} y={GROUND + 10} size={3.5} arms="cheeks" />
+          <Character seat={victim} mood="sad" x={262} y={GROUND + 10} size={3.5} />
           <path d="M452 640H540M428 720H520M462 800H532" stroke={WHITE} strokeWidth="16" strokeLinecap="round" opacity=".55" />
-          <Character seat={owner} mood="laugh" x={740} y={GROUND + 14} size={4.5} arms="hold" tilt={9}>
-            <g transform="translate(15 -20) scale(.23)"><Die x={0} y={0} size={150} pips={6} turn={-12} /></g>
-            <g transform="translate(-14 -16) scale(.23)"><Die x={0} y={0} size={130} pips={5} turn={10} /></g>
+          <Character seat={owner} mood="laugh" x={740} y={GROUND + 14} size={4.5} tilt={9}>
+            <g transform="translate(23 -11) scale(.15)"><Die x={0} y={0} size={150} pips={6} turn={-12} /></g>
+            <g transform="translate(-23 -10) scale(.15)"><Die x={0} y={0} size={130} pips={5} turn={10} /></g>
           </Character>
         </>
       ),
@@ -59,26 +55,26 @@ function trapScene({ owner, victim, trap }: Extract<Moment, { kind: 'trap' }>): 
   if (trap === 'swap') {
     return {
       ...NIGHT,
-      labels: [giggle(420, 480, -8, 62, shout(owner))],
+      labels: [],
       art: (
         <>
           <SwapArrows y={680} />
-          <Character seat={owner} mood="laugh" x={264} y={GROUND + 10} size={4.3} arms="up" />
-          <Character seat={victim} mood="sad" x={820} y={GROUND + 10} size={3.8} arms="cheeks" />
+          <Character seat={owner} mood="laugh" x={264} y={GROUND + 10} size={4.3} />
+          <Character seat={victim} mood="sad" x={820} y={GROUND + 10} size={3.8} />
         </>
       ),
     };
   }
   return {
     ...NIGHT,
-    labels: [giggle(470, 424, 8, 70, shout(owner))],
+    labels: [],
     art: (
       <>
-        <Character seat={owner} mood="laugh" x={318} y={GROUND + 10} size={4.7} arms="point" tilt={-3} />
+        <Character seat={owner} mood="laugh" x={318} y={GROUND + 10} size={4.7} tilt={-3} />
         {trap === 'freeze' ? (
-          <><Character seat={victim} mood="sad" x={800} y={GROUND - 6} size={3.4} arms="up" /><Ice x={800} y={GROUND + 28} w={392} h={392} /></>
+          <><Character seat={victim} mood="sad" x={800} y={GROUND - 6} size={3.4} /><Ice x={800} y={GROUND + 28} w={392} h={392} /></>
         ) : (
-          <Jaws x={790} y={GROUND - 4} w={216}><Character seat={victim} mood="sad" x={0} y={14} size={3.5} arms="up" /></Jaws>
+          <Jaws x={790} y={GROUND - 4} w={216}><Character seat={victim} mood="sad" x={0} y={14} size={3.5} /></Jaws>
         )}
       </>
     ),
@@ -98,9 +94,9 @@ function podiumScene(order: Seat[], behind: number | null): Scene {
         {behind === null ? <Bits skip={ground} /> : <path d="M176 560Q190 640 262 600T372 520M322 508L380 510L384 566" fill="none" stroke={onBack} strokeWidth="18" strokeLinecap="round" strokeLinejoin="round" />}
         {order.slice(1, 3).map((seat, i) => {
           const [x, y] = beside[i]!;
-          return <g key={seat}><Character seat={seat} mood="sad" x={x} y={y} size={2.1} arms={i ? 'cheeks' : 'down'} /><Block x={x} y={y} w={270} h={965 - y} fill={SOFT} /></g>;
+          return <g key={seat}><Character seat={seat} mood="sad" x={x} y={y} size={2.1} /><Block x={x} y={y} w={270} h={965 - y} fill={SOFT} /></g>;
         })}
-        <Character seat={winner} mood="laugh" x={540} y={top + 2} size={3.3} arms="up" />
+        <Character seat={winner} mood="laugh" x={540} y={top + 2} size={3.3} />
         <Block x={540} y={top} w={336} h={218} fill={seatDeep(winner)} />
         <Block x={540} y={top} w={336} h={204} fill={seatColour(winner)} />
       </>
@@ -116,9 +112,9 @@ function teamScene(winners: Seat[], losers: Seat[]): Scene {
     art: (
       <>
         <Bits skip={seat} />
-        {losers.map((s, i) => <Character key={s} seat={s} mood="sad" x={i ? 972 : 108} y={GROUND + 8} size={1.8} arms="cheeks" />)}
-        <Character seat={a} mood="laugh" x={384} y={808} size={3.6} arms="up" tilt={-4} />
-        <Character seat={b} mood="laugh" x={696} y={808} size={3.6} arms="up" tilt={4} />
+        {losers.map((s, i) => <Character key={s} seat={s} mood="sad" x={i ? 972 : 108} y={GROUND + 8} size={1.8} />)}
+        <Character seat={a} mood="laugh" x={384} y={808} size={3.6} tilt={-4} />
+        <Character seat={b} mood="laugh" x={696} y={808} size={3.6} tilt={4} />
         <Block x={540} y={804} w={640} h={174} fill={ACTION_DEEP} /><Block x={540} y={804} w={640} h={160} fill={ACTION} />
       </>
     ),
@@ -131,9 +127,9 @@ function lostScene(winner: Seat, you: Seat): Scene {
     back, onBack, labels: [],
     art: (
       <>
-        <Character seat={winner} mood="laugh" x={800} y={722} size={2.7} arms="up" />
+        <Character seat={winner} mood="laugh" x={800} y={722} size={2.7} />
         <Block x={800} y={720} w={300} h={245} fill={SOFT} />
-        <Character seat={you} mood="sad" x={350} y={GROUND + 12} size={4.6} arms="cheeks" />
+        <Character seat={you} mood="sad" x={350} y={GROUND + 12} size={4.6} />
       </>
     ),
   };
@@ -159,9 +155,9 @@ export function dailyScene(rolls: number): Scene {
     art: (
       <>
         <Bits skip={3} />
-        <Character seat={2} mood="sad" x={868} y={GROUND + 4} size={3.2} arms="cheeks" />
+        <Character seat={2} mood="sad" x={868} y={GROUND + 4} size={3.2} />
         <Solid fill={WHITE} deep={SOFT} edge={20} d={box(306, 456, 468, 350, 84)} />
-        <Character seat={0} mood="laugh" x={214} y={GROUND + 10} size={3.8} arms="up" />
+        <Character seat={0} mood="laugh" x={214} y={GROUND + 10} size={3.8} />
         <Die x={540} y={GROUND - 24} size={116} pips={6} turn={-8} />
       </>
     ),
@@ -192,7 +188,7 @@ export function footer(places: Place[], streak: number | null, link: string): { 
       <>
         {places.map(({ seat, place }, i) => (
           <g key={seat}>
-            <g transform={`translate(${middle(i)} 1072) scale(2.3)`}><EmblemArt seat={seat} mood={place === 1 ? 'laugh' : 'calm'} rim={false} /></g>
+            <g transform={`translate(${middle(i)} 1072) scale(2.3)`}><EmblemArt seat={seat} mood={place === 1 ? 'laugh' : 'calm'} /></g>
             <circle cx={middle(i) + 48} cy="1110" r="29" fill={WHITE} /><circle cx={middle(i) + 48} cy="1110" r="24" fill={place === 1 ? ACTION : INK} />
           </g>
         ))}

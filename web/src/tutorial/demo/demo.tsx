@@ -1,6 +1,6 @@
 // Development page for the lesson: npx vite --port 5193, then /src/tutorial/demo/demo.html
 import '@fontsource-variable/figtree';
-import '@fontsource-variable/fredoka';
+import '@fontsource-variable/bricolage-grotesque/wght.css';
 import '../../styles/tokens.css';
 import '../../styles/app.css';
 import { StrictMode, useState } from 'react';

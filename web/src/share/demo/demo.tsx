@@ -1,7 +1,7 @@
 // Development page for the share pictures: /src/share/demo/demo.html shows them
 // all; ?game=trap shows the button of one game. &theme=dark for the dark theme.
 import '@fontsource-variable/figtree/wght.css';
-import '@fontsource-variable/fredoka/wght.css';
+import '@fontsource-variable/bricolage-grotesque/wght.css';
 import '../../styles/tokens.css';
 import '../../styles/app.css';
 import { useEffect, useState } from 'react';

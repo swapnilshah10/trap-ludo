@@ -6,7 +6,7 @@ import {
   progressPose, tokenPoses, turn,
 } from './geometry';
 import { linkPath } from './links';
-import { WORDS, trapCentre, wordHalf } from './trapPlace';
+import { WORD, trapCentre } from './trapPlace';
 
 const VIEWERS = [null, 0, 1, 2, 3];
 const cells = Array.from({ length: 52 }, (_, i) => i);
@@ -165,11 +165,11 @@ describe('positions', () => {
 });
 
 describe('trap scene', () => {
-  it('keeps jaws and all three words on the board for every cell and rotation', () => {
+  it('keeps jaws and its word on the board for every cell and rotation', () => {
     for (const me of [null, 0, 1, 2, 3]) {
       for (let cell = 0; cell < 52; cell++) {
         const c = trapCentre(cellPoint(cell, me));
-        const boxes = [{ x: c.x, y: c.y, half: { x: 4.4, y: 4.4 } }, ...WORDS.map((w) => ({ x: c.x + w.x, y: c.y + w.y, half: wordHalf(w) }))];
+        const boxes = [{ x: c.x, y: c.y, half: { x: 4.4, y: 4.4 } }, { x: c.x, y: c.y + WORD.y, half: { x: WORD.w / 2, y: WORD.h / 2 } }];
         for (const b of boxes) {
           for (const k of ['x', 'y'] as const) {
             expect(b[k] - b.half[k], `cell ${cell}, me ${me}`).toBeGreaterThanOrEqual(-1e-9);

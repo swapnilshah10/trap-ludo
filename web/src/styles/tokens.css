@@ -2,119 +2,119 @@
    theme.js in web/public keeps data-theme on <html> up to date. */
 
 :root {
-  --font-display: 'Fredoka Variable', 'Fredoka', sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif;
   --font-text: 'Figtree Variable', 'Figtree', sans-serif;
   --line: 2px;
-  --radius: 18px;
-  --radius-s: 12px;
-  --radius-l: 28px;
+  --radius: 10px;
+  --radius-s: 7px;
+  --radius-l: 16px;
   --tap: 44px;
   --fast: 140ms;
   --slow: 240ms;
-  --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
-  --off: 4px; /* depth of the solid lower edge */
+  --spring: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --off: 2px; /* depth of the solid lower edge */
 }
 
 /* data-look="light" keeps a part of the page in the light look, for the share picture. */
 :root, [data-look='light'] {
   color-scheme: light;
   /* surfaces */
-  --bg: #eaf1fa;
-  --surface: #ffffff; /* cards, board, buttons */
-  --surface-hover: #f6f9fe;
-  --raised: #edf1f9; /* track cells, fields and boxes on a card */
-  --well: #e4ebf6; /* sunk row of choices, disabled buttons, pressed icons */
-  --edge: #c3cfe4; /* solid lower edge of a surface */
-  --line-soft: #d5dfee; /* dividers and rims without a meaning of their own */
-  --line-strong: #7986a8; /* border of a field: 3:1 */
-  --scrim: rgb(29 37 69 / 0.6); /* behind a dialog */
-  --shade: rgb(29 37 69 / 0.28); /* colour of small soft shadows */
-  --shadow: 0 20px 48px -20px rgb(29 37 69 / 0.28);
+  --bg: #e7ebee;
+  --surface: #fdfdfc; /* cards, board, buttons */
+  --surface-hover: #f4f6f7;
+  --raised: #e9edef; /* track cells, fields and boxes on a card */
+  --well: #dae0e4; /* sunk row of choices, disabled buttons, pressed icons */
+  --edge: #b9c3cb; /* solid lower edge of a surface */
+  --line-soft: #d2d9de; /* dividers and rims without a meaning of their own */
+  --line-strong: #74838e; /* border of a field: 3:1 */
+  --scrim: rgb(23 33 43 / 0.6); /* behind a dialog */
+  --shade: rgb(23 33 43 / 0.28); /* colour of small soft shadows */
+  --shadow: 0 20px 48px -20px rgb(23 33 43 / 0.28);
   /* text */
-  --text: #1d2545;
-  --quiet: #56607f;
-  --link: #4231b0; /* links, focus ring, coloured text */
-  --good: #0a7550; /* text */
-  --bad: #c22f20; /* text */
+  --text: #17212b;
+  --quiet: #4e5c68;
+  --link: #17495a; /* links, focus ring, coloured text */
+  --good: #115641; /* text */
+  --bad: #a92a1c; /* text */
   /* fills that carry white text */
   --on-fill: #ffffff;
-  --action: #5b45e0;
-  --action-hover: #6a55ea;
-  --action-deep: #4231b0;
-  --danger: #c22f20;
-  --danger-deep: #8f1f13;
-  --go: #0a7550; /* a switch that is on */
+  --action: #17495a;
+  --action-hover: #1f5a6e;
+  --action-deep: #0f3340;
+  --danger: #b92d1e;
+  --danger-deep: #7f1d12;
+  --go: #115641; /* a switch that is on */
   /* small loud things: toasts, bubbles, stamps, the chosen option */
-  --pop: #1d2545;
+  --pop: #17212b;
   --on-pop: #ffffff;
   /* seats: large areas and marks, tints for yards, and deep fills for text */
-  --seat-0: #f2503f;
-  --seat-1: #12a06e;
-  --seat-2: #ffb51f;
-  --seat-3: #2e77f0;
-  --tint-0: #fee3df;
-  --tint-1: #d3f1e4;
-  --tint-2: #fff0cd;
-  --tint-3: #dbe8fe;
+  --seat-0: #c8432f;
+  --seat-1: #1b7f5f;
+  --seat-2: #dda233;
+  --seat-3: #2f64ad;
+  --tint-0: #f2ddd8;
+  --tint-1: #d6e8e0;
+  --tint-2: #f5e8cc;
+  --tint-3: #d9e3f0;
   /* art */
-  --outline: #1d2545; /* lines that stand on a surface, such as flag poles */
-  --pit: #1d2545; /* a hole in the ground */
+  --outline: #17212b; /* lines that stand on a surface, such as flag poles */
+  --pit: #17212b; /* a hole in the ground */
   --rim: transparent; /* thin light rim around dark parts of characters */
-  --paper: #ffffff; /* white toys: dice, eyes, paper */
-  --paper-edge: #c3cfe4;
-  --snake: #5fa8a0;
-  --snake-spot: #bfe3dc;
+  --paper: #fdfdfc; /* white toys: dice, eyes, paper */
+  --paper-edge: #b9c3cb;
+  --snake: #6b8a7f;
+  --snake-spot: #3d5450;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #12172b;
-  --surface: #1c2340;
-  --surface-hover: #232b4e;
-  --raised: #28315a;
-  --well: #262f56;
-  --edge: #0a0e1d;
-  --line-soft: #333d6a;
-  --line-strong: #808dc0;
+  --bg: #11181e;
+  --surface: #1a232b;
+  --surface-hover: #222d36;
+  --raised: #27333d;
+  --well: #212c35;
+  --edge: #090d11;
+  --line-soft: #33414c;
+  --line-strong: #7d8e9b;
   --scrim: rgb(6 9 20 / 0.72);
   --shade: rgb(4 6 14 / 0.5);
   --shadow: 0 12px 28px -16px rgb(4 6 14 / 0.6);
-  --text: #eef2ff;
-  --quiet: #a9b4d6;
-  --link: #b3a8ff;
-  --good: #4fd6a4;
-  --bad: #ff9486;
-  --action: #6a55ea;
-  --action-hover: #7160eb;
-  --action-deep: #4130a8;
-  --danger: #cb3a2a;
-  --danger-deep: #7d1b10;
-  --go: #0e8258;
-  --pop: #eef2ff;
-  --on-pop: #1d2545;
-  --seat-0: #ff6a58;
-  --seat-1: #2cc48c;
-  --seat-2: #ffc145;
-  --seat-3: #5c98ff;
-  --tint-0: #47293f;
-  --tint-1: #1b4250;
-  --tint-2: #473d3f;
-  --tint-3: #283d6e;
-  --outline: #97a4d2;
-  --pit: #070a16;
-  --rim: #8d95b6; /* opaque, because ears and head overlap */
-  --paper: #f1f4fc;
-  --paper-edge: #aab6d6;
-  --snake: #68b3aa;
-  --snake-spot: #c4e6e0;
+  --text: #edf1f3;
+  --quiet: #a5b3bd;
+  --link: #8cc3d4;
+  --good: #62c49f;
+  --bad: #f09384;
+  --action: #2a7188;
+  --action-hover: #317d96;
+  --action-deep: #17475a;
+  --danger: #c23e2d;
+  --danger-deep: #701b10;
+  --go: #1c7d5c;
+  --pop: #edf1f3;
+  --on-pop: #17212b;
+  --seat-0: #dd5f49;
+  --seat-1: #3a9f7c;
+  --seat-2: #e3ae48;
+  --seat-3: #5a8ccf;
+  --tint-0: #3d2a2b;
+  --tint-1: #1d3835;
+  --tint-2: #3a3329;
+  --tint-3: #24364b;
+  --outline: #93a3af;
+  --pit: #070a0d;
+  --rim: #85939d; /* opaque, because ears and head overlap */
+  --paper: #f0f2f1;
+  --paper-edge: #a6b1b9;
+  --snake: #7a998e;
+  --snake-spot: #42594f;
 }
 
 /* The same in both themes. */
 :root, [data-look='light'] {
-  --ink: #1d2545; /* dark ink inside art and on bright colours. Text uses --text. */
-  --red-deep: #c22f20;
-  --teal-deep: #0a7550;
-  --blue-deep: #1f5bc4;
+  --ink: #17212b; /* dark ink inside art and on bright colours. Text uses --text. */
+  --red-deep: #95301f;
+  --teal-deep: #115641;
+  --blue-deep: #1f4579;
   --seat-deep-0: var(--red-deep);
   --seat-deep-1: var(--teal-deep);
   --seat-deep-2: var(--seat-2); /* honey stays bright and carries dark ink */

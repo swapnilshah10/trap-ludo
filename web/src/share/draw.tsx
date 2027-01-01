@@ -10,7 +10,7 @@ import { type Box, fit, squeeze } from './text';
 import { INK, seatColour, seatDeep, WHITE } from './toys';
 import { type DailyRun, dailyWords, tidyName, type Words, wordsFor } from './words';
 
-const FONT = "'Fredoka Variable', Fredoka, 'Noto Sans Devanagari', 'Noto Sans Gujarati', sans-serif";
+const FONT = "'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Noto Sans Devanagari', 'Noto Sans Gujarati', sans-serif";
 const fontOf = (size: number, weight = 600) => `${weight} ${size}px ${FONT}`;
 
 export interface Card { scene: Scene; words: Words; places: Place[]; streak: number | null; link: string }
@@ -53,6 +53,21 @@ export function svgOf(card: Card, scale: number): string {
   return text.replace(/var\((--[\w-]+)[^)]*\)/g, (all, name: string) => LIGHT[name] ?? all);
 }
 
+/** An SVG image may not load other files, so its pictures travel inside it. */
+async function withPictures(svg: string): Promise<string> {
+  const names = [...new Set(svg.match(/\/art\/[\w-]+\.webp/g))];
+  const data = await Promise.all(names.map(async (name) => {
+    const blob = await (await fetch(name)).blob();
+    return new Promise<string>((done, fail) => {
+      const reader = new FileReader();
+      reader.onload = () => done(String(reader.result));
+      reader.onerror = () => fail(reader.error);
+      reader.readAsDataURL(blob);
+    });
+  }));
+  return names.reduce((text, name, i) => text.replaceAll(name, data[i]!), svg);
+}
+
 async function imageOf(svg: string): Promise<HTMLImageElement> {
   const img = new Image();
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -84,7 +99,7 @@ async function drawAt(card: Card, scale: number): Promise<File> {
   const labels = [...scene.labels, ...footer(card.places, card.streak, card.link).labels];
   const everything = [words.title, words.line, ...labels.map((l) => l.text)].join(' ');
   const [image] = await Promise.all([
-    imageOf(svgOf(card, scale)),
+    withPictures(svgOf(card, scale)).then(imageOf),
     // Without the font, the next one in the list is used.
     Promise.all([500, 600].map((w) => document.fonts.load(fontOf(100, w), everything))).catch(() => undefined),
   ]);

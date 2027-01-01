@@ -13,13 +13,16 @@
   container-type: inline-size;
   touch-action: manipulation;
   isolation: isolate;
-  border-radius: 6.9cqi;
+  border-radius: 1.8cqi;
 }
 .tl-board.is-placing { touch-action: none; }
 .tl-board::before { /* one soft shadow under the whole board */
-  content: ''; position: absolute; inset: 0; border-radius: 6.9cqi; box-shadow: 0 10px 30px -8px var(--tl-shadow);
+  content: ''; position: absolute; inset: 0; border-radius: 1.8cqi; box-shadow: 0 10px 30px -8px var(--tl-shadow);
 }
 .tl-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the board itself: one picture for each theme, and the other one is never loaded */
+.tl-wood { border-radius: 1.8cqi; }
+:root:not([data-theme='dark']) .tl-wood.is-dark, :root[data-theme='dark'] .tl-wood.is-light { display: none; }
 /* slides: ends first, bodies last */
 .tl-links { pointer-events: none; }
 .tl-links.is-calm .tl-bodies { opacity: .5; }
@@ -54,60 +57,49 @@
 .tl-hit:focus-visible { outline: 3px solid var(--link); box-shadow: inset 0 0 0 3px var(--surface), 0 0 0 6px var(--surface); }
 
 /* the trap being hidden */
-.tl-plant { animation: tl-plant 260ms cubic-bezier(.3, 1.6, .5, 1) backwards; }
+.tl-plant { animation: tl-plant 260ms cubic-bezier(.2, .8, .3, 1) backwards; }
 @keyframes tl-plant { from { transform: scale(.2); opacity: 0; } }
 
 /* effects */
 .tl-fx { position: absolute; z-index: 20; transform: translate(-50%, -50%); pointer-events: none; }
 .tl-fx svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.tl-pop { animation: tl-pop 240ms cubic-bezier(.3, 1.6, .5, 1) backwards; }
+.tl-pop { animation: tl-pop 240ms cubic-bezier(.2, .8, .3, 1) backwards; }
 @keyframes tl-pop { from { transform: scale(.2); opacity: 0; } }
 .tl-brief { animation: tl-brief 420ms ease-in 100ms forwards; }
 @keyframes tl-brief { to { opacity: 0; } }
 .tl-phew { width: max-content; z-index: 35; }
 .tl-phew span {
-  display: block; padding: .1em .7em; font: 600 max(20px, 6cqi)/1.4 var(--font-display); color: var(--ink);
-  background: var(--paper); border-radius: 1em; box-shadow: 0 .18em 0 var(--paper-edge), 0 .5em 1.2em var(--shade);
+  display: block; padding: .1em .7em; font: 600 max(16px, 4.4cqi)/1.5 var(--font-text); color: var(--ink);
+  background: var(--paper); border-radius: .35em; box-shadow: 0 .4em 1.2em var(--shade);
 }
 .tl-bits { animation: tl-bits 420ms cubic-bezier(.2, .8, .4, 1) backwards; }
 @keyframes tl-bits { from { transform: scale(.35); } }
 
 /* hero moment: the trap */
 .tl-trap { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
-.tl-dim { position: absolute; inset: -2.8%; background: var(--tl-dim); opacity: .72; animation: tl-in 160ms linear backwards; border-radius: 6.9cqi; }
+.tl-dim { position: absolute; inset: -2.8%; background: var(--tl-dim); opacity: .72; animation: tl-in 160ms linear backwards; border-radius: 1.8cqi; }
 @keyframes tl-in { from { opacity: 0; } }
-.tl-pit { animation: tl-pit 300ms cubic-bezier(.3, 1.5, .5, 1) 130ms backwards; }
+.tl-pit { animation: tl-pit 300ms cubic-bezier(.2, .8, .3, 1) 130ms backwards; }
 @keyframes tl-pit { from { transform: scale(.08); opacity: 0; } }
-.tl-jaw-up { animation: tl-jaw-up 330ms cubic-bezier(.2, 1.7, .5, 1) 120ms backwards; }
-.tl-jaw-down { animation: tl-jaw-down 330ms cubic-bezier(.2, 1.7, .5, 1) 120ms backwards; }
+.tl-jaw-up { animation: tl-jaw-up 330ms cubic-bezier(.2, .8, .3, 1) 120ms backwards; }
+.tl-jaw-down { animation: tl-jaw-down 330ms cubic-bezier(.2, .8, .3, 1) 120ms backwards; }
 @keyframes tl-jaw-up { from { transform: translateY(6%) scale(.5, .12); opacity: 0; } }
 @keyframes tl-jaw-down { from { transform: translateY(-6%) scale(.5, .12); opacity: 0; } }
 .tl-glow, .tl-laughers, .tl-ha { opacity: 0; }
 .tl-trap[data-phase='laugh'] :is(.tl-glow, .tl-laughers, .tl-ha),
 .tl-trap[data-phase='fly'] :is(.tl-glow, .tl-laughers, .tl-ha) { opacity: 1; }
-.tl-trap[data-phase='laugh'] :is(.tl-glow) { animation: tl-pop 220ms cubic-bezier(.3, 1.5, .5, 1) backwards; }
+.tl-trap[data-phase='laugh'] :is(.tl-glow) { animation: tl-pop 220ms cubic-bezier(.2, .8, .3, 1) backwards; }
 .tl-laughers { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .tl-laugher { position: relative; width: 74%; height: 74%; }
 .tl-laughers.n2 .tl-laugher { width: 46%; height: 46%; }
 .tl-laughers.n3 .tl-laugher { width: 34%; height: 34%; }
 .tl-trap[data-phase='laugh'] .tl-laugher { animation: tl-laugh 700ms ease-out backwards; }
-@keyframes tl-laugh {
-  0% { transform: translateY(30%) scale(.15); }
-  28% { transform: translateY(-9%) scale(1.14); }
-  42% { transform: translateY(3%) scale(.97, 1.03) rotate(-4deg); }
-  56% { transform: translateY(-6%) scale(1.04) rotate(4deg); }
-  70% { transform: translateY(3%) scale(.98, 1.03) rotate(-3deg); }
-  84% { transform: translateY(-4%) rotate(3deg); }
-  100% { transform: none; }
-}
+@keyframes tl-laugh { 0% { transform: translateY(16%) scale(.5); opacity: 0; } 35% { transform: none; opacity: 1; } 55% { transform: translateY(-3%); } 75% { transform: none; } }
 .tl-ha {
   position: absolute; translate: -50% -50%; white-space: nowrap; font: 700 11.5cqi/1 var(--font-display); color: var(--on-fill);
-  text-shadow: 0 .07em 0 var(--ink);
+  letter-spacing: -.01em;
 }
-.tl-trap[data-phase='laugh'] .tl-ha { animation: tl-pop 200ms cubic-bezier(.3, 1.7, .5, 1) backwards; }
-.tl-trap[data-phase='laugh'] .tl-ha:nth-of-type(1) { animation-delay: 120ms; }
-.tl-trap[data-phase='laugh'] .tl-ha:nth-of-type(2) { animation-delay: 260ms; }
-.tl-trap[data-phase='laugh'] .tl-ha:nth-of-type(3) { animation-delay: 400ms; }
+.tl-trap[data-phase='laugh'] .tl-ha { animation: tl-pop 200ms cubic-bezier(.2, .8, .3, 1) backwards; }
 .tl-trap[data-phase='fly'] { animation: tl-out 260ms ease-in 190ms forwards; }
 @keyframes tl-out { to { opacity: 0; } }
 .tl-winner { position: absolute; inset: 24%; animation: tl-laugh 800ms ease-out backwards; }
@@ -120,7 +112,7 @@
 .tl-trap[data-type='freeze'][data-phase='fly'] { animation-delay: 40ms; }
 .tl-peep, .tl-cross { opacity: 0; }
 .tl-trap:is([data-phase='laugh'], [data-phase='fly']) :is(.tl-peep, .tl-cross) { opacity: 1; }
-.tl-ice { animation: tl-ice 360ms cubic-bezier(.3, 1.6, .5, 1) 90ms backwards; }
+.tl-ice { animation: tl-ice 360ms cubic-bezier(.2, .8, .3, 1) 90ms backwards; }
 @keyframes tl-ice { from { transform: translateY(-46%) scale(.8, 1.15); opacity: 0; } 60% { transform: translateY(0) scale(1.08, .9); opacity: 1; } }
 .tl-trap[data-phase='laugh'] .tl-shiver { animation: tl-shiver 90ms linear 8 alternate; }
 @keyframes tl-shiver { from { translate: -1px 0; } to { translate: 1px 0; } }
@@ -130,11 +122,11 @@
 .tl-trap[data-phase='laugh'] .tl-cross-b { animation: tl-cross-b 480ms cubic-bezier(.4, .1, .4, 1) backwards; }
 @keyframes tl-cross-a { 0% { transform: translate(-45%, 0); } 50% { transform: translate(-22%, -26%); } 82% { transform: translate(0, 3%); } }
 @keyframes tl-cross-b { 0% { transform: translate(45%, 0); } 50% { transform: translate(22%, 26%); } 82% { transform: translate(0, 3%); } }
-.tl-thief { animation: tl-thief 340ms cubic-bezier(.3, 1.5, .5, 1) 60ms backwards; }
+.tl-thief { animation: tl-thief 340ms cubic-bezier(.2, .8, .3, 1) 60ms backwards; }
 @keyframes tl-thief { from { transform: translateY(60%) scale(.4); opacity: 0; } }
 .tl-trap[data-phase='laugh'] .tl-thief { animation: tl-sneak 560ms ease-in-out; }
 @keyframes tl-sneak { 25% { transform: translate(-3%, -4%) rotate(-5deg); } 50% { transform: none; } 75% { transform: translate(3%, -4%) rotate(5deg); } }
-.tl-grab { animation: tl-grab 320ms cubic-bezier(.3, 1.5, .5, 1) 120ms backwards; }
+.tl-grab { animation: tl-grab 320ms cubic-bezier(.2, .8, .3, 1) 120ms backwards; }
 @keyframes tl-grab { from { transform: translateY(70%) scale(1.4); opacity: 0; } }
 .tl-loot { z-index: 32; }
 .tl-loot-die { animation: tl-loot 380ms cubic-bezier(.4, 0, .4, 1) backwards; }
@@ -145,9 +137,9 @@
 .tl-dice { display: flex; align-items: center; gap: 12px; }
 .tl-die {
   position: relative; width: 72px; height: 72px; flex: none; padding: 0; border: 0; background: none;
-  cursor: pointer; color: var(--ink); border-radius: 16px;
+  cursor: pointer; color: var(--ink); border-radius: 8px;
 }
-.tl-die-body { display: block; width: 100%; height: 100%; transition: transform var(--fast, 140ms) cubic-bezier(.3, 1.6, .5, 1), opacity var(--fast, 140ms); }
+.tl-die-body { display: block; width: 100%; height: 100%; transition: transform var(--fast, 140ms) cubic-bezier(.2, .8, .3, 1), opacity var(--fast, 140ms); }
 .tl-die svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .tl-die:disabled { cursor: default; }
 .tl-die:not(:disabled):active .tl-die-body { transform: translateY(3px); }

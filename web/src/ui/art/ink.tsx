@@ -13,9 +13,9 @@ export const RED = 'var(--seat-0)';
 export const TEAL = 'var(--seat-1)';
 export const GOLD = 'var(--seat-2)';
 export const BLUE = 'var(--seat-3)';
-export const SLATE = '#8593b5';
-export const WOOD = '#e0a862';
-export const WOOD_DEEP = '#b97f3d';
+export const SLATE = '#7f8d97';
+export const WOOD = '#c39a63';
+export const WOOD_DEEP = '#8a6636';
 
 const darker = (fill: string) => (fill === PAPER ? EDGE : `color-mix(in srgb, ${fill} 74%, var(--ink))`);
 
@@ -72,7 +72,7 @@ export const Art = ({ box: viewBox, size, label, className, children }: ArtProps
 
 // A player's animal inside another picture: centre and width.
 export const Head = ({ seat, x, y, size, mood, turn = 0 }: { seat: Seat; x: number; y: number; size: number; mood?: Mood; turn?: number }) => (
-  <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size / 48})`}><EmblemArt seat={seat} mood={mood} /></g>
+  <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size / 48})`}><EmblemArt seat={seat} mood={mood} small /></g>
 );
 
 const TEETH = 'l3.4 8l3.4-8l3.4 8l3.4-8l3.4 8l3.4-8';

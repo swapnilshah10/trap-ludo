@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { DieFace } from '../../board/DieFace';
 import { Art, BLUE, box, circle, Dot, GOLD, Head, INK, Line, OUTLINE, PAPER, PIT, Pit, RED, RIM, SLATE, TEAL, Toy, WOOD, WOOD_DEEP } from './ink';
 
 // Icons take the colour of the text around them.
@@ -37,13 +38,13 @@ export const PassArt = () => (
 );
 
 // The bots are toys as well. The mouth and brows show the level.
-export const Robot = ({ fill = SLATE, mouth = 'M22 40Q30 45 38 40', brow }: { fill?: string; mouth?: string; brow?: string }) => (
+export const Robot = ({ fill = SLATE, mouth = 'M24 42H36', brow }: { fill?: string; mouth?: string; brow?: string }) => (
   <>
     <Line w={3.4} d="M30 14V7" color={SLATE} /><Dot x={30} y={5} r={4} fill={GOLD} />
     <path d={box(6, 24, 7, 13, 3) + box(47, 24, 7, 13, 3)} fill={OUTLINE} />
-    <Toy fill={fill} edge={4} round={0} d={box(10, 12, 40, 37, 12)} />
-    <path d={box(14.5, 18.5, 31, 16.5, 8)} fill={INK} />
-    <Dot x={23} y={26.8} r={4} fill={PAPER} /><Dot x={37} y={26.8} r={4} fill={PAPER} />
+    <Toy fill={fill} edge={4} round={0} d={box(10, 12, 40, 37, 6)} />
+    <path d={box(14.5, 18.5, 31, 16.5, 4)} fill={INK} />
+    <path d={box(19.5, 25, 7, 3.6, 1.6) + box(33.5, 25, 7, 3.6, 1.6)} fill={PAPER} />
     {brow && <Line w={3.4} color={fill} d={brow} />}
     <Line w={3} d={mouth} />
   </>
@@ -54,15 +55,9 @@ export const BotArt = ({ size }: { size?: number }) => (
 );
 
 // Pictures for the how-to-play cards, 76 x 60.
-export const Die = ({ x, y, size = 28, pips, off }: { x: number; y: number; size?: number; pips: 1 | 2 | 6; off?: boolean }) => {
-  const at: [number, number][] = pips === 1 ? [[0.5, 0.5]] : pips === 2 ? [[0.28, 0.28], [0.72, 0.72]] : [0.24, 0.5, 0.76].flatMap((v) => [[0.3, v], [0.7, v]] as [number, number][]);
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <Toy fill={PAPER} edge={3} round={0} d={box(0, 0, size, size, 8)} />
-      {at.map(([a, b]) => <Dot key={`${a}-${b}`} x={a * size} y={b * size} r={pips === 1 ? 4.4 : 2.9} fill={off ? SLATE : INK} />)}
-    </g>
-  );
-};
+export const Die = ({ x, y, size = 28, pips, off }: { x: number; y: number; size?: number; pips: 1 | 2 | 6; off?: boolean }) => (
+  <g transform={`translate(${x + size / 2} ${y + size / 2}) scale(${size / 48})`} opacity={off ? 0.55 : 1}><DieFace seat={null} pips={pips} /></g>
+);
 
 export const OneDieArt = () => (
   <Art box="0 0 76 60">
@@ -75,11 +70,9 @@ export const SnakeLadderArt = () => (
   <Art box="0 0 76 60">
     <Line w={4.6} color={WOOD_DEEP} d="M13 47H29M17 34H33M21 21H37" />
     <Line w={6} color={WOOD} d="M7 55L22 6M25 55L40 6" />
-    <Line w={11} color="var(--snake)" d={SNAKE} />
-    <path d={SNAKE} fill="none" stroke="var(--snake-spot)" strokeWidth="4" strokeLinecap="round" strokeDasharray="0.1 9" />
-    <path d={circle(60, 14, 10.5, 9)} fill="var(--snake)" />
-    <path d={circle(56, 12, 3.6) + circle(65, 12, 3.6)} fill={PAPER} /><Dot x={56.6} y={12.8} r={1.8} /><Dot x={65.6} y={12.8} r={1.8} />
-    <Line w={1.8} d="M57 18.6Q61 20.6 65 18.4" />
+    <Line w={8} color="var(--snake)" d={SNAKE} />
+    <path d={SNAKE} fill="none" stroke="var(--snake-spot)" strokeWidth="2.6" strokeDasharray="4 5" />
+    <path d="M52 17L54 8L60 3L66 8L68 17L60 22Z" fill="var(--snake)" /><path d="M56.4 11.4L58.4 9.6M63.6 11.4L61.6 9.6" stroke={GOLD} strokeWidth="2" strokeLinecap="round" />
   </Art>
 );
 

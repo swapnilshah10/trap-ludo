@@ -12,6 +12,7 @@ import { narrate, type Cast, type Story } from './logic/narrate';
 import { surprise } from './logic/placement';
 import { forcedMove, seatToPlay } from './logic/turn';
 import { useAutoPlay } from './useAutoPlay';
+import { useNudge } from './useNudge';
 import { NewVersion } from './NewVersion';
 import { Players, RunSoFar } from './Players';
 import { Reactions } from './Reactions';
@@ -105,6 +106,7 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
   const autopilot = room.players.some((p) => p.seat === you && p.autopilot);
   const autoRoll = useGame((s) => s.settings.autoRoll);
   useAutoPlay(view, ready && cover === null && !autopilot, autoRoll, actorSeat, act);
+  const nudge = useNudge(view, ready && cover === null && !autopilot);
   useTableManners(actor !== null, you, batch);
   const { tip, dismiss } = useTip(view, ready && cover === null, gameNo);
   const seatPart = actorSeat === null ? {} : { seat: actorSeat };
@@ -132,6 +134,7 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
               : null}
           />
           <Trouble room={room} you={you} />
+          {nudge && <div className="nudge" role="alert"><span>{view.turn === you ? t('Your turn') : t('{name}’s turn', { name: called(view.turn) })}</span></div>}
         </div>
         {view.phase === 'placing' ? (
           <PlacingDock

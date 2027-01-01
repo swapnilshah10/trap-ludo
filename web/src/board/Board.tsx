@@ -344,12 +344,12 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
             <rect
               key={i}
               x={plate.x - PLATE / 2 - 0.02} y={plate.y - PLATE / 2 - 0.02} width={PLATE + 0.04} height={PLATE + 0.04}
-              rx=".77" fill="none" stroke={colour} strokeWidth={i ? 0.14 : 0.24}
+              rx=".34" fill="none" stroke={colour} strokeWidth={i ? 0.1 : 0.15}
             />
           ))}
           {spots.map((s) => (
             <g key={s.cell} transform={`translate(${s.x} ${s.y})`}>
-              <rect x="-.41" y="-.41" width=".82" height=".82" rx=".17" fill="var(--surface)" stroke="var(--tl-hint)" strokeWidth=".1" />
+              <rect x="-.41" y="-.41" width=".82" height=".82" rx=".1" fill="var(--surface)" stroke="var(--tl-hint)" strokeWidth=".1" />
               <path d="M-.17 0H.17M0-.17V.17" stroke="var(--tl-hint)" strokeWidth=".11" strokeLinecap="round" />
             </g>
           ))}
@@ -372,7 +372,7 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
               <g transform={`translate(${p.x} ${p.y})`} fill="none">
                 <circle r="1.35" stroke="var(--surface)" strokeWidth=".34" />
                 <circle r="1.35" stroke="var(--tl-hint)" strokeWidth=".17" />
-                <rect x="-.46" y="-.46" width=".92" height=".92" rx=".2" fill="var(--tl-hint)" fillOpacity=".25" />
+                <rect x="-.46" y="-.46" width=".92" height=".92" rx=".09" fill="var(--tl-hint)" fillOpacity=".25" />
               </g>
             );
           })()}
@@ -439,7 +439,7 @@ function Preview({ target, me, pieces, strong }: { target: Target; me: Seat | nu
   return (
     <g opacity={strong ? 1 : 0.92}>
       {entry && (
-        <rect x={entry.x - 0.46} y={entry.y - 0.46} width=".92" height=".92" rx=".2" fill="none" stroke={colour} strokeWidth=".14" />
+        <rect x={entry.x - 0.46} y={entry.y - 0.46} width=".92" height=".92" rx=".09" fill="none" stroke={colour} strokeWidth=".14" />
       )}
       {dots.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r=".17" fill={colour} stroke="var(--surface)" strokeWidth=".08" />)}
       <g transform={`translate(${end.x} ${end.y})`}>

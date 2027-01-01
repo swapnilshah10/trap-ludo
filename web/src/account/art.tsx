@@ -7,13 +7,10 @@ import type { Seat } from '../net/protocol';
 const SNAKE = 'M10 51C36 57 64 50 56 38C48 26 22 36 24 21C25 13 36 11 46 14';
 export const SnakeArt = () => (
   <Art box="0 0 76 60">
-    <Line w={11} color="var(--snake)" d={SNAKE} />
-    <path d={SNAKE} fill="none" stroke="var(--snake-spot)" strokeWidth="4" strokeLinecap="round" strokeDasharray="0.1 9" />
+    <Line w={8} color="var(--snake)" d={SNAKE} />
+    <path d={SNAKE} fill="none" stroke="var(--snake-spot)" strokeWidth="2.6" strokeDasharray="4 5" />
     <Line w={2.4} color={RED} d="M62 17H69" />
-    <path d={circle(53, 15, 11, 9)} fill="var(--snake)" />
-    <path d={circle(50, 12.5, 3.6) + circle(58, 12.5, 3.6)} fill={PAPER} />
-    <Dot x={50.8} y={13.2} r={1.8} /><Dot x={58.8} y={13.2} r={1.8} />
-    <Line w={1.8} d="M50 19Q54 21 58 18.6" />
+    <path d="M43 11L53 5L64 11V18L53 24L43 19Z" fill="var(--snake)" /><path d="M55 10.4L59 12.4M55 18.6L59 16.6" stroke={GOLD} strokeWidth="2" strokeLinecap="round" />
   </Art>
 );
 
@@ -66,7 +63,7 @@ export const SleepyArt = () => (
 );
 
 const BOTS: Record<Level, { fill: string; mouth: string; brow?: string }> = {
-  easy: { fill: TEAL, mouth: 'M22 39.5Q30 46 38 39.5' },
+  easy: { fill: TEAL, mouth: 'M23 41Q30 44 37 41' },
   medium: { fill: GOLD, mouth: 'M23 41.5H37' },
   hard: { fill: RED, mouth: 'M22 43Q30 37.5 38 43', brow: 'M16 18.5L27 24M44 18.5L33 24' },
 };

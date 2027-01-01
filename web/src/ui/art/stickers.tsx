@@ -4,7 +4,7 @@ import { t } from '../../i18n';
 import type { Reaction } from '../../net/protocol';
 import { Art, circle, Dot, GOLD, Head, Line, PAPER, Pit, RED, SLATE, star, Toy } from './ink';
 
-const TEAR = '#7fc4f5';
+const TEAR = '#8db9d3';
 
 const DRAWN: Record<Reaction, { label: string; art: ReactNode }> = {
   laugh: {
@@ -19,7 +19,7 @@ const DRAWN: Record<Reaction, { label: string; art: ReactNode }> = {
     label: t('Grrr'),
     art: (
       <>
-        <Toy fill="#66749a" edge={3} d="M16 38A10 10 0 0 1 12 19A13 13 0 0 1 36 13A11.5 11.5 0 0 1 47 32Q46 38 40 38Z" />
+        <Toy fill="#5c6a76" edge={3} d="M16 38A10 10 0 0 1 12 19A13 13 0 0 1 36 13A11.5 11.5 0 0 1 47 32Q46 38 40 38Z" />
         <Line w={3.2} color={PAPER} d="M18 19L25 23M39 19L32 23" /><Dot x={22.5} y={26} r={2.4} fill={PAPER} /><Dot x={34.5} y={26} r={2.4} fill={PAPER} />
         <Line w={2.8} color={PAPER} d="M23 33.5Q28.5 29.5 34 33.5" />
         <Toy fill={GOLD} edge={1.5} d="M30 41L21 49H27L25 55L35 46.5H29L32 41Z" />

@@ -2,7 +2,7 @@
 // a file of its own because the Content-Security-Policy allows no inline script.
 // The choice is kept by web/src/ui/theme.ts, which fires "theme-choice".
 (function () {
-  var BARS = { light: '#eaf1fa', dark: '#12172b' };
+  var BARS = { light: '#e7ebee', dark: '#11181e' };
   var night = window.matchMedia('(prefers-color-scheme: dark)');
   function apply() {
     var choice = null;

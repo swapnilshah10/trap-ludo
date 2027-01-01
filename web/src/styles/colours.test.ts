@@ -8,7 +8,7 @@ const SRC = join(import.meta.dirname, '..');
 const ALLOWED = [
   /^styles\/tokens\.css$/,
   /^board\/(colours\.css|Emblem\.tsx|BoardArt\.tsx|LinkArt\.tsx|Pieces\.tsx|Scene\.tsx|TrapIcon\.tsx)$/,
-  /^ui\/art\/(ink|stickers)\.tsx$/,
+  /^ui\/art\/(Hero|ink|stickers)\.tsx$/,
   /^account\/art\.tsx$/,
   /^share\/(toys|scenes|draw)\.tsx$/,
   /(^|\/)demo\//,

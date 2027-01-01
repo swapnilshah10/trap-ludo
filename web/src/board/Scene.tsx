@@ -4,13 +4,15 @@ import type { CSSProperties, ReactNode } from 'react';
 import { t } from '../i18n';
 import type { Seat } from '../net/protocol';
 import { Emblem, EmblemArt, Mask, toyColour, seatDeep } from './Emblem';
+import { DieFace } from './DieFace';
 import { GRID, type Pt, cellPoint, platePoint } from './geometry';
 import type { Cue } from './plan';
-import { SCENE, WORDS, trapCentre } from './trapPlace';
+import { JAW_SRC } from './renders';
+import { SCENE, WORD, trapCentre } from './trapPlace';
 
 const INK = 'var(--ink)';
 // Bright in both themes, because a scene is a lit stage in front of a dark board.
-const TINT = ['#fee3df', '#d3f1e4', '#fff0cd', '#dbe8fe'];
+const TINT = ['#f2ddd8', '#d6e8e0', '#f5e8cc', '#d9e3f0'];
 const pct = (v: number) => `${(v / GRID) * 100}%`;
 
 /** A ring of round bits that fly outwards. */
@@ -33,24 +35,10 @@ const Puff = ({ at, size, colours }: { at: Pt; size: number; colours: string[] }
   </div>
 );
 
-// One jaw of the trap: the upper half of a steel ring with teeth pointing inwards.
-// The other jaw is its mirror.
-const JAW = (() => {
-  const at = (deg: number, k: number) => {
-    const a = (deg * Math.PI) / 180;
-    return `${(Math.cos(a) * 50 * k).toFixed(1)} ${(-Math.sin(a) * 50 * k).toFixed(1)}`;
-  };
-  // five separate teeth with gaps, so it reads as a mouth
-  let d = 'M-50 0A50 50 0 0 1 50 0L43 0';
-  for (let i = 0; i < 5; i++) d += `L${at(12 + i * 34, 0.86)}L${at(22 + i * 34, 0.6)}L${at(32 + i * 34, 0.86)}`;
-  return `${d}L-43 0Z`;
-})();
+/** One half of a steel trap. The other one is its mirror. */
 const Jaw = ({ down }: { down?: boolean }) => (
   <svg viewBox="-60 -60 120 120" className={`tl-jaw ${down ? 'tl-jaw-down' : 'tl-jaw-up'}`}>
-    <g transform={down ? 'translate(0 9) scale(1 -1)' : 'translate(0 -9)'} strokeLinejoin="round" strokeWidth="2.5">
-      <path d={JAW} fill="#93a4c4" stroke="#93a4c4" transform={`translate(0 ${down ? -4 : 4})`} />
-      <path d={JAW} fill="#e6edf8" stroke="#e6edf8" />
-    </g>
+    <g transform={down ? 'translate(0 9) scale(1 -1)' : 'translate(0 -9)'}><image href={JAW_SRC} x="-52" y="-52" width="104" height="56" /></g>
   </svg>
 );
 
@@ -58,22 +46,9 @@ const ICE = '#cdeafb';
 const ICE_DEEP = '#8cc9ee';
 const box = '-60 -60 120 120';
 
-/** Shouts around a scene, at the given places of WORDS. Long translations get smaller type. */
-const Shouts = ({ text, places }: { text: string; places: number[] }) => (
-  <>
-    {places.map((i) => {
-      const w = WORDS[i];
-      return (
-        <span
-          key={i} className="tl-ha"
-          style={{
-            left: `${50 + (w.x / SCENE) * 100}%`, top: `${50 + (w.y / SCENE) * 100}%`, rotate: `${w.turn}deg`, scale: w.size,
-            fontSize: `${(11.5 * Math.min(1, 4 / [...text].length)).toFixed(2)}cqi`,
-          }}
-        >{text}</span>
-      );
-    })}
-  </>
+/** What happens, in one word above the scene. Long translations get smaller type. */
+const Shouts = ({ text }: { text: string }) => (
+  <span className="tl-ha" style={{ left: '50%', top: `${50 + (WORD.y / SCENE) * 100}%`, fontSize: `${(9 * Math.min(1, 9 / [...text].length)).toFixed(2)}cqi` }}>{text}</span>
 );
 
 /** A head inside a scene: middle and size in the -60..60 box. */
@@ -83,7 +58,7 @@ const Head = ({ x = 0, y = 0, size, className, children }: { x?: number; y?: num
   </svg>
 );
 
-/** Steel jaws and the giggling owner: the token goes back to its yard. */
+/** Steel jaws and the amused owner: the token goes back to its yard. */
 const HomeTrap = ({ owners }: { owners: Seat[] }) => (
   <>
     <svg viewBox={box} className="tl-pit"><rect x="-49" y="-58" width="98" height="116" rx="49" fill={INK} /></svg>
@@ -93,7 +68,7 @@ const HomeTrap = ({ owners }: { owners: Seat[] }) => (
     <div className={`tl-laughers n${owners.length}`}>
       {owners.map((o) => <div key={o} className="tl-laugher"><Emblem seat={o} mood="laugh" size={100} /></div>)}
     </div>
-    <Shouts text={t('Hee!')} places={[0, 1, 2]} />
+    <Shouts text={t('Trapped!')} />
   </>
 );
 
@@ -112,7 +87,7 @@ const FreezeTrap = ({ seat, owners }: { seat: Seat; owners: Seat[] }) => (
       {/* snow that slides off the top */}
       <path d="M-42-20C-42-30-32-32-28-28-22-34-10-33-6-28 2-34 14-33 18-27 26-33 42-30 42-19 42-10 33-11 31-15 28-2 20-4 19-14 14-9 6-10 3-15 1-5-9-6-11-15-16-9-25-9-28-15-31-9-42-10-42-20Z" fill="#fff" />
     </svg>
-    <Shouts text={t('Brrr!')} places={[0]} />
+    <Shouts text={t('Frozen!')} />
   </>
 );
 
@@ -132,18 +107,13 @@ const SwapTrap = ({ seat, owner }: { seat: Seat; owner: Seat }) => {
       </svg>
       <Head x={27} y={12} size={46} className="tl-cross tl-cross-a"><EmblemArt seat={seat} mood="sad" /></Head>
       <Head x={-27} y={12} size={46} className="tl-cross tl-cross-b"><EmblemArt seat={owner} mood="laugh" /></Head>
-      <Shouts text={t('Swap!')} places={[1]} />
+      <Shouts text={t('Swap!')} />
     </>
   );
 };
 
-const DIE = [[-1, -1], [1, 1], [0, 0], [-1, 1], [1, -1]];
 const DieArt = ({ x, y, turn, pips }: { x: number; y: number; turn: number; pips: number }) => (
-  <g transform={`translate(${x} ${y}) rotate(${turn})`}>
-    <rect x="-13" y="-9" width="26" height="25" rx="7" fill="#c6d2e6" />
-    <rect x="-13" y="-13" width="26" height="25" rx="7" fill="#fff" />
-    {DIE.slice(0, pips).map(([a, b]) => <circle key={`${a}${b}`} cx={a * 6} cy={b * 6 - 0.5} r="2.7" fill={INK} />)}
-  </g>
+  <g transform={`translate(${x} ${y}) rotate(${turn}) scale(.56)`}><DieFace seat={null} pips={pips} /></g>
 );
 
 /** The owner as a burglar in the light of a torch, with the die. */
@@ -152,7 +122,7 @@ const StealTrap = ({ owner }: { owner: Seat }) => (
     <svg viewBox={box} className="tl-pit"><circle r="50" fill={TINT[owner]} /></svg>
     <Head x={-2} y={-3} size={76} className="tl-thief"><EmblemArt seat={owner} mood="laugh" /><Mask seat={owner} /></Head>
     <svg viewBox={box} className="tl-grab"><DieArt x={33} y={30} turn={14} pips={5} /></svg>
-    <Shouts text={t('Mine!')} places={[0, 1]} />
+    <Shouts text={t('Mine!')} />
   </>
 );
 
@@ -215,7 +185,7 @@ export function Scene({ cue, me }: { cue: Cue | null; me: Seat | null }) {
       return <TrapScene cue={cue} me={me} />;
     case 'skip': {
       const p = platePoint(cue.seat, me);
-      return <Say at={{ x: p.x, y: p.y + 0.3 }}>{t('Brrr!')}</Say>;
+      return <Say at={{ x: p.x, y: p.y + 0.3 }}>{t('Misses a turn')}</Say>;
     }
     case 'loot':
       return <Loot from={platePoint(cue.seat, me)} to={platePoint(cue.by, me)} />;
