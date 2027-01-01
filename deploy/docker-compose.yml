@@ -4,7 +4,6 @@ services:
     image: trap-ludo:latest
     container_name: trap-ludo
     restart: unless-stopped
-    ports: ["127.0.0.1:5092:5090"]   # loopback only; the Cloudflare tunnel is the sole way in
     environment:
       BIND: 0.0.0.0
       PORT: "5090"
@@ -26,6 +25,7 @@ services:
     read_only: true
     user: "65534:65534"
     cap_drop: [ALL]
+    ipc: none
     security_opt: ["no-new-privileges:true"]
     mem_limit: 300m
     memswap_limit: 300m   # no swap on top
@@ -34,11 +34,41 @@ services:
     stop_grace_period: 20s
     ulimits: { nofile: { soft: 8192, hard: 8192 }, core: 0 }
     logging: { driver: json-file, options: { max-size: "5m", max-file: "3" } }
-    networks: [outside]
+    networks:
+      sealed: { ipv4_address: 172.28.60.3 }
+    extra_hosts: ["www.googleapis.com:172.28.60.2"]   # the gateway, the only other address it can reach
+
+  # Between the game and the world, see gateway.conf. It has no secrets and no volumes.
+  gateway:
+    build: { context: ., dockerfile: gateway.Dockerfile }
+    image: trap-ludo-gateway:latest
+    container_name: trap-ludo-gateway
+    depends_on: [trap-ludo]
+    restart: unless-stopped
+    ports: ["127.0.0.1:5092:5090"]   # loopback only; the Cloudflare tunnel is the sole way in
+    networks:
+      outside: {}
+      sealed: { ipv4_address: 172.28.60.2 }
+    read_only: true
+    tmpfs: ["/tmp:size=1m,mode=1777,noexec,nosuid,nodev"]
+    user: "101:101"
+    cap_drop: [ALL]
+    ipc: none
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.5
+    pids_limit: 16
+    ulimits: { nofile: { soft: 16384, hard: 16384 }, core: 0 }
+    logging: { driver: json-file, options: { max-size: "5m", max-file: "3" } }
 
 networks:
-  # The server only calls Google, for its sign-in keys. The firewall of the VM knows this
-  # bridge by its name and keeps it away from private networks: see firewall.sh.
-  outside:
+  # No way out: no route to the internet, the tailnet or other containers. "isolated" also
+  # takes the VM itself off this network.
+  sealed:
+    internal: true
     driver_opts:
-      com.docker.network.bridge.name: br-trapludo
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config: [{ subnet: 172.28.60.0/29 }]
+  outside: {}
