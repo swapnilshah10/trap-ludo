@@ -54,7 +54,7 @@ async fn old_games_keep_their_numbers() {
     let Some(site) = Site::start_on(&version_1()).await else {
         return;
     };
-    site.wait_for("schema_version", 2).await;
+    site.wait_for("schema_version", 3).await;
     let mut b = site.browser();
     b.sign_in("7", "Asha").await;
     let tally = |games: i32, wins: i32| json!({"games": games, "wins": wins});
@@ -64,7 +64,7 @@ async fn old_games_keep_their_numbers() {
         json!({
             "total": tally(3, 1), "vs_people": tally(2, 1),
             "vs_bots": {"easy": tally(1, 0), "medium": tally(0, 0), "hard": tally(0, 0)},
-            "current_streak": 0, "best_streak": 1, "traps_landed": 6, "bluffs_called": 3,
+            "current_streak": 0, "best_streak": 1, "traps_landed": 6, "bluffs_called": 0,
             "times_trapped": 3, "captures": 1, "times_captured": 1, "snakes": 1, "ladders": 1,
             "fakes_believed": 0, "play_seconds": 300, "fastest_win_seconds": 100,
         })
@@ -194,12 +194,12 @@ async fn games_with_options_are_stored() {
     };
     let mut b = site.browser();
     b.sign_in("7", "Asha").await;
-    let options: Options =
-        serde_json::from_value(json!({"length": "blitz", "teams": true, "traps": "mixed"}))
-            .unwrap();
+    let options: Options = serde_json::from_value(
+        json!({"length": "blitz", "teams": true, "traps": "mixed", "pieces": 4}),
+    )
+    .unwrap();
     let mut record = play(3, options).record;
     record.players[1] = human(1, "Asha", b.identity(&site.accounts));
-    let believed = crate::fakes::fakes_believed(&record)[1];
     let won = record.winners.contains(&1);
     site.play(record.clone()).await;
     let row: Value = sqlx::query_scalar("SELECT to_jsonb(g) FROM games g")
@@ -210,9 +210,10 @@ async fn games_with_options_are_stored() {
         (&row["length"], &row["teams"], &row["traps"]),
         (&json!("blitz"), &json!(true), &json!("mixed"))
     );
-    assert_eq!(row["markers"][0]["kind"], json!(record.markers[0].3));
+    assert_eq!(row["pieces"], 4);
+    assert_eq!(row["markers"][0]["kind"], json!(record.traps[0].2));
     let stats = b.get("/api/me/stats").await;
-    assert_eq!(stats["fakes_believed"], believed);
+    assert_eq!(stats["fakes_believed"], 0);
     assert_eq!(stats["total"]["wins"], i32::from(won));
     site.done().await;
 }

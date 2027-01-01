@@ -1,3 +1,6 @@
+#[path = "../../server/tests/common/leak.rs"]
+mod leak;
+
 use offline::{CODE, KEY, Table};
 use rand::{SeedableRng, rngs::StdRng};
 use serde_json::{Value, json};
@@ -19,6 +22,11 @@ impl Client {
 
     fn read(&mut self, reply: &str) -> Vec<Value> {
         let reply: Value = serde_json::from_str(reply).unwrap();
+        reply["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .for_each(leak::no_trap_in);
         self.wake = reply["wake"].as_u64();
         reply["messages"].as_array().unwrap().clone()
     }
@@ -56,12 +64,12 @@ impl Client {
                     let waits = |s: &&Value| s["placed"] == false;
                     let seat = view["seats"].as_array().unwrap().iter().find(waits);
                     let seat = &seat.unwrap()["seat"];
-                    self.send(json!({"type": "place", "seat": seat, "cells": view["layout"]["placeable"].as_array().unwrap()[..3], "real": 1, "trap": view["options"]["traps"].as_str().filter(|&t| t == "mixed").map(|_| "swap")}))
+                    self.send(json!({"type": "place", "seat": seat, "cell": view["layout"]["placeable"][0], "trap": view["options"]["traps"].as_str().filter(|&t| t == "mixed").map(|_| "swap")}))
                 }
                 "rolling" => self.send(json!({"type": "roll", "seat": turn})),
                 _ => {
                     let mv = &view["legal"][0];
-                    self.send(json!({"type": "move", "seat": turn, "token": mv["token"], "die": mv["die"]}))
+                    self.send(json!({"type": "move", "seat": turn, "token": mv["token"]}))
                 }
             };
             self.now += 700;
@@ -144,12 +152,6 @@ fn a_shared_screen_sees_no_secrets() {
     let bad = c.send(json!({"type": "roll", "seat": 3}));
     assert_eq!(bad[0]["code"], "unknown_seat");
     let all = c.play(hello[1].clone(), over);
-    for update in all.iter().filter(|m| m["type"] == "update") {
-        for marker in update["view"]["markers"].as_array().unwrap() {
-            assert_eq!(marker["real"], Value::Null, "{marker}");
-            assert_eq!(marker["kind"], Value::Null, "{marker}");
-        }
-    }
     let winners = &all.iter().rfind(|m| m["type"] == "update").unwrap()["view"]["winners"];
     assert_eq!(winners.as_array().unwrap().len(), 2);
 }
@@ -186,8 +188,8 @@ fn unusable_saves_are_refused() {
     for bad in [
         String::new(),
         "{}".into(),
-        good.replace("\"version\":1", "\"version\":0"),
-        good.replace("\"acts\":[]", "\"acts\":[{\"Roll\":[0,[1,2]]}]"),
+        good.replace("\"version\":2", "\"version\":1"),
+        good.replace("\"acts\":[]", "\"acts\":[{\"Roll\":[0,1]}]"),
         good.replace("\"seat\":2", "\"seat\":1"),
     ] {
         assert!(!c.table.restore(&bad), "{bad}");
@@ -199,7 +201,7 @@ fn unusable_saves_are_refused() {
 #[test]
 fn blitz_ends_after_the_clock_and_waits_in_a_pause() {
     let mut c = Client::new(6);
-    let options = json!({"length": "blitz", "teams": false, "traps": "classic"});
+    let options = json!({"length": "blitz", "teams": false, "traps": "classic", "pieces": 4});
     let hello = c.send(create("local", 2, &["easy"], options));
     assert_eq!(hello[1]["clock_ms"], 120_000);
     assert_eq!(c.wake, Some(c.now + 750));
@@ -260,4 +262,21 @@ fn seats_can_be_swapped_in_the_lobby() {
     assert_eq!(names.len(), 4, "{players:?}");
     assert_eq!(c.send(swap(0, 1))[0]["code"], "wrong_phase");
     c.play(start[1].clone(), over);
+}
+
+#[test]
+fn any_number_of_pieces_but_no_other() {
+    let mut c = Client::new(9);
+    for pieces in [0, 5] {
+        let options =
+            json!({"length": "normal", "teams": false, "traps": "classic", "pieces": pieces});
+        let reply = c.send(create("local", 2, &[], options));
+        assert_eq!(reply[0]["code"], "bad_options");
+    }
+    for pieces in 1..=4 {
+        let options =
+            json!({"length": "normal", "teams": false, "traps": "mixed", "pieces": pieces});
+        let hello = c.send(create("local", 2, &[], options));
+        c.play(hello[1].clone(), over);
+    }
 }

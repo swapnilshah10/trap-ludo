@@ -17,6 +17,7 @@ const TEAMS: Options = Options {
     length: engine::Length::Normal,
     teams: true,
     traps: engine::Traps::Classic,
+    pieces: 2,
 };
 
 async fn swap(c: &mut Client, a: Seat, b: Seat) {

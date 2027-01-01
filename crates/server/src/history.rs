@@ -13,7 +13,7 @@ pub struct History {
     started: Instant,
     /// In the order of the room's slots.
     players: Vec<PlayerRecord>,
-    markers: Vec<(Seat, [Cell; 3], u8, TrapKind)>,
+    traps: Vec<(Seat, Cell, TrapKind)>,
     events: Vec<TimedEvent>,
     /// The current turn is already counted as an autopilot turn.
     turn_counted: bool,
@@ -27,7 +27,7 @@ impl History {
             started_at: SystemTime::now(),
             started: Instant::now(),
             players,
-            markers: Vec::new(),
+            traps: Vec::new(),
             events: Vec::new(),
             turn_counted: false,
         }
@@ -37,8 +37,8 @@ impl History {
         let ms = u32::try_from(self.started.elapsed().as_millis()).unwrap_or(u32::MAX);
         for event in events {
             match event {
-                // Read now: markers disappear from the board during the game.
-                Event::PlacementDone => self.read_markers(game),
+                // Read now: a trap is gone once it fires.
+                Event::PlacementDone => self.read_traps(game),
                 Event::Turn { .. } => self.turn_counted = false,
                 _ => {}
             }
@@ -49,23 +49,15 @@ impl History {
         }
     }
 
-    /// Takes the markers from each owner's own view, so it does not matter who
-    /// placed them: the player, a bot, or the server after a timeout.
-    fn read_markers(&mut self, game: &Game) {
-        self.markers = self
+    /// Takes the traps from the game, so it does not matter who hid them: the
+    /// player, a bot, or the server after a timeout.
+    fn read_traps(&mut self, game: &Game) {
+        self.traps = self
             .players
             .iter()
             .filter_map(|p| {
-                let view = game.view(Some(p.seat));
-                let own: Vec<_> = view.markers.iter().filter(|m| m.owner == p.seat).collect();
-                let cells = own.iter().map(|m| m.cell).collect::<Vec<_>>();
-                let real = own.iter().position(|m| m.real == Some(true))?;
-                Some((
-                    p.seat,
-                    cells.try_into().ok()?,
-                    u8::try_from(real).ok()?,
-                    own[real].kind.unwrap_or_default(),
-                ))
+                let (cell, kind) = game.trap_of(p.seat)?;
+                Some((p.seat, cell, kind))
             })
             .collect();
     }
@@ -90,7 +82,7 @@ impl History {
     pub fn finish(mut self, game: &Game) -> GameRecord {
         let finished = game.phase() == Phase::Over;
         if game.phase() == Phase::Placing {
-            self.read_markers(game);
+            self.read_traps(game);
         }
         if !finished {
             // Nobody stayed, whether they pressed "leave" or closed the page.
@@ -107,7 +99,7 @@ impl History {
             ended_at: self.started_at + self.started.elapsed(),
             finished,
             players: self.players,
-            markers: self.markers,
+            traps: self.traps,
             events: self.events,
             ranking: view.ranking,
             options: view.options,

@@ -67,14 +67,12 @@ fn replay(r: &GameRecord) {
     while let Some(event) = recorded.next() {
         let events = match *event {
             Event::Placed { seat } => {
-                let (_, cells, real, kind) = r.markers.iter().find(|m| m.0 == seat).unwrap();
-                game.place_trap(seat, *cells, *real, *kind)
+                let (_, cell, kind) = r.traps.iter().find(|m| m.0 == seat).unwrap();
+                game.place_trap(seat, *cell, *kind)
             }
             Event::TimeUp => game.time_up(),
-            Event::Rolled { seat, dice } => game.roll(seat, dice),
-            Event::Moved {
-                seat, token, die, ..
-            } => game.play(seat, Move { token, die }),
+            Event::Rolled { seat, die } => game.roll(seat, die),
+            Event::Moved { seat, token, .. } => game.play(seat, Move { token }),
             _ => panic!("unexpected {event:?}"),
         }
         .unwrap();
@@ -145,7 +143,7 @@ async fn full_game_then_rematch() {
                 .iter()
                 .all(|p| !p.left_early && p.autopilot_turns == 0)
         );
-        assert_eq!(r.markers.len(), 3);
+        assert_eq!(r.traps.len(), 3);
         replay(r);
     }
     assert_eq!(both[1].ranking, views[0].ranking);
@@ -219,7 +217,7 @@ async fn abandoned_games_are_recorded_as_not_finished() {
             .iter()
             .all(|p| p.left_early && p.identity.is_some())
     );
-    assert!(r.markers.iter().any(|m| m.0 == 2));
+    assert!(r.traps.iter().any(|m| m.0 == 2));
 
     // Everybody closes the page, and the room is closed later.
     let mut all = pair(&s, 2, &[]).await;
@@ -232,7 +230,7 @@ async fn abandoned_games_are_recorded_as_not_finished() {
     drop(all);
     let r = &wait_for(&records, 2).await[1];
     assert!(!r.finished && r.players.iter().all(|p| p.left_early));
-    assert_eq!(r.markers.len(), 2);
+    assert_eq!(r.traps.len(), 2);
     replay(r);
 }
 
@@ -323,6 +321,7 @@ async fn all_options_from_start_to_rematch() {
                 length: [Length::Normal, Length::Blitz][i & 1],
                 teams: i & 2 != 0,
                 traps: [Traps::Classic, Traps::Mixed][i >> 2 & 1],
+                pieces: (i % 4) as u8 + 1,
             };
             let bots: &[&str] = if i < 8 { &[] } else { &["easy", "hard"] };
             let mut all = vec![s.client().await];
@@ -358,11 +357,11 @@ async fn all_options_from_start_to_rematch() {
     let records = wait_for(&records, 32).await;
     for r in &records {
         replay(r);
-        assert_eq!(r.markers.len(), 4);
+        assert_eq!(r.traps.len(), 4);
     }
     let kinds = |traps| {
         let all = records.iter().filter(move |r| r.options.traps == traps);
-        all.flat_map(|r| r.markers.iter().map(|m| m.3))
+        all.flat_map(|r| r.traps.iter().map(|m| m.2))
             .collect::<std::collections::HashSet<_>>()
     };
     assert_eq!(kinds(Traps::Classic).len(), 1);

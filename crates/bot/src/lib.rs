@@ -7,10 +7,17 @@ mod model;
 mod race;
 
 use engine::{Cell, GameView, Layout, Move, SIDE_LEN, Seat, TRACK_LEN, TrapKind, Traps};
-use model::{Model, Step};
+use model::Step;
 use rand::Rng;
-use rand::seq::{IndexedRandom, SliceRandom};
+use rand::seq::IndexedRandom;
 use serde::{Deserialize, Serialize};
+
+const KINDS: [TrapKind; 4] = [
+    TrapKind::Home,
+    TrapKind::Freeze,
+    TrapKind::Swap,
+    TrapKind::Steal,
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -29,61 +36,24 @@ const EASY_CLUMSY: f64 = 0.2;
 /// slows the opponents more than it slows the partner.
 const EASY_TEAM_CLUMSY: f64 = 0.6;
 
-/// Prepares the Hard bot for a layout: about 15 s of one core and 35 MB that
-/// stay in memory. Blocks until it is done. Calling it is optional. Without it,
-/// the first Hard `choose_markers` starts the work on another thread, and Hard
-/// thinks like Medium until the work is done.
-pub fn prepare(layout: &Layout) {
-    duel::Duels::prepare(layout);
-}
+/// Nothing to prepare today.
+pub fn prepare(_layout: &Layout) {}
 
-/// Returns three different placeable cells and the index of the real trap.
-///
-/// Better bots pick better cells, but every level draws the real one uniformly
-/// from the three. So its position says nothing about which marker is real.
-pub fn choose_markers<R: Rng + ?Sized>(
+/// Returns the placeable cell for the trap.
+pub fn choose_trap_cell<R: Rng + ?Sized>(
     view: &GameView,
     seat: Seat,
     level: Level,
     rng: &mut R,
-) -> ([Cell; 3], u8) {
-    match level {
-        Level::Easy => {}
-        // Solve the race now (about 15 ms, once per layout), so that the first
-        // move is as fast as the others.
-        Level::Medium => drop(race::Race::of(&view.layout)),
-        Level::Hard => {
-            race::Race::of(&view.layout);
-            duel::Duels::prepare_in_background(&view.layout);
-        }
-    }
-    let mut pool: Vec<(Cell, f64)> = view
-        .layout
+) -> Cell {
+    view.layout
         .placeable
-        .iter()
-        .map(|&c| {
-            // In teams, two markers of partners on one cell waste one of them.
-            let taken = view.markers.iter().any(|m| m.owner != seat && m.cell == c);
-            let share = if taken { 0.1 } else { 1.0 };
-            (c, share * marker_weight(view, seat, level, c))
-        })
-        .collect();
-    pool.sort_by_key(|&(c, _)| c);
-    pool.dedup_by_key(|&mut (c, _)| c);
-
-    let mut cells = [0; 3];
-    for slot in &mut cells {
-        let Ok(&(cell, _)) = pool.choose_weighted(rng, |&(_, w)| w) else {
-            break; // Fewer than three placeable cells: no valid answer exists.
-        };
-        *slot = cell;
-        pool.retain(|&(c, _)| c != cell);
-    }
-    cells.shuffle(rng);
-    (cells, rng.random_range(0..3))
+        .choose_weighted(rng, |&c| trap_weight(view, seat, level, c))
+        .copied()
+        .unwrap_or_default()
 }
 
-/// Chooses what the real trap does. Always `Home` in a classic game. In the
+/// Chooses what the trap does. Always `Home` in a classic game. In the
 /// simulator every kind wins about the same, so each is equally likely. That
 /// also gives nothing away.
 pub fn choose_trap<R: Rng + ?Sized>(
@@ -94,12 +64,12 @@ pub fn choose_trap<R: Rng + ?Sized>(
 ) -> TrapKind {
     match view.options.traps {
         Traps::Classic => TrapKind::Home,
-        Traps::Mixed => *model::KINDS.choose(rng).unwrap_or(&TrapKind::Home),
+        Traps::Mixed => *KINDS.choose(rng).unwrap_or(&TrapKind::Home),
     }
 }
 
-/// How much a level likes a marker on `cell`.
-fn marker_weight(view: &GameView, seat: Seat, level: Level, cell: Cell) -> f64 {
+/// How much a level likes a trap on `cell`.
+fn trap_weight(view: &GameView, seat: Seat, level: Level, cell: Cell) -> f64 {
     let mut opponents = 0.0;
     let mut progress = 0.0;
     let teams = view.options.teams;
@@ -120,7 +90,7 @@ fn marker_weight(view: &GameView, seat: Seat, level: Level, cell: Cell) -> f64 {
             let traffic = 1.0 + slides.filter(|&&(_, to)| to == cell).count() as f64;
             (traffic * (10.0 * opponents + progress)).max(1.0).powi(3)
         }
-        // Fitted to 250,000 games with random markers on the first layout: a trap costs what the
+        // A trap costs what the
         // token has walked, and catches most tokens at the top of a long
         // ladder. Players avoid snakes, so a snake's tail is a poor place.
         Level::Hard => {
@@ -140,25 +110,21 @@ pub fn choose_move<R: Rng + ?Sized>(
     rng: &mut R,
 ) -> Move {
     let Some(&fallback) = view.legal.first() else {
-        return Move { token: 0, die: 0 };
+        return Move { token: 0 };
     };
-    let (Some(dice), Some(model)) = (view.dice, Model::new(view, seat)) else {
+    let Some(die) = view.die else {
         return fallback;
     };
     let steps: Vec<(Move, Step)> = view
         .legal
         .iter()
-        .filter_map(|&mv| {
-            let pips = *dice.get(usize::from(mv.die))?;
-            let step = model.step(&model.start, model.me, usize::from(mv.token), pips)?;
-            Some((mv, step))
-        })
+        .filter_map(|&mv| Some((mv, model::step(view, seat, mv.token, die)?)))
         .collect();
 
     let picked = match level {
         Level::Easy => {
             let eases_off = ahead_of_partner(view, seat) && rng.random_bool(EASY_TEAM_CLUMSY);
-            if eases_off || (model.is_leader() && rng.random_bool(EASY_CLUMSY)) {
+            if eases_off || (is_leader(view, seat) && rng.random_bool(EASY_CLUMSY)) {
                 best(steps.iter().map(|(mv, s)| {
                     let noise = rng.random_range(-2.0..2.0);
                     (*mv, clumsy_score(s) + noise)
@@ -170,62 +136,50 @@ pub fn choose_move<R: Rng + ?Sized>(
                     .map(|&(mv, _)| mv)
             }
         }
-        Level::Medium => medium_move(&model, view, &steps),
-        // The tables know neither teams nor clocks nor other trap kinds.
-        Level::Hard if view.options != engine::Options::default() => {
-            medium_move(&model, view, &steps)
-        }
-        Level::Hard => duel::Duels::with(&view.layout, |duels| {
-            let eval = hard::Hard::new(&model, duels, view);
-            best(
-                steps
-                    .iter()
-                    .map(|(mv, s)| (*mv, eval.value(s, view.rolls_used))),
-            )
-        })
-        .unwrap_or_else(|| medium_move(&model, view, &steps)),
+        Level::Medium => best(
+            steps
+                .iter()
+                .map(|(mv, s)| (*mv, medium::score(view, seat, s))),
+        ),
+        Level::Hard => best(
+            steps
+                .iter()
+                .map(|(mv, s)| (*mv, hard::score(view, seat, s))),
+        ),
     };
     picked.unwrap_or(fallback)
-}
-
-fn medium_move(model: &Model, view: &GameView, steps: &[(Move, Step)]) -> Option<Move> {
-    let eval = medium::Medium::new(model, view);
-    best(
-        steps
-            .iter()
-            .map(|(mv, s)| (*mv, eval.value(s, view.rolls_used))),
-    )
 }
 
 fn best(scored: impl Iterator<Item = (Move, f32)>) -> Option<Move> {
     scored.max_by(|a, b| a.1.total_cmp(&b.1)).map(|(mv, _)| mv)
 }
 
+/// Whether the seat has more total progress than every rival.
+fn is_leader(view: &GameView, seat: Seat) -> bool {
+    view.seats
+        .iter()
+        .filter(|s| !model::same_side(view, seat, s.seat))
+        .all(|s| race::total(view, seat) > race::total(view, s.seat))
+}
+
 /// Whether `seat` has walked further than its partner. Always false without
 /// teams.
 fn ahead_of_partner(view: &GameView, seat: Seat) -> bool {
-    let total = |seat: Seat| -> i16 {
-        view.seats
-            .iter()
-            .filter(|s| s.seat == seat)
-            .flat_map(|s| s.tokens.map(i16::from))
-            .sum()
-    };
-    view.options.teams && total(seat) > total((seat + 2) % 4)
+    view.options.teams && race::total(view, seat) > race::total(view, (seat + 2) % 4)
 }
 
 /// Mostly random, with a light preference for progress.
 fn easy_weight(s: &Step) -> f32 {
     let gain = f32::from(s.to - s.from).clamp(-6.0, 9.0);
     let mut w = 1.0 + 0.15 * gain;
-    if s.home || s.captured_progress > 0.0 {
+    if s.home || s.captures > 0 {
         w += 1.0;
     }
-    w
+    w.max(0.05)
 }
 
 /// What a hesitant player does: short steps, and no eye for captures, ladders,
-/// snakes or markers. It never misses a home move, so games still end.
+/// snakes or traps. It never misses a home move, so games still end.
 fn clumsy_score(s: &Step) -> f32 {
     let mut score = -f32::from(s.to - s.from);
     if s.home {
@@ -233,9 +187,6 @@ fn clumsy_score(s: &Step) -> f32 {
     }
     if s.captures > 0 {
         score -= 6.0;
-    }
-    if s.markers > 0 {
-        score += 3.0;
     }
     score
 }

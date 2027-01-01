@@ -4,7 +4,8 @@
 
 use bot::Level;
 use engine::{
-    Event, Game, Layout, Length, Move, Options, Phase, RuleError, Seat, TrapKind, seats_for,
+    Event, Game, Layout, Length, MAX_PIECES, MIN_PIECES, Move, Options, Phase, RuleError, Seat,
+    TrapKind, seats_for,
 };
 use rand::{Rng, RngCore};
 use serde::{Deserialize, Serialize};
@@ -19,7 +20,7 @@ pub const CODE: &str = "LOCAL";
 /// There is nobody to keep out, but the client expects a key.
 pub const KEY: &str = "offline";
 /// Raise this when a saved table can no longer be read.
-const SAVE_VERSION: u32 = 1;
+const SAVE_VERSION: u32 = 2;
 
 /// Fills open seats.
 const STAND_IN: Level = Level::Medium;
@@ -52,7 +53,7 @@ struct Slot {
 #[derive(Clone, Copy, Serialize, Deserialize)]
 enum Clock {
     Off,
-    /// Starts when all markers are placed.
+    /// Starts when all traps are hidden.
     Waiting(u64),
     /// Holds the end time.
     Running(u64),
@@ -66,16 +67,16 @@ enum Clock {
 /// this is all that has to be saved.
 #[derive(Clone, Copy, Serialize, Deserialize)]
 enum Act {
-    Place(Seat, [u8; 3], u8, TrapKind),
-    Roll(Seat, [u8; 2]),
+    Place(Seat, u8, TrapKind),
+    Roll(Seat, u8),
     Play(Seat, Move),
     TimeUp,
 }
 
 fn apply(game: &mut Game, act: Act) -> Result<Vec<Event>, RuleError> {
     match act {
-        Act::Place(seat, cells, real, kind) => game.place_trap(seat, cells, real, kind),
-        Act::Roll(seat, dice) => game.roll(seat, dice),
+        Act::Place(seat, cell, kind) => game.place_trap(seat, cell, kind),
+        Act::Roll(seat, die) => game.roll(seat, die),
         Act::Play(seat, mv) => game.play(seat, mv),
         Act::TimeUp => game.time_up(),
     }
@@ -93,7 +94,7 @@ struct Room {
     chat: Vec<ChatLine>,
     next_chat_id: u64,
     clock: Clock,
-    /// Of the current game. Empty in the lobby and before the first marker.
+    /// Of the current game. Empty in the lobby and before the first trap.
     acts: Vec<Act>,
 }
 
@@ -268,17 +269,12 @@ impl Table {
             }
             ClientMsg::SwapSeats { a, b } => self.swap_seats(a, b),
             ClientMsg::Start => self.start(),
-            ClientMsg::Place {
-                seat,
-                cells,
-                real,
-                trap,
-            } => self.act(seat, |seat, _| {
-                Act::Place(seat, cells, real, trap.unwrap_or_default())
+            ClientMsg::Place { seat, cell, trap } => self.act(seat, |seat, _| {
+                Act::Place(seat, cell, trap.unwrap_or_default())
             }),
-            ClientMsg::Roll { seat } => self.act(seat, |seat, rng| Act::Roll(seat, dice(rng))),
-            ClientMsg::Move { seat, token, die } => {
-                self.act(seat, |seat, _| Act::Play(seat, Move { token, die }))
+            ClientMsg::Roll { seat } => self.act(seat, |seat, rng| Act::Roll(seat, die(rng))),
+            ClientMsg::Move { seat, token } => {
+                self.act(seat, |seat, _| Act::Play(seat, Move { token }))
             }
             ClientMsg::React { reaction } => {
                 let seat = self.room()?.me().seat;
@@ -530,10 +526,10 @@ impl Table {
             // A bot sees the same as a person in its seat.
             let view = game.view(Some(seat));
             let rng = &mut *self.rng;
-            let (cells, real) = bot::choose_markers(&view, seat, level, rng);
+            let cell = bot::choose_trap_cell(&view, seat, level, rng);
             let kind = bot::choose_trap(&view, seat, level, rng);
             // Bots play by the rules, so this does not fail.
-            let _ = self.commit(Act::Place(seat, cells, real, kind));
+            let _ = self.commit(Act::Place(seat, cell, kind));
         }
     }
 
@@ -545,7 +541,7 @@ impl Table {
         };
         let rng = &mut *self.rng;
         let act = match game.phase() {
-            Phase::Rolling => Act::Roll(seat, dice(rng)),
+            Phase::Rolling => Act::Roll(seat, die(rng)),
             Phase::Moving => {
                 let view = game.view(Some(seat));
                 Act::Play(seat, bot::choose_move(&view, seat, level, rng))
@@ -655,7 +651,7 @@ fn new_room(
     {
         return Err(ErrorCode::BadMessage);
     }
-    if options.teams && players != 4 {
+    if !(MIN_PIECES..=MAX_PIECES).contains(&options.pieces) || (options.teams && players != 4) {
         return Err(ErrorCode::BadOptions);
     }
     let first_bot = usize::from(players) - bots.len();
@@ -734,8 +730,8 @@ fn read(text: &str) -> Option<(Room, Option<Game>)> {
     (game.is_some() || room.games_played == 0).then_some((room, game))
 }
 
-fn dice(rng: &mut dyn RngCore) -> [u8; 2] {
-    [rng.random_range(1..=6), rng.random_range(1..=6)]
+fn die(rng: &mut dyn RngCore) -> u8 {
+    rng.random_range(1..=6)
 }
 
 /// Same as `animation_time` in crates/server/src/room.rs.
@@ -745,11 +741,9 @@ fn animation_time(events: &[Event]) -> u64 {
         .map(|e| match e {
             Event::Moved { from, to, .. } => 110 * u64::from(to.abs_diff(*from)),
             Event::Slid { .. } => 780,
-            Event::Bluffed { .. } => 820,
             Event::Trapped { .. } => 1600,
             Event::Swapped { .. } => 900,
             Event::Skipped { .. } | Event::Stolen { .. } => 700,
-            Event::MarkersRemoved { .. } => 220,
             Event::Captured { .. } => 520,
             Event::ReachedHome { .. } => 620,
             Event::NoMove { .. } => 1270,

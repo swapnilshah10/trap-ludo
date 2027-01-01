@@ -151,7 +151,7 @@ async fn resume_after_a_lost_connection() {
     match back.recv().await {
         ServerMsg::Update { events, view, .. } => {
             assert!(events.is_empty());
-            assert_eq!(view.markers.iter().filter(|m| m.real.is_some()).count(), 3);
+            assert!(view.seats.iter().any(|s| s.armed));
         }
         other => panic!("expected an update, got {other:?}"),
     }
@@ -186,9 +186,9 @@ async fn autopilot_after_timeouts() {
     let s = start(cfg).await;
     let mut all = s.lobby(2, 2, &[]).await;
     all[0].send(json!({"type": "start"})).await;
-    // Nobody places: random markers. Then nobody plays: autopilot for both.
+    // Nobody places: random traps. Then nobody plays: autopilot for both.
     let view = all[0].view_where(|v| v.phase == Phase::Rolling).await;
-    assert_eq!(view.markers.len(), 6);
+    assert!(view.seats.iter().all(|s| s.placed && s.armed));
     all[0]
         .room_where(|r| r.players.iter().all(|p| p.autopilot))
         .await;
@@ -264,9 +264,9 @@ async fn bad_input_never_breaks_the_server() {
         "{}",
         r#"{"type":"nope"}"#,
         r#"{"type":"move"}"#,
-        r#"{"type":"place","cells":[1,2],"real":0}"#,
-        r#"{"type":"place","cells":[1,2,300],"real":0}"#,
-        r#"{"type":"place","cells":[1,2,3],"real":-1}"#,
+        r#"{"type":"place","cells":[1,2,3],"real":0}"#,
+        r#"{"type":"place","cell":300}"#,
+        r#"{"type":"place","cell":-1}"#,
         r#"{"type":"react","reaction":"<b>"}"#,
         r#"{"type":"create","mode":"online","players":9,"name":"x","bots":[]}"#,
         r#"{"type":"create","mode":"local","players":2,"name":"x","bots":["easy","easy"]}"#,
@@ -283,34 +283,26 @@ async fn bad_input_never_breaks_the_server() {
     c.send(json!({"type": "roll"})).await;
     assert_eq!(c.error().await, ErrorCode::WrongPhase);
     c.send(json!({"type": "start"})).await;
-    for (cells, real) in [
-        ([255, 254, 253], 0),
-        ([5, 5, 7], 0),
-        ([5, 7, 9], 9),
-        ([0, 5, 7], 1),
-    ] {
-        c.send(json!({"type": "place", "cells": cells, "real": real}))
-            .await;
-        assert_eq!(c.error().await, ErrorCode::BadMarkers);
+    for cell in [255, 0, 8, 12] {
+        c.send(json!({"type": "place", "cell": cell})).await;
+        assert_eq!(c.error().await, ErrorCode::BadTrap);
     }
-    c.send(json!({"type": "move", "seat": 200, "token": 255, "die": 255}))
+    c.send(json!({"type": "move", "seat": 200, "token": 255}))
         .await;
     assert_eq!(c.error().await, ErrorCode::WrongPhase);
     c.send(json!({"type": "ping"})).await;
     assert_eq!(c.recv().await, ServerMsg::Pong);
 
     // Wild numbers in the right phase and turn.
-    c.send(json!({"type": "place", "cells": [5, 7, 9], "real": 0}))
-        .await;
+    c.send(json!({"type": "place", "cell": 5})).await;
     let view = all[1].view_where(|v| v.phase == Phase::Placing).await;
     all[1].react_to(&view).await;
     let c = &mut all[0];
     c.view_where(|v| v.phase == Phase::Rolling).await;
     c.send(json!({"type": "roll"})).await;
     c.view_where(|v| v.phase == Phase::Moving).await;
-    for (token, die) in [(255, 255), (0, 2), (2, 0)] {
-        c.send(json!({"type": "move", "token": token, "die": die}))
-            .await;
+    for token in [255, 4, 2] {
+        c.send(json!({"type": "move", "token": token})).await;
         assert_eq!(c.error().await, ErrorCode::IllegalMove);
     }
 

@@ -4,7 +4,6 @@
 mod counts;
 mod daily;
 mod fake_google;
-mod fakes;
 mod google;
 mod outage;
 mod play;

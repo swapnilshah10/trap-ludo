@@ -2,6 +2,8 @@
 //! frame that no foreign secret is in it.
 #![allow(dead_code)]
 
+pub mod leak;
+
 use std::{net::SocketAddr, time::Duration};
 
 use engine::{Event, GameView, Options, Phase, Seat, Traps};
@@ -145,7 +147,7 @@ pub struct Client {
     pub key: String,
     pub room: Option<RoomInfo>,
     seq: Option<u64>,
-    /// Seats for which this client has sent markers in the current game.
+    /// Seats for which this client has hidden a trap in the current game.
     placed: Vec<Seat>,
     pub updates: usize,
     pub chat: Vec<ChatLine>,
@@ -234,38 +236,13 @@ impl Client {
                 if view.phase == Phase::Over {
                     self.placed.clear();
                 }
-                self.check_secrets(&raw, view);
             }
             _ => {}
         }
+        leak::no_trap_in(&raw);
         // Keys are only in the holder's own `joined`.
         assert!(matches!(msg, ServerMsg::Joined { .. }) || !text.contains("\"key\""));
         msg
-    }
-
-    fn check_secrets(&self, raw: &Value, view: &GameView) {
-        let markers = raw["view"]["markers"].as_array().unwrap();
-        for m in markers {
-            // Partners share their secrets. On a daily board nobody knows any.
-            let own = !self.room.as_ref().is_some_and(|r| r.daily.is_some())
-                && self.you.is_some_and(|you| {
-                    m["owner"] == you || view.options.teams && m["owner"] == (you + 2) % 4
-                });
-            assert_eq!(!m["kind"].is_null(), m["real"] == true, "kind of {m}");
-            assert_eq!(
-                own,
-                !m["real"].is_null(),
-                "seat {:?} got marker {m}",
-                self.you
-            );
-            assert!(
-                own || view.phase != Phase::Placing,
-                "foreign marker while placing"
-            );
-        }
-        // `real` appears nowhere else in the frame, for example in an event.
-        let count = raw.to_string().matches("\"real\"").count();
-        assert_eq!(count, markers.len());
     }
 
     pub async fn joined(&mut self) {
@@ -325,13 +302,9 @@ impl Client {
     }
 
     async fn place(&mut self, seat: Seat, view: &GameView) {
-        let (cells, real) = {
-            let mut rng = rand::rng();
-            let picked = view.layout.placeable.choose_multiple(&mut rng, 3);
-            let cells: Vec<u8> = picked.copied().collect();
-            (cells, rng.random_range(0..3))
-        };
-        let mut msg = json!({"type": "place", "seat": seat, "cells": cells, "real": real});
+        let cells = &view.layout.placeable;
+        let cell = cells[rand::rng().random_range(0..cells.len())];
+        let mut msg = json!({"type": "place", "seat": seat, "cell": cell});
         if view.options.traps == Traps::Mixed {
             let kinds = ["home", "freeze", "swap", "steal"];
             msg["trap"] = json!(kinds[rand::rng().random_range(0..4)]);
@@ -365,7 +338,7 @@ impl Client {
             Phase::Moving => {
                 let mv = *view.legal.choose(&mut rand::rng()).unwrap();
                 self.send(json!({
-                    "type": "move", "seat": view.turn, "token": mv.token, "die": mv.die,
+                    "type": "move", "seat": view.turn, "token": mv.token,
                 }))
                 .await;
             }

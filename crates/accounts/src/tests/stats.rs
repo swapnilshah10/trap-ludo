@@ -117,13 +117,6 @@ async fn stats_add_up() {
             from: 12,
             to: 5,
         },
-        Event::Bluffed {
-            seat: 0,
-            token: 0,
-            cell: 5,
-            owner: 2,
-        },
-        Event::MarkersRemoved { ids: vec![6] },
         Event::Trapped {
             seat: 0,
             token: 0,
@@ -151,7 +144,7 @@ async fn stats_add_up() {
             "total": tally(6, 5), "vs_people": tally(2, 2),
             "vs_bots": {"easy": tally(2, 2), "medium": tally(0, 0), "hard": tally(1, 0)},
             "current_streak": 2, "best_streak": 3,
-            "traps_landed": 1, "bluffs_called": 1, "times_trapped": 1,
+            "traps_landed": 1, "bluffs_called": 0, "times_trapped": 1,
             "captures": 2, "times_captured": 1, "snakes": 1, "ladders": 1, "fakes_believed": 0,
             "play_seconds": 540, "fastest_win_seconds": 40,
         })

@@ -7,14 +7,13 @@
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
 
-use crate::{Cell, Game, Layout, Seat, TrapKind, game::Marker};
+use crate::{Game, Layout, Seat, TrapKind, game::Trap};
 
-/// Owner of the daily markers. This seat has no tokens and is not in
+/// Owner of the daily traps. This seat has no tokens and is not in
 /// `GameView::seats`.
 pub const MILO: Seat = 2;
 
-const FLAGS: usize = 6;
-const REAL_FLAGS: usize = 2;
+const TRAPS: usize = 2;
 const DAY_SECS: u64 = 86_400;
 /// 31 December 2026, 00:00 IST, in Unix seconds.
 const DAY_ONE: u64 = 1_798_655_400;
@@ -33,7 +32,8 @@ pub fn daily_starts_at(number: u32) -> u64 {
     DAY_ONE + u64::from(number) * DAY_SECS - DAY_SECS
 }
 
-/// The board of one day. Keep it on the server: it knows the future dice.
+/// The board of one day. Keep it on the server: it knows the future dice and
+/// the traps.
 #[derive(Clone)]
 pub struct Daily {
     number: u32,
@@ -56,39 +56,33 @@ impl Daily {
         Layout::daily(self.number)
     }
 
-    /// A new run for seat 0, in `Rolling`. No view tells which flags are real.
+    /// A new run for seat 0, in `Rolling`, against two hidden traps.
     ///
-    /// Play it with `roll(0, daily.dice(game.rolls_total()))` and `play(0, _)`.
+    /// Play it with `roll(0, daily.die(game.rolls_total()))` and `play(0, _)`.
     /// Every roll is a turn of its own: there are `Turn` events but no `Bonus`.
     /// The score is `rolls_total` when the phase is `Over`.
     pub fn game(&self) -> Game {
         let layout = self.layout();
-        let mut random = Stream::new(self, b"flags", 0);
+        let mut random = Stream::new(self, b"traps", 0);
         let mut cells = layout.placeable.clone();
-        for i in 0..FLAGS {
+        for i in 0..TRAPS {
             let j = i + random.below(cells.len() - i);
             cells.swap(i, j);
         }
-        // The first of the shuffled cells are the real ones.
-        let mut flags: Vec<(Cell, bool)> = (0..FLAGS).map(|i| (cells[i], i < REAL_FLAGS)).collect();
-        flags.sort_unstable();
-        let markers = (MILO * 3..)
-            .zip(flags)
-            .map(|(id, (cell, real))| Marker {
-                id,
+        let traps = cells[..TRAPS]
+            .iter()
+            .map(|&cell| Trap {
                 owner: MILO,
                 cell,
-                real,
                 kind: TrapKind::Home,
             })
             .collect();
-        Game::solo(layout, markers)
+        Game::solo(layout, traps)
     }
 
-    /// The dice of roll `n`, counted from 0.
-    pub fn dice(&self, n: u32) -> [u8; 2] {
-        let mut random = Stream::new(self, b"dice", n);
-        [(); 2].map(|()| random.below(6) as u8 + 1)
+    /// The die of roll `n`, counted from 0.
+    pub fn die(&self, n: u32) -> u8 {
+        Stream::new(self, b"die", n).below(6) as u8 + 1
     }
 }
 
@@ -111,7 +105,7 @@ struct Stream {
 impl Stream {
     fn new(daily: &Daily, purpose: &[u8], index: u32) -> Self {
         let mut key = daily.key.clone();
-        key.update(b"trap-ludo daily v1 ");
+        key.update(b"trap-ludo daily v2 ");
         key.update(purpose);
         key.update(&[0]);
         key.update(&daily.number.to_be_bytes());

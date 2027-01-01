@@ -7,10 +7,10 @@ use std::{collections::VecDeque, future::pending, sync::Arc, time::Duration};
 use accounts::{GameMode, Identity, PlayerRecord};
 use bot::Level;
 use engine::{
-    Daily, Event, Game, Layout, Length, Move, Options, Phase, RuleError, Seat, TrapKind, Traps,
-    seats_for,
+    Daily, Event, Game, Layout, Length, MAX_PIECES, MIN_PIECES, Move, Options, Phase, RuleError,
+    Seat, TrapKind, Traps, seats_for,
 };
-use rand::{Rng, seq::IndexedRandom};
+use rand::Rng;
 use subtle::ConstantTimeEq;
 use tokio::{
     sync::{mpsc, oneshot},
@@ -89,7 +89,7 @@ impl NewRoom {
         if !(2..=4).contains(&players) || bots.len() >= usize::from(players) {
             return Err(ErrorCode::BadMessage);
         }
-        if options.teams && players != 4 {
+        if !(MIN_PIECES..=MAX_PIECES).contains(&options.pieces) || (options.teams && players != 4) {
             return Err(ErrorCode::BadOptions);
         }
         let humans = match mode {
@@ -209,7 +209,7 @@ impl Slot {
 #[derive(Clone, Copy)]
 enum Clock {
     Off,
-    /// Starts when all markers are placed.
+    /// Starts when all traps are hidden.
     Waiting(Duration),
     Running(Instant),
     /// The game waits for its only player.
@@ -432,20 +432,15 @@ impl Room {
             }
             ClientMsg::SwapSeats { a, b } => self.swap_seats(i, a, b),
             ClientMsg::Start => self.start(i),
-            ClientMsg::Place {
-                seat,
-                cells,
-                real,
-                trap,
-            } => self.act(i, seat, |game, seat| {
-                game.place_trap(seat, cells, real, trap.unwrap_or_default())
+            ClientMsg::Place { seat, cell, trap } => self.act(i, seat, |game, seat| {
+                game.place_trap(seat, cell, trap.unwrap_or_default())
             }),
             ClientMsg::Roll { seat } => {
-                let dice = self.next_dice();
-                self.act(i, seat, |game, seat| game.roll(seat, dice))
+                let die = self.next_die();
+                self.act(i, seat, |game, seat| game.roll(seat, die))
             }
-            ClientMsg::Move { seat, token, die } => {
-                self.act(i, seat, |game, seat| game.play(seat, Move { token, die }))
+            ClientMsg::Move { seat, token } => {
+                self.act(i, seat, |game, seat| game.play(seat, Move { token }))
             }
             ClientMsg::React { reaction } => {
                 let now = Instant::now();
@@ -881,7 +876,7 @@ impl Room {
                 .progress
                 .moves
                 .extend(events.iter().filter_map(|e| match *e {
-                    Event::Moved { token, die, .. } => Some(Move { token, die }),
+                    Event::Moved { token, .. } => Some(Move { token }),
                     _ => None,
                 }));
             daily.progress.rolls = self.game.as_ref().map_or(0, Game::rolls_total);
@@ -972,10 +967,10 @@ impl Room {
         }
     }
 
-    fn next_dice(&self) -> [u8; 2] {
+    fn next_die(&self) -> u8 {
         match (&self.daily, &self.game) {
-            (Some(daily), Some(game)) => daily.board.dice(game.rolls_total()),
-            _ => random_dice(),
+            (Some(daily), Some(game)) => daily.board.die(game.rolls_total()),
+            _ => random_die(),
         }
     }
 
@@ -1157,7 +1152,7 @@ impl Room {
         }
     }
 
-    /// Places markers for a seat that has none: a bot's choice, or random ones.
+    /// Hides a trap for a seat that has none: a bot's choice, or a random one.
     fn place_for(&mut self, i: usize, level: Option<Level>) {
         let seat = self.slots[i].seat;
         let Some(game) = &mut self.game else { return };
@@ -1168,22 +1163,19 @@ impl Room {
         let view = game.view(Some(seat));
         let result = level
             .map(|level| {
-                let (cells, real) = bot::choose_markers(&view, seat, level, &mut rng);
-                (cells, real, bot::choose_trap(&view, seat, level, &mut rng))
+                let cell = bot::choose_trap_cell(&view, seat, level, &mut rng);
+                (cell, bot::choose_trap(&view, seat, level, &mut rng))
             })
-            .and_then(|(cells, real, kind)| game.place_trap(seat, cells, real, kind).ok())
+            .and_then(|(cell, kind)| game.place_trap(seat, cell, kind).ok())
             .map_or_else(
                 || {
-                    let mut cells = [0; 3];
-                    let picked = view.layout.placeable.choose_multiple(&mut rng, 3);
-                    for (to, from) in cells.iter_mut().zip(picked) {
-                        *to = *from;
-                    }
+                    let cells = &view.layout.placeable;
+                    let cell = cells[rng.random_range(0..cells.len())];
                     let kind = match view.options.traps {
                         Traps::Classic => TrapKind::Home,
                         Traps::Mixed => ALL_TRAPS[rng.random_range(0..ALL_TRAPS.len())],
                     };
-                    game.place_trap(seat, cells, rng.random_range(0..3), kind)
+                    game.place_trap(seat, cell, kind)
                 },
                 Ok,
             );
@@ -1201,7 +1193,7 @@ impl Room {
             history.autopilot(i);
         }
         let result = if game.phase() == Phase::Rolling {
-            game.roll(seat, random_dice())
+            game.roll(seat, random_die())
         } else {
             let level = self
                 .slots
@@ -1352,7 +1344,7 @@ impl Drop for Room {
 /// The daily game as its player left it. The dice are the same again.
 fn replay(daily: &DailyGame) -> Result<Game, RuleError> {
     let mut game = daily.board.game();
-    let roll = |game: &mut Game| game.roll(0, daily.board.dice(game.rolls_total()));
+    let roll = |game: &mut Game| game.roll(0, daily.board.die(game.rolls_total()));
     for mv in &daily.progress.moves {
         while game.phase() == Phase::Rolling {
             roll(&mut game)?;
@@ -1365,9 +1357,8 @@ fn replay(daily: &DailyGame) -> Result<Game, RuleError> {
     Ok(game)
 }
 
-fn random_dice() -> [u8; 2] {
-    let mut rng = rand::rng();
-    [rng.random_range(1..=6), rng.random_range(1..=6)]
+fn random_die() -> u8 {
+    rand::rng().random_range(1..=6)
 }
 
 /// About how long the web client animates these events (see plan.ts there).
@@ -1378,12 +1369,10 @@ fn animation_time(events: &[Event]) -> Duration {
         .map(|e| match e {
             Event::Moved { from, to, .. } => 110 * u64::from(to.abs_diff(*from)),
             Event::Slid { .. } => 780,
-            Event::Bluffed { .. } => 820,
             Event::Trapped { .. } => 1600,
             Event::Swapped { .. } => 900,
             Event::Skipped { .. } | Event::Stolen { .. } => 700,
             Event::TimeUp => 0,
-            Event::MarkersRemoved { .. } => 220,
             Event::Captured { .. } => 520,
             Event::ReachedHome { .. } => 620,
             Event::NoMove { .. } => 1270,

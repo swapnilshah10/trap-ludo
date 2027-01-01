@@ -10,7 +10,6 @@ mod cookies;
 mod counts;
 mod daily;
 mod db;
-mod fakes;
 mod google;
 mod limit;
 mod people;
@@ -98,10 +97,9 @@ pub struct GameRecord {
     pub finished: bool,
     pub players: Vec<PlayerRecord>,
     pub options: Options,
-    /// Seat, its three cells, the index of the real trap, and its kind.
-    pub markers: Vec<(Seat, [Cell; 3], u8, TrapKind)>,
-    /// All events of the engine in order, `TimeUp` too: the game is played
-    /// again from them to count what the players could have done.
+    /// Seat, the cell of its trap, and the kind.
+    pub traps: Vec<(Seat, Cell, TrapKind)>,
+    /// All events of the engine in order, `TimeUp` too.
     pub events: Vec<TimedEvent>,
     /// Best first. Empty when not finished.
     pub ranking: Vec<Seat>,

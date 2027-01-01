@@ -22,14 +22,10 @@ async fn a_game_is_stored_with_all_details() {
     g.game_no = 3;
     g.players[0].autopilot_turns = 4;
     g.events = events(&[
-        Event::Rolled {
-            seat: 0,
-            dice: [6, 5],
-        },
+        Event::Rolled { seat: 0, die: 6 },
         Event::Moved {
             seat: 0,
             token: 0,
-            die: 1,
             from: 0,
             to: 5,
         },
@@ -58,11 +54,11 @@ async fn a_game_is_stored_with_all_details() {
     );
     assert_eq!(
         row["markers"][0],
-        json!({"seat": 0, "cells": [5, 7, 9], "real": 1, "kind": "home"})
+        json!({"seat": 0, "cell": 7, "kind": "home"})
     );
     assert_eq!(
         row["events"][0],
-        json!([0, {"type": "rolled", "seat": 0, "dice": [6, 5]}])
+        json!([0, {"type": "rolled", "seat": 0, "die": 6}])
     );
     let rows: Value = sqlx::query_scalar("SELECT jsonb_agg(p ORDER BY seat) FROM game_players p")
         .fetch_one(&site.db)

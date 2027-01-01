@@ -2,7 +2,7 @@
 
 use std::time::{Duration, SystemTime};
 
-use engine::{Event, Game, Layout, Length, Move, Options, Phase, TrapKind, Traps};
+use engine::{Game, Layout, Length, Options, Phase, TrapKind, Traps};
 
 use super::site::{bot, events};
 use crate::{GameMode, GameRecord};
@@ -23,8 +23,6 @@ impl Dice {
 pub struct Played {
     pub record: GameRecord,
     pub end: Game,
-    /// The game before each move, and the move.
-    pub moves: Vec<(Game, Move)>,
 }
 
 /// `seeds` games for each combination of the room options.
@@ -37,8 +35,12 @@ pub fn every_kind_of_game(seeds: u64) -> Vec<(u64, Options)> {
                     length,
                     teams,
                     traps,
+                    pieces: 2,
                 };
-                all.extend((0..seeds).map(|seed| (seed, options)));
+                all.extend((0..seeds).map(|seed| {
+                    let pieces = (seed % 4) as u8 + 1;
+                    (seed, Options { pieces, ..options })
+                }));
             }
         }
     }
@@ -52,20 +54,17 @@ pub fn play(seed: u64, options: Options) -> Played {
     let first = dice.next(4) as u8;
     let mut game = Game::with_options(&seats, first, layout.clone(), options).unwrap();
     let mut log = Vec::new();
-    let mut moves = Vec::new();
-    let mut markers = Vec::new();
+    let mut traps = Vec::new();
     for seat in seats {
-        let start = dice.next(layout.placeable.len() - 2);
-        let cells = [0, 1, 2].map(|i| layout.placeable[start + i]);
-        let real = dice.next(3) as u8;
+        let cell = layout.placeable[dice.next(layout.placeable.len())];
         let kind = match (options.traps, dice.next(4)) {
             (Traps::Classic, _) | (_, 0) => TrapKind::Home,
             (_, 1) => TrapKind::Freeze,
             (_, 2) => TrapKind::Swap,
             _ => TrapKind::Steal,
         };
-        log.extend(game.place_trap(seat, cells, real, kind).unwrap());
-        markers.push((seat, cells, real, kind));
+        log.extend(game.place_trap(seat, cell, kind).unwrap());
+        traps.push((seat, cell, kind));
     }
     let time_up = 40 + dice.next(40);
     let mut steps = 0;
@@ -76,12 +75,11 @@ pub fn play(seed: u64, options: Options) -> Played {
         }
         let seat = game.turn();
         if game.phase() == Phase::Rolling {
-            let roll = [dice.next(6) as u8 + 1, dice.next(6) as u8 + 1];
+            let roll = dice.next(6) as u8 + 1;
             log.extend(game.roll(seat, roll).unwrap());
         } else {
             let legal = game.legal_moves();
             let chosen = legal[dice.next(legal.len())];
-            moves.push((game.clone(), chosen));
             log.extend(game.play(seat, chosen).unwrap());
         }
     }
@@ -96,23 +94,11 @@ pub fn play(seed: u64, options: Options) -> Played {
             finished: true,
             players: seats.map(|s| bot(s, "easy")).to_vec(),
             options,
-            markers,
+            traps,
             events: events(&log),
             ranking: view.ranking,
             winners: view.winners,
         },
         end: game,
-        moves,
     }
-}
-
-/// The owners whose fakes a move springs, found by really playing it.
-pub fn fakes_hit(before: &Game, mv: Move) -> Vec<u8> {
-    let mut game = before.clone();
-    let events = game.play(game.turn(), mv).unwrap();
-    let owners = events.iter().filter_map(|e| match e {
-        Event::Bluffed { owner, .. } => Some(*owner),
-        _ => None,
-    });
-    owners.collect()
 }

@@ -278,10 +278,7 @@ pub fn game(players: Vec<PlayerRecord>, ranking: &[Seat]) -> GameRecord {
         finished: true,
         players,
         options: Options::default(),
-        markers: vec![
-            (0, [5, 7, 9], 1, TrapKind::Home),
-            (2, [31, 33, 35], 0, TrapKind::Home),
-        ],
+        traps: vec![(0, 7, TrapKind::Home), (2, 31, TrapKind::Home)],
         events: events(&[
             Event::PlacementDone,
             Event::Won {

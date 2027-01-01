@@ -18,7 +18,10 @@ fn real_games_add_up() {
             .map(|e| e.event.clone())
             .collect();
         let view = played.end.view(None);
-        let all: Vec<_> = seats.iter().map(|&s| count(s, log.iter())).collect();
+        let all: Vec<_> = seats
+            .iter()
+            .map(|&s| count(s, options.pieces, log.iter()))
+            .collect();
         for (seat, c) in view.seats.iter().zip(&all) {
             let sum: i16 = seat.tokens.iter().map(|&t| i16::from(t)).sum();
             assert_eq!(
@@ -53,15 +56,8 @@ fn one_landing_counts_once() {
     let moved = Event::Moved {
         seat: 0,
         token: 0,
-        die: 0,
         from: 0,
         to: 7,
-    };
-    let fake = |owner| Event::Bluffed {
-        seat: 0,
-        token: 0,
-        cell: 7,
-        owner,
     };
     let real = |owner| Event::Trapped {
         seat: 0,
@@ -70,41 +66,23 @@ fn one_landing_counts_once() {
         owner,
         kind: TrapKind::Home,
     };
-    let gone = Event::MarkersRemoved { ids: vec![1] };
 
-    // Two fakes on the cell: one bluff called.
-    let log = [moved.clone(), fake(1), fake(2), gone.clone()];
-    let c = count(0, log.iter());
-    assert_eq!((c.fakes, c.times_trapped, c.progress()), (1, 0, 6));
-
-    // A fake and two real traps: trapped once, no bluff called.
-    let log = [moved.clone(), fake(1), real(2), real(3), gone.clone()];
-    let c = count(0, log.iter());
-    assert_eq!((c.fakes, c.times_trapped, c.progress()), (0, 1, -2));
-    assert_eq!(count(2, log.iter()).traps_landed, 1);
-    assert_eq!(count(3, log.iter()).traps_landed, 1);
-    assert_eq!(count(1, log.iter()).traps_landed, 0);
-
-    // Two separate landings.
-    let log = [moved.clone(), fake(1), gone.clone(), moved, fake(2), gone];
-    assert_eq!(count(0, log.iter()).fakes, 2);
+    // Two traps on the cell: trapped once. The other token is in the yard.
+    let log = [moved, real(2), real(3)];
+    let c = count(0, 2, log.iter());
+    assert_eq!((c.times_trapped, c.progress()), (1, -2));
+    assert_eq!(count(2, 2, log.iter()).traps_landed, 1);
+    assert_eq!(count(3, 2, log.iter()).traps_landed, 1);
+    assert_eq!(count(1, 2, log.iter()).traps_landed, 0);
+    assert_eq!(count(1, 4, log.iter()).progress(), -3);
 }
 
 #[test]
-fn sixes_are_single_dice() {
+fn sixes_are_counted() {
     let log = [
-        Event::Rolled {
-            seat: 0,
-            dice: [6, 6],
-        },
-        Event::Rolled {
-            seat: 0,
-            dice: [6, 1],
-        },
-        Event::Rolled {
-            seat: 1,
-            dice: [6, 6],
-        },
+        Event::Rolled { seat: 0, die: 6 },
+        Event::Rolled { seat: 0, die: 1 },
+        Event::Rolled { seat: 1, die: 6 },
         Event::Slid {
             seat: 0,
             token: 0,
@@ -124,9 +102,9 @@ fn sixes_are_single_dice() {
             reason: BonusReason::Six,
         },
     ];
-    let c = count(0, log.iter());
+    let c = count(0, 2, log.iter());
     assert_eq!(
         (c.rolls, c.sixes, c.snakes, c.ladders, c.bonus_rolls),
-        (2, 3, 1, 1, 1)
+        (2, 1, 1, 1, 1)
     );
 }

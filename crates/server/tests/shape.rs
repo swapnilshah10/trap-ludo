@@ -32,7 +32,7 @@ fn client_messages() {
     );
     client(
         json!({"type": "create", "mode": "online", "players": 4, "name": "A", "bots": [],
-            "options": {"length": "blitz", "teams": true, "traps": "mixed"}}),
+            "options": {"length": "blitz", "teams": true, "traps": "mixed", "pieces": 2}}),
         ClientMsg::Create {
             mode: RoomMode::Online,
             players: 4,
@@ -43,6 +43,7 @@ fn client_messages() {
                 length: Length::Blitz,
                 teams: true,
                 traps: Traps::Mixed,
+                pieces: 2,
             }),
         },
     );
@@ -57,11 +58,10 @@ fn client_messages() {
         ("steal", TrapKind::Steal),
     ] {
         client(
-            json!({"type": "place", "cells": [3, 4, 5], "real": 1, "trap": name}),
+            json!({"type": "place", "cell": 5, "trap": name}),
             ClientMsg::Place {
                 seat: None,
-                cells: [3, 4, 5],
-                real: 1,
+                cell: 5,
                 trap: Some(kind),
             },
         );
@@ -98,20 +98,18 @@ fn client_messages() {
     client(json!({"type": "leave"}), ClientMsg::Leave);
     client(json!({"type": "start"}), ClientMsg::Start);
     client(
-        json!({"type": "place", "cells": [5, 7, 9], "real": 1}),
+        json!({"type": "place", "cell": 5}),
         ClientMsg::Place {
             seat: None,
-            cells: [5, 7, 9],
-            real: 1,
+            cell: 5,
             trap: None,
         },
     );
     client(
-        json!({"type": "place", "seat": 2, "cells": [5, 7, 9], "real": 1}),
+        json!({"type": "place", "seat": 2, "cell": 5}),
         ClientMsg::Place {
             seat: Some(2),
-            cells: [5, 7, 9],
-            real: 1,
+            cell: 5,
             trap: None,
         },
     );
@@ -121,11 +119,10 @@ fn client_messages() {
         ClientMsg::Roll { seat: Some(1) },
     );
     client(
-        json!({"type": "move", "seat": 0, "token": 1, "die": 0}),
+        json!({"type": "move", "seat": 0, "token": 1}),
         ClientMsg::Move {
             seat: Some(0),
             token: 1,
-            die: 0,
         },
     );
     let reactions = [
@@ -186,7 +183,7 @@ fn room() -> (RoomInfo, Value) {
     };
     let json = json!({
         "code": "ABCDE", "mode": "online", "host": 0, "started": false, "daily": 3,
-        "options": {"length": "normal", "teams": false, "traps": "classic"},
+        "options": {"length": "normal", "teams": false, "traps": "classic", "pieces": 2},
         "players": [
             player(0, "human", Value::Null),
             player(1, "bot", json!("medium")),
@@ -257,7 +254,7 @@ fn server_messages() {
         (ErrorCode::WrongPhase, "wrong_phase"),
         (ErrorCode::NotYourTurn, "not_your_turn"),
         (ErrorCode::AlreadyPlaced, "already_placed"),
-        (ErrorCode::BadMarkers, "bad_markers"),
+        (ErrorCode::BadTrap, "bad_trap"),
         (ErrorCode::BadDice, "bad_dice"),
         (ErrorCode::IllegalMove, "illegal_move"),
         (ErrorCode::UnknownSeat, "unknown_seat"),
@@ -276,16 +273,10 @@ fn server_messages() {
 #[test]
 fn update_message() {
     let mut game = Game::new(&[0, 2], 0, Layout::standard());
-    game.place(0, [5, 7, 9], 1).unwrap();
-    game.place(2, [7, 9, 11], 0).unwrap();
-    let events = game.roll(0, [2, 6]).unwrap();
-    assert_eq!(
-        events,
-        [Event::Rolled {
-            seat: 0,
-            dice: [2, 6]
-        }]
-    );
+    game.place(0, 5).unwrap();
+    game.place(2, 7).unwrap();
+    let events = game.roll(0, 6).unwrap();
+    assert_eq!(events, [Event::Rolled { seat: 0, die: 6 }]);
     let update = ServerMsg::Update {
         seq: 7,
         events,
@@ -300,37 +291,25 @@ fn update_message() {
     assert_eq!(json["clock_ms"], 0);
     assert_eq!(
         json["events"],
-        json!([{"type": "rolled", "seat": 0, "dice": [2, 6]}])
+        json!([{"type": "rolled", "seat": 0, "die": 6}])
     );
     let view = &json["view"];
     assert_eq!(view["phase"], "moving");
-    assert_eq!(view["dice"], json!([2, 6]));
+    assert_eq!(view["die"], json!(6));
     assert_eq!(
         view["seats"][1],
-        json!({"seat": 2, "placed": true, "tokens": [0, -1]})
+        json!({"seat": 2, "placed": true, "armed": true, "tokens": [0, -1]})
     );
     assert!(
         view["legal"]
             .as_array()
             .unwrap()
-            .contains(&json!({"token": 1, "die": 1}))
+            .contains(&json!({"token": 1}))
     );
     assert_eq!(view["layout"]["ladders"][0].as_array().unwrap().len(), 2);
-    let real = |owner: u8, cell: u8| {
-        let markers = view["markers"].as_array().unwrap();
-        markers
-            .iter()
-            .find(|m| m["owner"] == owner && m["cell"] == cell)
-            .unwrap()["real"]
-            .clone()
-    };
-    assert_eq!(real(0, 7), json!(true));
-    assert_eq!(real(0, 5), json!(false));
-    assert_eq!(real(2, 7), Value::Null);
-
     let none = ServerMsg::Update {
         seq: 8,
-        events: game.play(0, Move { token: 0, die: 0 }).unwrap(),
+        events: game.play(0, Move { token: 0 }).unwrap(),
         view: game.view(None),
         ms_left: None,
         clock_ms: None,

@@ -8,7 +8,7 @@ use time::{Date, OffsetDateTime};
 
 use crate::{
     GameMode, GameRecord, Identity, TimedEvent, cookies::Hash, counts::count,
-    fakes::fakes_believed, people::NAME_WHEN_DELETED,
+    people::NAME_WHEN_DELETED,
 };
 
 /// Tracking rows and unused guest records are kept this long.
@@ -45,12 +45,11 @@ pub async fn save_game(conn: &mut PgConnection, item: &Queued) -> Result<(), Err
         .ended_at
         .duration_since(game.started_at)
         .map_or(0, |d| d.as_secs());
-    let markers: Vec<_> = game
-        .markers
+    // The column keeps its old name.
+    let traps: Vec<_> = game
+        .traps
         .iter()
-        .map(|(seat, cells, real, kind)| {
-            serde_json::json!({"seat": seat, "cells": cells, "real": real, "kind": kind})
-        })
+        .map(|(seat, cell, kind)| serde_json::json!({"seat": seat, "cell": cell, "kind": kind}))
         .collect();
     let events: Vec<_> = game
         .events
@@ -60,8 +59,8 @@ pub async fn save_game(conn: &mut PgConnection, item: &Queued) -> Result<(), Err
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO games (save_key, mode, game_no, started_at, ended_at, seconds, finished,
                             winner_seat, player_count, markers, events,
-                            length, teams, traps)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                            length, teams, traps, pieces)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
          ON CONFLICT (save_key) DO NOTHING RETURNING id",
     )
     .bind(item.key.as_slice())
@@ -73,7 +72,7 @@ pub async fn save_game(conn: &mut PgConnection, item: &Queued) -> Result<(), Err
     .bind(game.finished)
     .bind(winner(game).map(i16::from))
     .bind(i16::try_from(game.players.len()).unwrap_or(i16::MAX))
-    .bind(Json(markers))
+    .bind(Json(traps))
     .bind(Json(events))
     .bind(match game.options.length {
         Length::Normal => "normal",
@@ -84,12 +83,12 @@ pub async fn save_game(conn: &mut PgConnection, item: &Queued) -> Result<(), Err
         Traps::Classic => "classic",
         Traps::Mixed => "mixed",
     })
+    .bind(i16::from(game.options.pieces))
     .fetch_optional(&mut *tx)
     .await?;
     // An earlier try was saved, but its answer got lost.
     let Some(id) = id else { return Ok(()) };
 
-    let believed = fakes_believed(game);
     for player in &game.players {
         let online_human = game.mode == GameMode::Online && player.bot.is_none();
         let owner = match &player.identity {
@@ -109,14 +108,18 @@ pub async fn save_game(conn: &mut PgConnection, item: &Queued) -> Result<(), Err
             .then(|| game.ranking.iter().position(|&s| s == player.seat))
             .flatten()
             .and_then(|i| i16::try_from(i + 1).ok());
-        let c = count(player.seat, game.events.iter().map(|e| &e.event));
+        let c = count(
+            player.seat,
+            game.options.pieces,
+            game.events.iter().map(|e| &e.event),
+        );
         sqlx::query(
             "INSERT INTO game_players (game_id, seat, name, bot, user_id, guest_id, place,
                  final_progress, rolls, sixes, traps_landed, times_trapped, fakes, captures,
                  times_captured, snakes, ladders, bonus_rolls, autopilot_turns, left_early,
-                 fakes_believed, is_winner, trapped_by)
+                 is_winner, trapped_by)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-                     $17, $18, $19, $20, $21, $22, $23)",
+                     $17, $18, $19, $20, $21, $22)",
         )
         .bind(id)
         .bind(i16::from(player.seat))
@@ -130,7 +133,7 @@ pub async fn save_game(conn: &mut PgConnection, item: &Queued) -> Result<(), Err
         .bind(c.sixes)
         .bind(c.traps_landed)
         .bind(c.times_trapped)
-        .bind(c.fakes)
+        .bind(0) // fakes: there are none since version 3
         .bind(c.captures)
         .bind(c.times_captured)
         .bind(c.snakes)
@@ -138,7 +141,6 @@ pub async fn save_game(conn: &mut PgConnection, item: &Queued) -> Result<(), Err
         .bind(c.bonus_rolls)
         .bind(i32::try_from(player.autopilot_turns).unwrap_or(i32::MAX))
         .bind(player.left_early)
-        .bind(believed.get(usize::from(player.seat)).copied().unwrap_or(0))
         .bind(game.finished && game.winners.contains(&player.seat))
         .bind(c.trapped_by.as_slice())
         .execute(&mut *tx)

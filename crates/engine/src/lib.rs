@@ -23,6 +23,10 @@ pub const SIDE_LEN: u8 = 13;
 pub const YARD: Progress = -1;
 pub const HOME: Progress = 56;
 pub const MAX_ROLLS_PER_TURN: u8 = 3;
+/// Tokens per player: the fewest, the most and the normal number.
+pub const MIN_PIECES: u8 = 1;
+pub const MAX_PIECES: u8 = 4;
+pub const DEFAULT_PIECES: u8 = 2;
 
 /// Board layout. Kept as data so the simulator can compare layouts.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,7 +36,7 @@ pub struct Layout {
     /// (head, tail) cells.
     pub snakes: Vec<(Cell, Cell)>,
     pub safe: Vec<Cell>,
-    /// Cells where a marker may be placed.
+    /// Cells where a trap may be hidden.
     pub placeable: Vec<Cell>,
 }
 
@@ -57,23 +61,41 @@ pub enum Length {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Traps {
-    /// Every real trap is `TrapKind::Home`.
+    /// Every trap is `TrapKind::Home`.
     #[default]
     Classic,
-    /// Each player chooses the kind of the real trap.
+    /// Each player chooses the kind of their trap.
     Mixed,
 }
 
 /// Room options. The default is a classic game.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Options {
     pub length: Length,
     /// Seats 0 and 2 against 1 and 3. Needs all four seats.
     pub teams: bool,
     pub traps: Traps,
+    /// Tokens per player, 1 to 4. Clients may leave it out.
+    #[serde(default = "default_pieces")]
+    pub pieces: u8,
 }
 
-/// What a real trap does. Secret until it fires. Only `Home` gives a bonus roll.
+fn default_pieces() -> u8 {
+    DEFAULT_PIECES
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            length: Length::default(),
+            teams: false,
+            traps: Traps::default(),
+            pieces: DEFAULT_PIECES,
+        }
+    }
+}
+
+/// What a trap does. Secret until it fires. Only `Home` gives a bonus roll.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TrapKind {
@@ -88,45 +110,30 @@ pub enum TrapKind {
     Steal,
 }
 
-/// `die` is the index (0 or 1) into the rolled dice, not the pips.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Move {
     pub token: u8,
-    pub die: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeatView {
     pub seat: Seat,
     pub placed: bool,
-    pub tokens: [Progress; 2],
+    /// Their trap has not fired yet.
+    pub armed: bool,
+    /// One entry per piece.
+    pub tokens: Vec<Progress>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MarkerView {
-    /// Must not hint at which marker is real: assign ids after sorting by cell.
-    pub id: u8,
-    pub owner: Seat,
-    pub cell: Cell,
-    /// Known only to the owner, and to the partner in teams. `None` for
-    /// everyone else, and for everyone on a daily board.
-    pub real: Option<bool>,
-    /// Set only on a real marker that the viewer may know.
-    pub kind: Option<TrapKind>,
-}
-
-/// Everything one viewer is allowed to know.
+/// Everything one viewer is allowed to know. It never holds a trap.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameView {
     pub phase: Phase,
     pub layout: Layout,
     pub seats: Vec<SeatView>,
-    /// During `Placing` this holds only the viewer's own markers, and the
-    /// partner's in teams.
-    pub markers: Vec<MarkerView>,
     pub turn: Seat,
     /// Set only in `Moving`.
-    pub dice: Option<[u8; 2]>,
+    pub die: Option<u8>,
     /// Moves of the player to move. Empty outside `Moving`.
     pub legal: Vec<Move>,
     /// Rolls already used this turn, 0..=3.
@@ -172,16 +179,15 @@ pub enum Event {
     },
     Rolled {
         seat: Seat,
-        dice: [u8; 2],
+        die: u8,
     },
     NoMove {
         seat: Seat,
     },
-    /// Dice movement only. A slide or trap follows as its own event.
+    /// Movement by the die only. A slide or trap follows as its own event.
     Moved {
         seat: Seat,
         token: u8,
-        die: u8,
         from: Progress,
         to: Progress,
     },
@@ -192,15 +198,8 @@ pub enum Event {
         from: Progress,
         to: Progress,
     },
-    /// A fake was stepped on.
-    Bluffed {
-        seat: Seat,
-        token: u8,
-        cell: Cell,
-        owner: Seat,
-    },
-    /// One event per real trap on the cell. `kind` is what really happens, so
-    /// it is the same for all of them, and a swap that is not possible is
+    /// One event per trap on the cell. `kind` is what really happens, so it
+    /// is the same for all of them, and a swap that is not possible is
     /// `Home`. Only with `Home` the token goes to its yard.
     Trapped {
         seat: Seat,
@@ -209,7 +208,7 @@ pub enum Event {
         owner: Seat,
         kind: TrapKind,
     },
-    /// Follows `Trapped` and `MarkersRemoved` of a swap trap. `seat` goes back
+    /// Follows `Trapped` of a swap trap. `seat` goes back
     /// and `owner` goes forward.
     Swapped {
         seat: Seat,
@@ -233,9 +232,6 @@ pub enum Event {
     },
     /// Blitz: the round in progress is the last one.
     TimeUp,
-    MarkersRemoved {
-        ids: Vec<u8>,
-    },
     Captured {
         by: Seat,
         seat: Seat,
@@ -263,7 +259,7 @@ pub enum RuleError {
     WrongPhase,
     NotYourTurn,
     AlreadyPlaced,
-    BadMarkers,
+    BadTrap,
     BadDice,
     IllegalMove,
     UnknownSeat,

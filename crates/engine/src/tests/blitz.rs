@@ -9,7 +9,7 @@ const MIXED_BLITZ: Options = Options {
 
 /// Passes the turn without a move: every token is in the yard.
 fn pass(g: &mut Game) -> Vec<Event> {
-    g.roll(g.turn(), [2, 3]).unwrap()
+    g.roll(g.turn(), 2).unwrap()
 }
 
 #[test]
@@ -17,8 +17,8 @@ fn time_up_is_refused_where_it_means_nothing() {
     assert_eq!(game(2, 0).time_up(), Err(RuleError::BadOptions));
     let mut g = Game::with_options(&[0, 2], 0, Layout::standard(), BLITZ).unwrap();
     assert_eq!(g.time_up(), Err(RuleError::WrongPhase));
-    g.place(0, [5, 7, 9], 0).unwrap();
-    g.place(2, [5, 7, 9], 0).unwrap();
+    g.place(0, 5).unwrap();
+    g.place(2, 5).unwrap();
     assert_eq!(g.time_up().unwrap(), [Event::TimeUp]);
     assert_eq!(g.time_up().unwrap(), []);
     g.phase = Phase::Over;
@@ -58,11 +58,11 @@ fn the_last_player_keeps_all_rolls_of_the_turn() {
     let mut g = game_with(2, 0, BLITZ);
     set_tokens(&mut g, 2, [3, YARD]);
     pass(&mut g);
-    g.roll(2, [6, 6]).unwrap();
+    g.roll(2, 6).unwrap();
     g.time_up().unwrap();
-    let events = g.play(2, mv(0, 0)).unwrap();
+    let events = g.play(2, mv(0)).unwrap();
     assert!(matches!(events.last(), Some(Event::Bonus { .. })));
-    let events = turn(&mut g, [1, 1], mv(0, 0));
+    let events = turn(&mut g, 1, mv(0));
     let won = Event::Won {
         seat: 2,
         seats: vec![2],
@@ -80,7 +80,7 @@ fn both_tokens_home_wins_at_once_in_the_last_round_too() {
         if time_up {
             g.time_up().unwrap();
         }
-        let events = turn(&mut g, [1, 1], mv(1, 0));
+        let events = turn(&mut g, 1, mv(1));
         assert!(matches!(events.last(), Some(Event::Won { seat: 0, .. })));
         assert_eq!(g.view(None).ranking, [0, 1, 2]);
     }
@@ -126,7 +126,7 @@ fn a_turn_stolen_from_the_last_seat_is_played_before_the_end() {
     set_tokens(&mut g, 2, [3, YARD]);
     set_trap(&mut g, 0, 35, TrapKind::Steal);
     g.time_up().unwrap();
-    let events = turn(&mut g, [6, 1], mv(0, 0));
+    let events = turn(&mut g, 6, mv(0));
     assert_eq!(events.last(), Some(&Event::Turn { seat: 0 }));
     assert!(matches!(pass(&mut g)[2], Event::Won { seat: 2, .. }));
 }

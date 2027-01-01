@@ -20,23 +20,15 @@ fn teams_need_all_four_seats() {
 }
 
 #[test]
-fn a_partner_knows_the_real_marker_and_an_opponent_never_does() {
+fn partners_do_not_see_each_others_trap() {
     let mut g = Game::with_options(&[0, 1, 2, 3], 0, Layout::standard(), MIXED_TEAMS).unwrap();
-    for seat in 0..4 {
-        g.place_trap(seat, [5, 7, 9], 1, TrapKind::Steal).unwrap();
-        for viewer in [None, Some(0), Some(1), Some(2), Some(3), Some(4), Some(6)] {
-            for m in g.view(viewer).markers {
-                let mate = viewer.is_some_and(|v| v < 4 && v % 2 == m.owner % 2);
-                assert_eq!(m.real, mate.then_some(m.cell == 7));
-                let kind = (mate && m.cell == 7).then_some(TrapKind::Steal);
-                assert_eq!(m.kind, kind);
-                assert!(mate || seat == 3, "an opponent's marker during placement");
-            }
-        }
-        // The partner sees them as soon as they are placed.
-        let seen = g.view(Some((seat + 2) % 4)).markers;
-        assert!(seen.iter().any(|m| m.owner == seat));
-    }
+    let empty = g.view(Some(2));
+    g.place_trap(0, 7, TrapKind::Steal).unwrap();
+    let seen = g.view(Some(2));
+    assert_eq!(seen.layout, empty.layout);
+    let mut other = Game::with_options(&[0, 1, 2, 3], 0, Layout::standard(), MIXED_TEAMS).unwrap();
+    other.place_trap(0, 11, TrapKind::Home).unwrap();
+    assert_eq!(other.view(Some(2)), seen);
 }
 
 #[test]
@@ -45,19 +37,11 @@ fn partners_do_not_capture_or_trap_each_other() {
     set_tokens(&mut g, 0, [3, YARD]);
     set_tokens(&mut g, 2, [31, YARD]); // Cell 5.
     set_tokens(&mut g, 1, [44, YARD]); // Cell 5.
-    set_markers(&mut g, 2, &[(5, true), (7, false)]);
-    set_markers(&mut g, 3, &[(5, false)]);
-    let events = turn(&mut g, [2, 3], mv(0, 0));
+    set_trap(&mut g, 2, 5, TrapKind::Home);
+    let events = turn(&mut g, 2, mv(0));
     assert_eq!(
         events[1..],
         [
-            Event::Bluffed {
-                seat: 0,
-                token: 0,
-                cell: 5,
-                owner: 3
-            },
-            Event::MarkersRemoved { ids: vec![9] },
             Event::Captured {
                 by: 0,
                 seat: 1,
@@ -72,7 +56,27 @@ fn partners_do_not_capture_or_trap_each_other() {
     );
     assert_eq!(tokens(&g, 0), [5, YARD]);
     assert_eq!(tokens(&g, 2), [31, YARD]);
-    assert_eq!(g.markers.len(), 2);
+    assert_eq!(g.traps.len(), 1);
+}
+
+#[test]
+fn a_team_wins_with_all_but_one_token_home() {
+    for pieces in 1..=4 {
+        let mut g = game_with(4, 0, Options { pieces, ..TEAMS });
+        let n = usize::from(pieces);
+        // Seat 0 brings its last token home, and one of seat 2 stays out.
+        for (seat, player) in g.players.iter_mut().enumerate() {
+            player.tokens = vec![if seat == 2 { HOME } else { YARD }; n];
+        }
+        g.players[2].tokens[0] = YARD;
+        g.players[0].tokens = vec![HOME; n];
+        g.players[0].tokens[0] = 55;
+        let events = turn(&mut g, 1, mv(0));
+        assert!(
+            matches!(events.last(), Some(Event::Won { seat: 0, .. })),
+            "{pieces}"
+        );
+    }
 }
 
 #[test]
@@ -83,7 +87,7 @@ fn three_tokens_home_win_for_both_partners() {
     // The losers have the higher total.
     set_tokens(&mut g, 0, [55, 55]);
     set_tokens(&mut g, 2, [HOME, 55]);
-    let events = turn(&mut g, [1, 2], mv(1, 0));
+    let events = turn(&mut g, 1, mv(1));
     assert_eq!(
         events[1..],
         [
@@ -102,7 +106,7 @@ fn three_tokens_home_win_for_both_partners() {
 fn a_finished_partner_gets_no_bonus_and_is_skipped() {
     let mut g = game_with(4, 0, TEAMS);
     set_tokens(&mut g, 0, [HOME, 50]);
-    let events = turn(&mut g, [6, 2], mv(1, 0));
+    let events = turn(&mut g, 6, mv(1));
     assert_eq!(
         events[1..],
         [
@@ -113,7 +117,7 @@ fn a_finished_partner_gets_no_bonus_and_is_skipped() {
     let mut order = vec![];
     for _ in 0..4 {
         order.push(g.turn());
-        g.roll(g.turn(), [2, 3]).unwrap();
+        g.roll(g.turn(), 2).unwrap();
     }
     assert_eq!(order, [1, 2, 3, 1]);
 }
@@ -125,7 +129,7 @@ fn a_finished_owner_cannot_steal_or_swap() {
         set_tokens(&mut g, 0, [3, YARD]);
         set_tokens(&mut g, 1, [HOME, HOME]);
         set_trap(&mut g, 1, 9, kind);
-        let events = turn(&mut g, [6, 2], mv(0, 0));
+        let events = turn(&mut g, 6, mv(0));
         let home = Event::Trapped {
             seat: 0,
             token: 0,
@@ -151,7 +155,7 @@ fn the_last_blitz_round_ends_with_finished_seats_at_its_edges() {
         let mut order = vec![];
         while g.phase() != Phase::Over {
             order.push(g.turn());
-            g.roll(g.turn(), [2, 3]).unwrap();
+            g.roll(g.turn(), 2).unwrap();
         }
         let expected: Vec<Seat> = [2, 3, 0, 1].into_iter().filter(|&s| s != done).collect();
         assert_eq!(order, expected);

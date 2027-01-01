@@ -1,16 +1,16 @@
 //! The state machine: placing, rolling, moving, over.
 
 use crate::{
-    BonusReason, Cell, Event, GameView, HOME, Layout, Length, MAX_ROLLS_PER_TURN, MarkerView, Move,
-    Options, Phase, Progress, RuleError, Seat, SeatView, TrapKind, Traps, YARD, cell_of,
-    progress_at,
+    BonusReason, Cell, Event, GameView, HOME, Layout, Length, MAX_PIECES, MAX_ROLLS_PER_TURN,
+    MIN_PIECES, Move, Options, Phase, Progress, RuleError, Seat, SeatView, TrapKind, Traps, YARD,
+    cell_of, progress_at,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Player {
     pub(crate) seat: Seat,
     pub(crate) placed: bool,
-    pub(crate) tokens: [Progress; 2],
+    pub(crate) tokens: Vec<Progress>,
     /// Misses the next turn.
     pub(crate) frozen: bool,
 }
@@ -25,17 +25,15 @@ impl Player {
     }
 
     fn furthest(&self) -> Progress {
-        self.tokens[0].max(self.tokens[1])
+        self.tokens.iter().copied().max().unwrap_or(YARD)
     }
 }
 
+/// A trap that has not fired yet. It is never part of a view.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Marker {
-    pub(crate) id: u8,
+pub(crate) struct Trap {
     pub(crate) owner: Seat,
     pub(crate) cell: Cell,
-    pub(crate) real: bool,
-    /// Means nothing on a fake.
     pub(crate) kind: TrapKind,
 }
 
@@ -46,15 +44,15 @@ pub struct Game {
     pub(crate) phase: Phase,
     /// In seat order, which is also the turn order.
     pub(crate) players: Vec<Player>,
-    /// In id order.
-    pub(crate) markers: Vec<Marker>,
+    /// In seat order of the owners, so the order of placing leaves no trace.
+    pub(crate) traps: Vec<Trap>,
     pub(crate) turn: Seat,
-    pub(crate) dice: Option<[u8; 2]>,
+    pub(crate) die: Option<u8>,
     pub(crate) rolls_used: u8,
     pub(crate) ranking: Vec<Seat>,
     pub(crate) winners: Vec<Seat>,
     pub(crate) options: Options,
-    /// A solo run against markers that nobody owns or knows.
+    /// A solo run against traps that belong to no player.
     pub(crate) daily: bool,
     pub(crate) rolls_total: u32,
     /// The seat that started. A round ends before its next turn.
@@ -85,13 +83,13 @@ impl Game {
                 .map(|seat| Player {
                     seat,
                     placed: false,
-                    tokens: [0, YARD],
+                    tokens: start_tokens(Options::default().pieces),
                     frozen: false,
                 })
                 .collect(),
-            markers: Vec::new(),
+            traps: Vec::new(),
             turn: first,
-            dice: None,
+            die: None,
             rolls_used: 0,
             ranking: Vec::new(),
             winners: Vec::new(),
@@ -105,7 +103,7 @@ impl Game {
     }
 
     /// Like [`Game::new`], with room options. `BadOptions` if teams are asked
-    /// for without all four seats.
+    /// for without all four seats, or `pieces` is not 1 to 4.
     ///
     /// # Panics
     /// Like [`Game::new`].
@@ -116,40 +114,38 @@ impl Game {
         options: Options,
     ) -> Result<Self, RuleError> {
         let mut game = Self::new(seats, first, layout);
-        if options.teams && game.players.len() != 4 {
+        let pieces = MIN_PIECES..=MAX_PIECES;
+        if !pieces.contains(&options.pieces) || (options.teams && game.players.len() != 4) {
             return Err(RuleError::BadOptions);
         }
         game.options = options;
+        for player in &mut game.players {
+            player.tokens = start_tokens(options.pieces);
+        }
         Ok(game)
     }
 
     /// The run of one daily board, ready for the first roll.
-    pub(crate) fn solo(layout: Layout, markers: Vec<Marker>) -> Self {
+    pub(crate) fn solo(layout: Layout, traps: Vec<Trap>) -> Self {
         let mut game = Self::new(&[0], 0, layout);
         game.players[0].placed = true;
         game.phase = Phase::Rolling;
-        game.markers = markers;
+        game.traps = traps;
         game.daily = true;
         game
     }
 
-    /// Places a `Home` trap. `real` is the index into `cells`.
-    pub fn place(
-        &mut self,
-        seat: Seat,
-        cells: [Cell; 3],
-        real: u8,
-    ) -> Result<Vec<Event>, RuleError> {
-        self.place_trap(seat, cells, real, TrapKind::Home)
+    /// Hides a `Home` trap.
+    pub fn place(&mut self, seat: Seat, cell: Cell) -> Result<Vec<Event>, RuleError> {
+        self.place_trap(seat, cell, TrapKind::Home)
     }
 
-    /// Like [`Game::place`], with the kind of the real trap. Without mixed
-    /// traps, any kind but `Home` is `BadMarkers`.
+    /// Like [`Game::place`], with the kind of the trap. Without mixed traps,
+    /// any kind but `Home` is `BadTrap`.
     pub fn place_trap(
         &mut self,
         seat: Seat,
-        cells: [Cell; 3],
-        real: u8,
+        cell: Cell,
         kind: TrapKind,
     ) -> Result<Vec<Event>, RuleError> {
         let player = self.index_of(seat)?;
@@ -159,30 +155,16 @@ impl Game {
         if self.players[player].placed {
             return Err(RuleError::AlreadyPlaced);
         }
-        if self.options.traps == Traps::Classic && kind != TrapKind::Home {
-            return Err(RuleError::BadMarkers);
+        let allowed = self.options.traps == Traps::Mixed || kind == TrapKind::Home;
+        if !allowed || !self.layout.placeable.contains(&cell) {
+            return Err(RuleError::BadTrap);
         }
-        let real_cell = *cells.get(real as usize).ok_or(RuleError::BadMarkers)?;
-        let mut sorted = cells;
-        sorted.sort_unstable();
-        let distinct = sorted[0] != sorted[1] && sorted[1] != sorted[2];
-        if !distinct || !sorted.iter().all(|c| self.layout.placeable.contains(c)) {
-            return Err(RuleError::BadMarkers);
-        }
-
-        // Ids follow the owner's cells in sorted order, so neither the id nor
-        // the list position depends on which marker is real or on the order in
-        // which the cells were sent. They also stay the same after placement.
-        for (rank, cell) in (0u8..).zip(sorted) {
-            self.markers.push(Marker {
-                id: seat * 3 + rank,
-                owner: seat,
-                cell,
-                real: cell == real_cell,
-                kind,
-            });
-        }
-        self.markers.sort_unstable_by_key(|m| m.id);
+        self.traps.push(Trap {
+            owner: seat,
+            cell,
+            kind,
+        });
+        self.traps.sort_unstable_by_key(|t| t.owner);
         self.players[player].placed = true;
 
         let mut events = vec![Event::Placed { seat }];
@@ -194,19 +176,26 @@ impl Game {
         Ok(events)
     }
 
-    /// Dice are 1..=6 and come from the caller. With no legal move the turn
+    /// The trap of `seat` that has not fired. It is a secret: only for the
+    /// record of a game on the server, never for a message to anybody.
+    pub fn trap_of(&self, seat: Seat) -> Option<(Cell, TrapKind)> {
+        let trap = self.traps.iter().find(|t| t.owner == seat)?;
+        Some((trap.cell, trap.kind))
+    }
+
+    /// The die is 1..=6 and comes from the caller. With no legal move the turn
     /// passes at once: the events hold `NoMove` then `Turn`.
-    pub fn roll(&mut self, seat: Seat, dice: [u8; 2]) -> Result<Vec<Event>, RuleError> {
+    pub fn roll(&mut self, seat: Seat, die: u8) -> Result<Vec<Event>, RuleError> {
         self.check_actor(seat, Phase::Rolling)?;
-        if !dice.iter().all(|d| (1..=6).contains(d)) {
+        if !(1..=6).contains(&die) {
             return Err(RuleError::BadDice);
         }
-        self.dice = Some(dice);
+        self.die = Some(die);
         self.rolls_used += 1;
         self.rolls_total += 1;
         self.phase = Phase::Moving;
 
-        let mut events = vec![Event::Rolled { seat, dice }];
+        let mut events = vec![Event::Rolled { seat, die }];
         if self.legal_moves().is_empty() {
             events.push(Event::NoMove { seat });
             self.pass_turn(&mut events);
@@ -220,15 +209,13 @@ impl Game {
         if !self.legal_moves().contains(&mv) {
             return Err(RuleError::IllegalMove);
         }
-        let dice = self.dice.ok_or(RuleError::WrongPhase)?;
-        let pips = dice[mv.die as usize];
+        let pips = self.die.ok_or(RuleError::WrongPhase)?;
         let token = mv.token;
         let from = self.players[player].tokens[token as usize];
         let mut to = target(from, pips).ok_or(RuleError::IllegalMove)?;
         let mut events = vec![Event::Moved {
             seat,
             token,
-            die: mv.die,
             from,
             to,
         }];
@@ -247,7 +234,7 @@ impl Game {
         self.players[player].tokens[token as usize] = to;
         let mut captured = false;
         if let Some(cell) = cell_of(seat, to) {
-            match self.spring_markers(seat, token, cell, &mut events) {
+            match self.spring_traps(seat, token, cell, &mut events) {
                 Some((TrapKind::Home, _)) => {
                     self.players[player].tokens[token as usize] = YARD;
                     self.roll_again_or_pass(Some(BonusReason::Trapped), &mut events);
@@ -308,22 +295,18 @@ impl Game {
         Ok(vec![Event::TimeUp])
     }
 
-    /// Moves of the player to move, ordered by token then die. Empty outside
-    /// `Moving`. When both dice are equal only die 0 is listed, and `play`
-    /// rejects die 1, so there is one way to name each move.
+    /// Moves of the player to move, ordered by token. Empty outside `Moving`.
     pub fn legal_moves(&self) -> Vec<Move> {
-        let (Phase::Moving, Some(dice)) = (self.phase, self.dice) else {
+        let (Phase::Moving, Some(die)) = (self.phase, self.die) else {
             return Vec::new();
         };
-        let Ok(player) = self.index_of(self.turn) else {
+        let Some(player) = self.player(self.turn) else {
             return Vec::new();
         };
-        let dies = if dice[0] == dice[1] { 0..1u8 } else { 0..2u8 };
         (0u8..)
-            .zip(self.players[player].tokens)
-            .flat_map(|(token, from)| dies.clone().map(move |die| (Move { token, die }, from)))
-            .filter(|(mv, from)| target(*from, dice[mv.die as usize]).is_some())
-            .map(|(mv, _)| mv)
+            .zip(&player.tokens)
+            .filter(|&(_, &from)| target(from, die).is_some())
+            .map(|(token, _)| Move { token })
             .collect()
     }
 
@@ -341,7 +324,7 @@ impl Game {
     }
 
     /// Rolls by everyone so far. In a daily run this is also the index of the
-    /// next dice pair, see [`crate::Daily::dice`].
+    /// next die, see [`crate::Daily::die`].
     pub fn rolls_total(&self) -> u32 {
         self.rolls_total
     }
@@ -356,8 +339,9 @@ impl Game {
         self.index_of(seat).is_ok_and(|p| self.players[p].placed)
     }
 
-    /// `None` is a spectator or shared screen: no secrets at all.
-    pub fn view(&self, viewer: Option<Seat>) -> GameView {
+    /// `None` is a spectator or shared screen. No view holds a trap, so today
+    /// every viewer gets the same.
+    pub fn view(&self, _viewer: Option<Seat>) -> GameView {
         GameView {
             phase: self.phase,
             layout: self.layout.clone(),
@@ -367,23 +351,12 @@ impl Game {
                 .map(|p| SeatView {
                     seat: p.seat,
                     placed: p.placed,
-                    tokens: p.tokens,
-                })
-                .collect(),
-            markers: self
-                .markers
-                .iter()
-                .filter(|m| self.phase != Phase::Placing || self.knows(viewer, m.owner))
-                .map(|m| MarkerView {
-                    id: m.id,
-                    owner: m.owner,
-                    cell: m.cell,
-                    real: self.knows(viewer, m.owner).then_some(m.real),
-                    kind: (m.real && self.knows(viewer, m.owner)).then_some(m.kind),
+                    armed: self.traps.iter().any(|t| t.owner == p.seat),
+                    tokens: p.tokens.clone(),
                 })
                 .collect(),
             turn: self.turn,
-            dice: self.dice.filter(|_| self.phase == Phase::Moving),
+            die: self.die.filter(|_| self.phase == Phase::Moving),
             legal: self.legal_moves(),
             rolls_used: self.rolls_used,
             ranking: self.ranking.clone(),
@@ -397,11 +370,6 @@ impl Game {
                 .collect(),
             rolls_total: self.rolls_total,
         }
-    }
-
-    /// Whether the viewer may know which marker of `owner` is real.
-    fn knows(&self, viewer: Option<Seat>, owner: Seat) -> bool {
-        !self.daily && viewer.is_some_and(|v| self.same_side(v, owner))
     }
 
     fn same_side(&self, a: Seat, b: Seat) -> bool {
@@ -434,12 +402,12 @@ impl Game {
         }
     }
 
-    /// Reveals and removes the opponent markers on `cell`. If one of them was
-    /// real, returns what happens and through whose trap.
+    /// Fires and uses up the opponent traps on `cell`. Returns what happens
+    /// and through whose trap.
     ///
-    /// Several real traps on one cell act as one: the owner who comes first in
-    /// turn order after `seat` decides.
-    fn spring_markers(
+    /// Several traps on one cell act as one: the owner who comes first in turn
+    /// order after `seat` decides.
+    fn spring_traps(
         &mut self,
         seat: Seat,
         token: u8,
@@ -447,55 +415,27 @@ impl Game {
         events: &mut Vec<Event>,
     ) -> Option<(TrapKind, Seat)> {
         let partner = self.partner(seat);
-        let hit = |m: &Marker| m.owner != seat && Some(m.owner) != partner && m.cell == cell;
-        // Fakes are reported first, so that a trap is the last thing shown
-        // before the token leaves the cell.
-        events.extend(
-            self.markers
-                .iter()
-                .filter(|m| hit(m) && !m.real)
-                .map(|m| Event::Bluffed {
-                    seat,
-                    token,
-                    cell,
-                    owner: m.owner,
-                }),
-        );
-        let traps: Vec<(Seat, TrapKind)> = self
-            .markers
+        let hit = |t: &Trap| t.owner != seat && Some(t.owner) != partner && t.cell == cell;
+        let sprung: Vec<(Seat, TrapKind)> = self
+            .traps
             .iter()
-            .filter(|m| hit(m) && m.real)
-            .map(|m| (m.owner, m.kind))
+            .filter(|t| hit(t))
+            .map(|t| (t.owner, t.kind))
             .collect();
-        let acting = traps
+        let (owner, kind) = sprung
             .iter()
-            .min_by_key(|(owner, _)| (owner + 4 - seat) % 4)
-            .map(|&(owner, kind)| (self.effect(kind, seat, token, owner), owner));
-        if let Some((kind, _)) = acting {
-            events.extend(traps.iter().map(|&(owner, _)| Event::Trapped {
-                seat,
-                token,
-                cell,
-                owner,
-                kind,
-            }));
-        }
-
-        let daily = self.daily;
-        let mut ids = Vec::new();
-        self.markers.retain(|m| {
-            // A daily board has two real traps, so the others can still bluff.
-            let caught = !daily && traps.iter().any(|&(owner, _)| owner == m.owner);
-            let gone = hit(m) || caught;
-            if gone {
-                ids.push(m.id);
-            }
-            !gone
-        });
-        if !ids.is_empty() {
-            events.push(Event::MarkersRemoved { ids });
-        }
-        acting
+            .copied()
+            .min_by_key(|(owner, _)| (owner + 4 - seat) % 4)?;
+        let kind = self.effect(kind, seat, token, owner);
+        events.extend(sprung.iter().map(|&(owner, _)| Event::Trapped {
+            seat,
+            token,
+            cell,
+            owner,
+            kind,
+        }));
+        self.traps.retain(|t| !hit(t));
+        Some((kind, owner))
     }
 
     /// What a trap really does. A swap needs a token to swap with, and a steal
@@ -504,7 +444,7 @@ impl Game {
         let possible = match kind {
             TrapKind::Home | TrapKind::Freeze => true,
             TrapKind::Swap => self.best_swap(seat, token, owner).is_some(),
-            TrapKind::Steal => self.player(owner).is_some_and(|p| p.home() < 2),
+            TrapKind::Steal => self.player(owner).is_some_and(|p| p.home() < self.pieces()),
         };
         if possible { kind } else { TrapKind::Home }
     }
@@ -517,7 +457,7 @@ impl Game {
         let owner_to = progress_at(owner, cell_of(seat, victim_from)?)?;
         // The furthest gain is the token that is furthest behind.
         (0u8..)
-            .zip(self.player(owner)?.tokens)
+            .zip(self.player(owner)?.tokens.iter().copied())
             .filter_map(|(i, from)| {
                 let victim_to = progress_at(seat, cell_of(owner, from)?)?;
                 (owner_to > from && victim_to < victim_from).then_some((from, i, victim_to))
@@ -578,10 +518,10 @@ impl Game {
     fn roll_again_or_pass(&mut self, reason: Option<BonusReason>, events: &mut Vec<Event>) {
         let seat = self.turn;
         // In teams a player can finish before the game does.
-        let can_play = self.player(seat).is_some_and(|p| p.home() < 2);
+        let can_play = self.player(seat).is_some_and(|p| p.home() < self.pieces());
         match reason {
             Some(reason) if can_play && !self.daily && self.rolls_used < MAX_ROLLS_PER_TURN => {
-                self.dice = None;
+                self.die = None;
                 self.phase = Phase::Rolling;
                 events.push(Event::Bonus { seat, reason });
             }
@@ -604,7 +544,9 @@ impl Game {
                 return;
             }
             self.slot = next;
-            if self.player(next).is_some_and(|p| p.home() < 2) && !self.thaw(next, events) {
+            if self.player(next).is_some_and(|p| p.home() < self.pieces())
+                && !self.thaw(next, events)
+            {
                 self.start_turn(next, events);
                 return;
             }
@@ -635,18 +577,22 @@ impl Game {
 
     fn start_turn(&mut self, seat: Seat, events: &mut Vec<Event>) {
         self.turn = seat;
-        self.dice = None;
+        self.die = None;
         self.rolls_used = 0;
         self.phase = Phase::Rolling;
         events.push(Event::Turn { seat });
     }
 
-    /// Two tokens home, or three of a team.
+    fn pieces(&self) -> usize {
+        usize::from(self.options.pieces)
+    }
+
+    /// All tokens home, or all but one of a team.
     fn has_won(&self, seat: Seat) -> bool {
         let home = |seat| self.player(seat).map_or(0, Player::home);
         match self.partner(seat) {
-            Some(partner) => home(seat) + home(partner) >= 3,
-            None => home(seat) == 2,
+            Some(partner) => home(seat) + home(partner) >= 2 * self.pieces() - 1,
+            None => home(seat) == self.pieces(),
         }
     }
 
@@ -692,12 +638,19 @@ impl Game {
             .collect();
         self.ranking = ranking;
         self.phase = Phase::Over;
-        self.dice = None;
+        self.die = None;
         events.push(Event::Won {
             seat: best,
             seats: self.winners.clone(),
         });
     }
+}
+
+/// Token 0 on the start cell, the others in the yard.
+fn start_tokens(pieces: u8) -> Vec<Progress> {
+    let mut tokens = vec![YARD; usize::from(pieces)];
+    tokens[0] = 0;
+    tokens
 }
 
 /// Where `pips` take a token before any slide, or `None` if it cannot move.

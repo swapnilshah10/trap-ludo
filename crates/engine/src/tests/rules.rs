@@ -67,18 +67,12 @@ fn seats_and_starting_position() {
 #[test]
 fn placing_in_any_order_then_the_first_seat_rolls() {
     let mut g = Game::new(&[0, 1, 2], 1, Layout::standard());
-    assert_eq!(
-        g.place(2, [5, 7, 9], 0).unwrap(),
-        [Event::Placed { seat: 2 }]
-    );
+    assert_eq!(g.place(2, 5).unwrap(), [Event::Placed { seat: 2 }]);
     assert!(g.has_placed(2) && !g.has_placed(0) && !g.has_placed(3));
-    assert_eq!(
-        g.place(0, [5, 7, 9], 1).unwrap(),
-        [Event::Placed { seat: 0 }]
-    );
+    assert_eq!(g.place(0, 5).unwrap(), [Event::Placed { seat: 0 }]);
     assert_eq!(g.phase(), Phase::Placing);
     assert_eq!(
-        g.place(1, [9, 5, 11], 2).unwrap(),
+        g.place(1, 9).unwrap(),
         [
             Event::Placed { seat: 1 },
             Event::PlacementDone,
@@ -86,74 +80,75 @@ fn placing_in_any_order_then_the_first_seat_rolls() {
         ]
     );
     assert_eq!((g.phase(), g.turn()), (Phase::Rolling, 1));
-    // Shared cells are allowed, so all nine markers are on the board.
-    assert_eq!(g.view(None).markers.len(), 9);
+    // A cell may be shared.
+    assert_eq!(g.trap_of(0), Some((5, TrapKind::Home)));
+    assert_eq!(g.trap_of(2), Some((5, TrapKind::Home)));
+    assert!(g.view(None).seats.iter().all(|s| s.armed));
 }
 
 #[test]
 fn bad_placements_are_rejected() {
     let mut g = Game::new(&[0, 2], 0, Layout::standard());
     let before = g.clone();
-    // Repeated, safe, snake head, ladder bottom, off the board, plain cell.
-    for cells in [
-        [5, 5, 7],
-        [7, 5, 7],
-        [5, 7, 8],
-        [5, 7, 12],
-        [5, 7, 2],
-        [5, 7, 52],
-        [5, 7, 3],
-    ] {
-        assert_eq!(g.place(0, cells, 0), Err(RuleError::BadMarkers));
+    // Safe, snake head, ladder bottom, off the board, plain cell.
+    for cell in [8, 12, 2, 52, 3] {
+        assert_eq!(g.place(0, cell), Err(RuleError::BadTrap));
     }
-    assert_eq!(g.place(0, [5, 7, 9], 3), Err(RuleError::BadMarkers));
-    assert_eq!(g.place(1, [5, 7, 9], 0), Err(RuleError::UnknownSeat));
+    assert_eq!(g.place(1, 5), Err(RuleError::UnknownSeat));
     assert_eq!(g, before);
-    g.place(0, [5, 7, 9], 0).unwrap();
-    assert_eq!(g.place(0, [5, 7, 9], 0), Err(RuleError::AlreadyPlaced));
-    assert_eq!(g.roll(0, [1, 2]), Err(RuleError::WrongPhase));
-    g.place(2, [5, 7, 9], 0).unwrap();
-    assert_eq!(g.place(2, [5, 7, 9], 0), Err(RuleError::WrongPhase));
+    g.place(0, 5).unwrap();
+    assert_eq!(g.place(0, 7), Err(RuleError::AlreadyPlaced));
+    assert_eq!(g.roll(0, 1), Err(RuleError::WrongPhase));
+    g.place(2, 5).unwrap();
+    assert_eq!(g.place(2, 5), Err(RuleError::WrongPhase));
 }
 
 #[test]
-fn only_the_owner_knows_the_real_marker() {
-    let mut g = Game::new(&[0, 2], 0, Layout::standard());
-    g.place(0, [11, 5, 7], 0).unwrap();
-    assert!(g.view(None).markers.is_empty());
-    assert!(g.view(Some(2)).markers.is_empty());
-    let own = g.view(Some(0)).markers;
-    assert_eq!(own.iter().map(|m| m.cell).collect::<Vec<_>>(), [5, 7, 11]);
-    assert_eq!(
-        own.iter().map(|m| m.real).collect::<Vec<_>>(),
-        [Some(false), Some(false), Some(true)]
-    );
-    g.place(2, [9, 7, 5], 1).unwrap();
-    assert!(g.view(None).markers.iter().all(|m| m.real.is_none()));
-    for (viewer, other) in [(0, 2), (2, 0)] {
-        for m in g.view(Some(viewer)).markers {
-            assert_eq!(m.real.is_some(), m.owner == viewer);
-            assert!(m.owner == viewer || m.owner == other);
-        }
-    }
-    // Ids do not change when the markers become public.
-    assert_eq!(g.view(Some(0)).markers[..3], own);
-}
-
-#[test]
-fn others_see_the_same_thing_whichever_marker_is_real() {
-    let run = |cells, real| {
+fn no_view_tells_where_a_trap_is() {
+    let run = |cell| {
         let mut g = Game::new(&[0, 2], 0, Layout::standard());
-        let mut seen = vec![g.place(0, cells, real).unwrap()];
-        let early = (g.view(None), g.view(Some(2)));
-        seen.push(g.place(2, [5, 7, 9], 0).unwrap());
-        (seen, early, g.view(None), g.view(Some(2)))
+        let mut seen = vec![g.place(0, cell).unwrap()];
+        let early = (g.view(None), g.view(Some(0)), g.view(Some(2)));
+        seen.push(g.place(2, 9).unwrap());
+        (seen, early, g.view(None), g.view(Some(0)), g.view(Some(2)))
     };
-    let base = run([5, 7, 11], 0);
-    for cells in [[5, 7, 11], [11, 7, 5], [7, 11, 5]] {
-        for real in 0..3 {
-            assert_eq!(run(cells, real), base);
-        }
+    let base = run(5);
+    for cell in Layout::standard().placeable {
+        assert_eq!(run(cell), base);
+    }
+}
+
+#[test]
+fn pieces_must_be_one_to_four() {
+    for pieces in 0..=6 {
+        let options = Options {
+            pieces,
+            ..Options::default()
+        };
+        let game = Game::with_options(&[0, 2], 0, Layout::standard(), options);
+        let Ok(game) = game else {
+            assert!(!(1..=4).contains(&pieces));
+            continue;
+        };
+        let mut start = vec![YARD; usize::from(pieces)];
+        start[0] = 0;
+        assert!(game.view(None).seats.iter().all(|s| s.tokens == start));
+    }
+}
+
+#[test]
+fn the_last_of_any_number_of_pieces_wins() {
+    for pieces in 1..=4 {
+        let options = Options {
+            pieces,
+            ..Options::default()
+        };
+        let mut g = game_with(2, 0, options);
+        let mut t = vec![HOME; usize::from(pieces)];
+        t[0] = 55;
+        g.players[0].tokens = t;
+        let events = turn(&mut g, 1, mv(0));
+        assert!(matches!(events.last(), Some(Event::Won { seat: 0, .. })));
     }
 }
 
@@ -163,22 +158,15 @@ fn others_see_the_same_thing_whichever_marker_is_real() {
 fn one_die_moves_one_token_and_the_turn_passes() {
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [3, 20]);
+    assert_eq!(g.roll(0, 2).unwrap(), [Event::Rolled { seat: 0, die: 2 }]);
+    assert_eq!(g.legal_moves(), [mv(0), mv(1)]);
+    assert_eq!(g.view(None).die, Some(2));
     assert_eq!(
-        g.roll(0, [2, 3]).unwrap(),
-        [Event::Rolled {
-            seat: 0,
-            dice: [2, 3]
-        }]
-    );
-    assert_eq!(g.legal_moves(), [mv(0, 0), mv(0, 1), mv(1, 0), mv(1, 1)]);
-    assert_eq!(g.view(None).dice, Some([2, 3]));
-    assert_eq!(
-        g.play(0, mv(0, 0)).unwrap(),
+        g.play(0, mv(0)).unwrap(),
         [
             Event::Moved {
                 seat: 0,
                 token: 0,
-                die: 0,
                 from: 3,
                 to: 5
             },
@@ -188,7 +176,7 @@ fn one_die_moves_one_token_and_the_turn_passes() {
     assert_eq!(tokens(&g, 0), [5, 20]);
     assert_eq!((g.phase(), g.turn()), (Phase::Rolling, 2));
     let v = g.view(None);
-    assert_eq!((v.dice, v.rolls_used, v.legal.len()), (None, 0, 0));
+    assert_eq!((v.die, v.rolls_used, v.legal.len()), (None, 0, 0));
 }
 
 #[test]
@@ -197,18 +185,9 @@ fn turn_order_goes_round_the_seats() {
     let mut order = vec![];
     for _ in 0..4 {
         order.push(g.turn());
-        g.roll(g.turn(), [2, 3]).unwrap();
+        g.roll(g.turn(), 2).unwrap();
     }
     assert_eq!(order, [1, 2, 0, 1]);
-}
-
-#[test]
-fn equal_dice_list_only_die_zero() {
-    let mut g = game(2, 0);
-    set_tokens(&mut g, 0, [3, 20]);
-    g.roll(0, [2, 2]).unwrap();
-    assert_eq!(g.legal_moves(), [mv(0, 0), mv(1, 0)]);
-    assert_eq!(g.play(0, mv(0, 1)), Err(RuleError::IllegalMove));
 }
 
 #[test]
@@ -216,9 +195,9 @@ fn leaving_the_yard_needs_a_one_or_a_six() {
     for pips in 1..=6 {
         let mut g = game(2, 0);
         set_tokens(&mut g, 0, [HOME, YARD]);
-        g.roll(0, [pips, pips]).unwrap();
+        g.roll(0, pips).unwrap();
         if pips == 1 || pips == 6 {
-            g.play(0, mv(1, 0)).unwrap();
+            g.play(0, mv(1)).unwrap();
             assert_eq!(tokens(&g, 0), [HOME, 0]);
         } else {
             assert_eq!(g.turn(), 2);
@@ -230,10 +209,10 @@ fn leaving_the_yard_needs_a_one_or_a_six() {
 fn home_needs_an_exact_count() {
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [53, 55]);
-    g.roll(0, [3, 4]).unwrap();
-    assert_eq!(g.legal_moves(), [mv(0, 0)]);
-    assert_eq!(g.play(0, mv(0, 1)), Err(RuleError::IllegalMove));
-    g.play(0, mv(0, 0)).unwrap();
+    g.roll(0, 3).unwrap();
+    assert_eq!(g.legal_moves(), [mv(0)]);
+    assert_eq!(g.play(0, mv(1)), Err(RuleError::IllegalMove));
+    g.play(0, mv(0)).unwrap();
     assert_eq!(tokens(&g, 0), [HOME, 55]);
 }
 
@@ -241,12 +220,9 @@ fn home_needs_an_exact_count() {
 fn no_legal_move_passes_the_turn() {
     let mut g = game(2, 0);
     assert_eq!(
-        g.roll(0, [2, 5]).unwrap(),
+        g.roll(0, 2).unwrap(),
         [
-            Event::Rolled {
-                seat: 0,
-                dice: [2, 5]
-            },
+            Event::Rolled { seat: 0, die: 2 },
             Event::NoMove { seat: 0 },
             Event::Turn { seat: 2 }
         ]
@@ -257,9 +233,9 @@ fn no_legal_move_passes_the_turn() {
 fn no_legal_move_on_a_bonus_roll_also_passes_the_turn() {
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [50, YARD]);
-    let events = turn(&mut g, [6, 6], mv(0, 0));
+    let events = turn(&mut g, 6, mv(0));
     assert_eq!(events[1], Event::ReachedHome { seat: 0, token: 0 });
-    let events = g.roll(0, [2, 3]).unwrap();
+    let events = g.roll(0, 2).unwrap();
     assert_eq!(
         events[1..],
         [Event::NoMove { seat: 0 }, Event::Turn { seat: 2 }]
@@ -272,17 +248,17 @@ fn wrong_calls_are_rejected_and_change_nothing() {
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [3, YARD]);
     let before = g.clone();
-    assert_eq!(g.roll(1, [1, 2]), Err(RuleError::UnknownSeat));
-    assert_eq!(g.roll(2, [1, 2]), Err(RuleError::NotYourTurn));
-    assert_eq!(g.roll(0, [0, 2]), Err(RuleError::BadDice));
-    assert_eq!(g.roll(0, [1, 7]), Err(RuleError::BadDice));
-    assert_eq!(g.play(0, mv(0, 0)), Err(RuleError::WrongPhase));
+    assert_eq!(g.roll(1, 1), Err(RuleError::UnknownSeat));
+    assert_eq!(g.roll(2, 1), Err(RuleError::NotYourTurn));
+    assert_eq!(g.roll(0, 0), Err(RuleError::BadDice));
+    assert_eq!(g.roll(0, 7), Err(RuleError::BadDice));
+    assert_eq!(g.play(0, mv(0)), Err(RuleError::WrongPhase));
     assert_eq!(g, before);
-    g.roll(0, [2, 3]).unwrap();
+    g.roll(0, 2).unwrap();
     let before = g.clone();
-    assert_eq!(g.roll(0, [2, 3]), Err(RuleError::WrongPhase));
-    assert_eq!(g.play(2, mv(0, 0)), Err(RuleError::NotYourTurn));
-    for bad in [mv(1, 0), mv(2, 0), mv(0, 2), mv(255, 255)] {
+    assert_eq!(g.roll(0, 2), Err(RuleError::WrongPhase));
+    assert_eq!(g.play(2, mv(0)), Err(RuleError::NotYourTurn));
+    for bad in [mv(1), mv(2), mv(255)] {
         assert_eq!(g.play(0, bad), Err(RuleError::IllegalMove));
     }
     assert_eq!(g, before);
@@ -294,14 +270,13 @@ fn wrong_calls_are_rejected_and_change_nothing() {
 fn ladder_carries_the_token_up() {
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [0, YARD]);
-    let events = turn(&mut g, [2, 3], mv(0, 0));
+    let events = turn(&mut g, 2, mv(0));
     assert_eq!(
         events[..2],
         [
             Event::Moved {
                 seat: 0,
                 token: 0,
-                die: 0,
                 from: 0,
                 to: 2
             },
@@ -322,7 +297,7 @@ fn snake_carries_the_token_down() {
     // Seat 2 stands on cell 47 and lands on the head at cell 51.
     let mut g = game(2, 2);
     set_tokens(&mut g, 2, [21, YARD]);
-    let events = turn(&mut g, [4, 3], mv(0, 0));
+    let events = turn(&mut g, 4, mv(0));
     assert_eq!(
         events[1],
         Event::Slid {
@@ -337,12 +312,12 @@ fn snake_carries_the_token_down() {
 }
 
 #[test]
-fn markers_and_captures_apply_after_the_slide() {
+fn traps_and_captures_apply_after_the_slide() {
     let mut g = game(3, 0);
     set_tokens(&mut g, 0, [0, YARD]);
     set_tokens(&mut g, 1, [48, YARD]); // Cell 9, the ladder top.
-    set_markers(&mut g, 2, &[(9, false)]);
-    let events = turn(&mut g, [2, 3], mv(0, 0));
+    set_trap(&mut g, 2, 11, TrapKind::Home);
+    let events = turn(&mut g, 2, mv(0));
     assert_eq!(
         events[1..],
         [
@@ -353,13 +328,6 @@ fn markers_and_captures_apply_after_the_slide() {
                 from: 2,
                 to: 9
             },
-            Event::Bluffed {
-                seat: 0,
-                token: 0,
-                cell: 9,
-                owner: 2
-            },
-            Event::MarkersRemoved { ids: vec![6] },
             Event::Captured {
                 by: 0,
                 seat: 1,
@@ -375,12 +343,12 @@ fn markers_and_captures_apply_after_the_slide() {
 }
 
 #[test]
-fn a_snake_can_carry_a_token_onto_a_real_trap() {
+fn a_snake_can_carry_a_token_onto_a_trap() {
     let mut g = game(3, 0);
     set_tokens(&mut g, 0, [8, YARD]);
     set_tokens(&mut g, 1, [44, YARD]); // Cell 5, the snake tail.
-    set_markers(&mut g, 2, &[(5, true), (7, false)]);
-    let events = turn(&mut g, [4, 3], mv(0, 0));
+    set_trap(&mut g, 2, 5, TrapKind::Home);
+    let events = turn(&mut g, 4, mv(0));
     assert_eq!(
         events[1..],
         [
@@ -398,7 +366,6 @@ fn a_snake_can_carry_a_token_onto_a_real_trap() {
                 owner: 2,
                 kind: TrapKind::Home
             },
-            Event::MarkersRemoved { ids: vec![6, 7] },
             Event::Bonus {
                 seat: 0,
                 reason: BonusReason::Trapped
@@ -416,7 +383,7 @@ fn a_token_takes_one_slide_per_move() {
     let mut g = game(2, 0);
     g.layout.ladders[0] = (2, 12);
     set_tokens(&mut g, 0, [0, YARD]);
-    let events = turn(&mut g, [2, 3], mv(0, 0));
+    let events = turn(&mut g, 2, mv(0));
     assert_eq!(
         events[1..],
         [
@@ -434,31 +401,22 @@ fn a_token_takes_one_slide_per_move() {
 }
 
 #[test]
-fn real_trap_sends_the_token_to_the_yard_without_a_capture() {
+fn a_trap_sends_the_token_to_the_yard_without_a_capture() {
     let mut g = game(3, 0);
     set_tokens(&mut g, 0, [3, YARD]);
     set_tokens(&mut g, 1, [44, YARD]); // Cell 5.
-    set_markers(&mut g, 1, &[(5, true), (9, false), (11, false)]);
-    set_markers(&mut g, 2, &[(5, false), (7, true), (9, false)]);
-    let events = turn(&mut g, [2, 3], mv(0, 0));
+    set_trap(&mut g, 1, 5, TrapKind::Home);
+    set_trap(&mut g, 2, 7, TrapKind::Home);
+    let events = turn(&mut g, 2, mv(0));
     assert_eq!(
         events[1..],
         [
-            Event::Bluffed {
-                seat: 0,
-                token: 0,
-                cell: 5,
-                owner: 2
-            },
             Event::Trapped {
                 seat: 0,
                 token: 0,
                 cell: 5,
                 owner: 1,
                 kind: TrapKind::Home
-            },
-            Event::MarkersRemoved {
-                ids: vec![3, 4, 5, 6]
             },
             Event::Bonus {
                 seat: 0,
@@ -468,84 +426,40 @@ fn real_trap_sends_the_token_to_the_yard_without_a_capture() {
     );
     assert_eq!(tokens(&g, 0), [YARD, YARD]);
     assert_eq!(tokens(&g, 1), [44, YARD]);
-    let left: Vec<_> = g
-        .view(None)
-        .markers
-        .iter()
-        .map(|m| (m.owner, m.cell))
-        .collect();
-    assert_eq!(left, [(2, 7), (2, 9)]);
+    // The sprung trap is used up, the other one stays.
+    let armed: Vec<_> = g.view(None).seats.iter().map(|s| s.armed).collect();
+    assert_eq!(armed, [false, false, true]);
 }
 
 #[test]
-fn two_real_traps_on_one_cell_clear_both_owners() {
+fn two_traps_on_one_cell_are_both_used_up() {
     let mut g = game(3, 0);
     set_tokens(&mut g, 0, [3, YARD]);
-    set_markers(&mut g, 1, &[(5, true), (9, false), (11, false)]);
-    set_markers(&mut g, 2, &[(5, true), (7, false), (9, false)]);
-    let events = turn(&mut g, [2, 3], mv(0, 0));
-    assert_eq!(
-        events[1],
-        Event::Trapped {
-            seat: 0,
-            token: 0,
-            cell: 5,
-            owner: 1,
-            kind: TrapKind::Home
-        }
-    );
-    assert_eq!(
-        events[2],
-        Event::Trapped {
-            seat: 0,
-            token: 0,
-            cell: 5,
-            owner: 2,
-            kind: TrapKind::Home
-        }
-    );
-    assert_eq!(
-        events[3],
-        Event::MarkersRemoved {
-            ids: vec![3, 4, 5, 6, 7, 8]
-        }
-    );
-    assert!(g.markers.is_empty());
+    set_trap(&mut g, 1, 5, TrapKind::Home);
+    set_trap(&mut g, 2, 5, TrapKind::Home);
+    let events = turn(&mut g, 2, mv(0));
+    let trapped = |owner| Event::Trapped {
+        seat: 0,
+        token: 0,
+        cell: 5,
+        owner,
+        kind: TrapKind::Home,
+    };
+    assert_eq!(events[1..3], [trapped(1), trapped(2)]);
+    assert!(g.traps.is_empty());
 }
 
 #[test]
-fn fake_is_removed_and_the_token_stays() {
-    let mut g = game(2, 0);
-    set_tokens(&mut g, 0, [3, YARD]);
-    set_markers(&mut g, 2, &[(5, false), (7, true), (9, false)]);
-    let events = turn(&mut g, [2, 3], mv(0, 0));
-    assert_eq!(
-        events[1..],
-        [
-            Event::Bluffed {
-                seat: 0,
-                token: 0,
-                cell: 5,
-                owner: 2
-            },
-            Event::MarkersRemoved { ids: vec![6] },
-            Event::Turn { seat: 2 }
-        ]
-    );
-    assert_eq!(tokens(&g, 0), [5, YARD]);
-    assert_eq!(g.markers.len(), 2);
-}
-
-#[test]
-fn own_markers_and_passing_over_a_trap_do_nothing() {
+fn own_trap_and_passing_over_a_trap_do_nothing() {
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [5, YARD]);
-    set_markers(&mut g, 0, &[(9, true)]);
-    set_markers(&mut g, 2, &[(7, true)]);
-    let events = turn(&mut g, [4, 3], mv(0, 0));
-    assert_eq!(events[1..], [Event::Turn { seat: 2 }]);
+    set_trap(&mut g, 0, 9, TrapKind::Home);
+    set_trap(&mut g, 2, 7, TrapKind::Home);
+    let events = turn(&mut g, 4, mv(0));
+    assert_eq!(events.len(), 2);
+    assert_eq!(events[1], Event::Turn { seat: 2 });
     assert_eq!(tokens(&g, 0), [9, YARD]);
-    assert_eq!(g.markers.len(), 2);
+    assert_eq!(g.traps.len(), 2);
 }
 
 #[test]
@@ -553,7 +467,7 @@ fn capture_takes_every_opponent_token_but_not_your_own() {
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [3, 5]);
     set_tokens(&mut g, 2, [31, 31]); // Both on cell 5.
-    let events = turn(&mut g, [2, 3], mv(0, 0));
+    let events = turn(&mut g, 2, mv(0));
     assert_eq!(
         events[1..],
         [
@@ -585,18 +499,12 @@ fn no_capture_on_safe_cells() {
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [5, YARD]);
     set_tokens(&mut g, 2, [34, YARD]);
-    assert_eq!(
-        turn(&mut g, [3, 2], mv(0, 0))[1..],
-        [Event::Turn { seat: 2 }]
-    );
+    assert_eq!(turn(&mut g, 3, mv(0))[1..], [Event::Turn { seat: 2 }]);
     assert_eq!(tokens(&g, 2), [34, YARD]);
     // Leaving the yard on to an occupied start cell.
     let mut g = game(2, 0);
     set_tokens(&mut g, 2, [26, YARD]);
-    assert_eq!(
-        turn(&mut g, [1, 2], mv(0, 0))[1..],
-        [Event::Turn { seat: 2 }]
-    );
+    assert_eq!(turn(&mut g, 1, mv(0))[1..], [Event::Turn { seat: 2 }]);
     assert_eq!(tokens(&g, 2), [26, YARD]);
 }
 
@@ -606,20 +514,17 @@ fn tokens_in_the_home_column_are_never_captured() {
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [50, 30]);
     set_tokens(&mut g, 2, [25, YARD]);
-    assert_eq!(
-        turn(&mut g, [1, 2], mv(0, 0))[1..],
-        [Event::Turn { seat: 2 }]
-    );
+    assert_eq!(turn(&mut g, 1, mv(0))[1..], [Event::Turn { seat: 2 }]);
     assert_eq!(tokens(&g, 2), [25, YARD]);
 }
 
 // Bonus roll
 
 #[test]
-fn moving_with_a_six_gives_a_bonus_and_discarding_it_does_not() {
+fn moving_with_a_six_gives_a_bonus() {
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [3, 20]);
-    let events = turn(&mut g, [2, 6], mv(1, 1));
+    let events = turn(&mut g, 6, mv(1));
     assert_eq!(
         events[1..],
         [Event::Bonus {
@@ -629,14 +534,14 @@ fn moving_with_a_six_gives_a_bonus_and_discarding_it_does_not() {
     );
     assert_eq!((g.phase(), g.turn()), (Phase::Rolling, 0));
     assert_eq!(g.view(None).rolls_used, 1);
-    let events = turn(&mut g, [2, 6], mv(0, 0));
+    let events = turn(&mut g, 2, mv(0));
     assert_eq!(events[1..], [Event::Turn { seat: 2 }]);
 }
 
 #[test]
 fn leaving_the_yard_with_a_six_gives_a_bonus() {
     let mut g = game(2, 0);
-    let events = turn(&mut g, [6, 1], mv(0, 0));
+    let events = turn(&mut g, 6, mv(0));
     assert_eq!(
         events[1..],
         [Event::Bonus {
@@ -662,17 +567,17 @@ fn reasons_do_not_stack() {
     // Six and home.
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [50, 3]);
-    assert_eq!(bonus(&turn(&mut g, [6, 1], mv(0, 0))), BonusReason::Home);
+    assert_eq!(bonus(&turn(&mut g, 6, mv(0))), BonusReason::Home);
     // Six and capture.
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [3, YARD]);
     set_tokens(&mut g, 2, [35, YARD]); // Cell 9.
-    assert_eq!(bonus(&turn(&mut g, [6, 1], mv(0, 0))), BonusReason::Capture);
+    assert_eq!(bonus(&turn(&mut g, 6, mv(0))), BonusReason::Capture);
     // Six and trapped.
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [3, YARD]);
-    set_markers(&mut g, 2, &[(9, true)]);
-    assert_eq!(bonus(&turn(&mut g, [6, 1], mv(0, 0))), BonusReason::Trapped);
+    set_trap(&mut g, 2, 9, TrapKind::Home);
+    assert_eq!(bonus(&turn(&mut g, 6, mv(0))), BonusReason::Trapped);
 }
 
 #[test]
@@ -680,7 +585,7 @@ fn a_turn_never_has_more_than_three_rolls() {
     let mut g = game(2, 0);
     set_tokens(&mut g, 0, [33, YARD]); // 33, 39, 45, 51: no slide on the way.
     for used in 1..=2 {
-        let events = turn(&mut g, [6, 6], mv(0, 0));
+        let events = turn(&mut g, 6, mv(0));
         assert_eq!(
             events[1..],
             [Event::Bonus {
@@ -690,9 +595,9 @@ fn a_turn_never_has_more_than_three_rolls() {
         );
         assert_eq!(g.view(None).rolls_used, used);
     }
-    g.roll(0, [6, 6]).unwrap();
+    g.roll(0, 6).unwrap();
     assert_eq!(g.view(None).rolls_used, 3);
-    let events = g.play(0, mv(0, 0)).unwrap();
+    let events = g.play(0, mv(0)).unwrap();
     assert_eq!(events[1..], [Event::Turn { seat: 2 }]);
     assert_eq!(g.view(None).rolls_used, 0);
 }
@@ -706,7 +611,7 @@ fn both_tokens_home_wins_and_ranks_by_progress() {
     set_tokens(&mut g, 1, [5, YARD]);
     set_tokens(&mut g, 2, [20, 20]);
     set_tokens(&mut g, 3, [30, YARD]);
-    let events = turn(&mut g, [6, 2], mv(1, 0));
+    let events = turn(&mut g, 6, mv(1));
     assert_eq!(
         events[1..],
         [
@@ -720,9 +625,9 @@ fn both_tokens_home_wins_and_ranks_by_progress() {
     let v = g.view(None);
     assert_eq!(v.phase, Phase::Over);
     assert_eq!(v.ranking, [0, 2, 3, 1]);
-    assert_eq!((v.dice, v.legal.len(), v.turn), (None, 0, 0));
-    assert_eq!(g.roll(0, [1, 1]), Err(RuleError::WrongPhase));
-    assert_eq!(g.play(0, mv(0, 0)), Err(RuleError::WrongPhase));
+    assert_eq!((v.die, v.legal.len(), v.turn), (None, 0, 0));
+    assert_eq!(g.roll(0, 1), Err(RuleError::WrongPhase));
+    assert_eq!(g.play(0, mv(0)), Err(RuleError::WrongPhase));
 }
 
 #[test]
@@ -731,6 +636,6 @@ fn equal_progress_ranks_in_seat_order() {
     set_tokens(&mut g, 2, [HOME, 55]);
     set_tokens(&mut g, 0, [10, 5]);
     set_tokens(&mut g, 1, [15, 0]);
-    turn(&mut g, [1, 2], mv(1, 0));
+    turn(&mut g, 1, mv(1));
     assert_eq!(g.view(None).ranking, [2, 0, 1]);
 }

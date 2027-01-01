@@ -21,11 +21,8 @@ fn samples() -> Vec<(Event, Value)> {
         (Event::PlacementDone, json!({"type": "placement_done"})),
         (Event::Turn { seat: 1 }, json!({"type": "turn", "seat": 1})),
         (
-            Event::Rolled {
-                seat: 0,
-                dice: [3, 6],
-            },
-            json!({"type": "rolled", "seat": 0, "dice": [3, 6]}),
+            Event::Rolled { seat: 0, die: 3 },
+            json!({"type": "rolled", "seat": 0, "die": 3}),
         ),
         (
             Event::NoMove { seat: 0 },
@@ -35,11 +32,10 @@ fn samples() -> Vec<(Event, Value)> {
             Event::Moved {
                 seat: 0,
                 token: 1,
-                die: 0,
                 from: -1,
                 to: 0,
             },
-            json!({"type": "moved", "seat": 0, "token": 1, "die": 0, "from": -1, "to": 0}),
+            json!({"type": "moved", "seat": 0, "token": 1, "from": -1, "to": 0}),
         ),
         (
             slid(SlideKind::Snake),
@@ -48,15 +44,6 @@ fn samples() -> Vec<(Event, Value)> {
         (
             slid(SlideKind::Ladder),
             json!({"type": "slid", "seat": 0, "token": 1, "kind": "ladder", "from": 12, "to": 3}),
-        ),
-        (
-            Event::Bluffed {
-                seat: 0,
-                token: 1,
-                cell: 5,
-                owner: 2,
-            },
-            json!({"type": "bluffed", "seat": 0, "token": 1, "cell": 5, "owner": 2}),
         ),
         (
             Event::Trapped {
@@ -95,10 +82,6 @@ fn samples() -> Vec<(Event, Value)> {
             json!({"type": "stolen", "seat": 1, "by": 3}),
         ),
         (Event::TimeUp, json!({"type": "time_up"})),
-        (
-            Event::MarkersRemoved { ids: vec![6, 7] },
-            json!({"type": "markers_removed", "ids": [6, 7]}),
-        ),
         (
             Event::Captured {
                 by: 0,
@@ -190,16 +173,16 @@ fn events_match_protocol_ts() {
         .iter()
         .map(|(_, v)| (v["type"].as_str().unwrap().to_string(), keys(v)))
         .collect();
-    assert_eq!(in_rust.len(), 18);
+    assert_eq!(in_rust.len(), 16);
     assert_eq!(in_rust, in_ts);
 }
 
 #[test]
 fn view_has_its_exact_json() {
     let mut g = Game::new(&[0, 2], 0, Layout::standard());
-    g.place(0, [11, 5, 7], 0).unwrap();
-    g.place(2, [5, 7, 9], 0).unwrap();
-    g.roll(0, [2, 6]).unwrap();
+    g.place(0, 11).unwrap();
+    g.place(2, 5).unwrap();
+    g.roll(0, 6).unwrap();
     let view = g.view(Some(0));
     let value = serde_json::to_value(&view).unwrap();
     let expected = json!({
@@ -211,23 +194,15 @@ fn view_has_its_exact_json() {
             "placeable": [5,7,9,11, 18,20,22,24, 31,33,35,37, 44,46,48,50]
         },
         "seats": [
-            {"seat": 0, "placed": true, "tokens": [0, -1]},
-            {"seat": 2, "placed": true, "tokens": [0, -1]}
-        ],
-        "markers": [
-            {"id": 0, "owner": 0, "cell": 5, "real": false, "kind": null},
-            {"id": 1, "owner": 0, "cell": 7, "real": false, "kind": null},
-            {"id": 2, "owner": 0, "cell": 11, "real": true, "kind": "home"},
-            {"id": 6, "owner": 2, "cell": 5, "real": null, "kind": null},
-            {"id": 7, "owner": 2, "cell": 7, "real": null, "kind": null},
-            {"id": 8, "owner": 2, "cell": 9, "real": null, "kind": null}
+            {"seat": 0, "placed": true, "armed": true, "tokens": [0, -1]},
+            {"seat": 2, "placed": true, "armed": true, "tokens": [0, -1]}
         ],
         "turn": 0,
-        "dice": [2, 6],
-        "legal": [{"token": 0, "die": 0}, {"token": 0, "die": 1}, {"token": 1, "die": 1}],
+        "die": 6,
+        "legal": [{"token": 0}, {"token": 1}],
         "rolls_used": 1,
         "ranking": [],
-        "options": {"length": "normal", "teams": false, "traps": "classic"},
+        "options": {"length": "normal", "teams": false, "traps": "classic", "pieces": 2},
         "winners": [],
         "frozen": [],
         "rolls_total": 1
@@ -240,7 +215,6 @@ fn view_has_its_exact_json() {
         ("GameView", &value),
         ("Layout", &value["layout"]),
         ("SeatView", &value["seats"][0]),
-        ("MarkerView", &value["markers"][0]),
         ("Move", &value["legal"][0]),
         ("Options", &value["options"]),
     ] {
@@ -252,7 +226,7 @@ fn view_has_its_exact_json() {
 fn dice_are_null_outside_moving_and_names_are_snake_case() {
     let g = Game::new(&[0, 2], 0, Layout::standard());
     let value = serde_json::to_value(g.view(None)).unwrap();
-    assert_eq!(value["dice"], Value::Null);
+    assert_eq!(value["die"], Value::Null);
     assert_eq!(value["phase"], "placing");
     assert_eq!(
         json!([Phase::Rolling, Phase::Over]),
@@ -263,7 +237,7 @@ fn dice_are_null_outside_moving_and_names_are_snake_case() {
         WrongPhase,
         NotYourTurn,
         AlreadyPlaced,
-        BadMarkers,
+        BadTrap,
         BadDice,
         IllegalMove,
         UnknownSeat,
@@ -282,10 +256,11 @@ fn option_and_trap_names_match_protocol_ts() {
         length: Length::Blitz,
         teams: true,
         traps: Traps::Mixed,
+        pieces: 4,
     };
     assert_eq!(
         json!(options),
-        json!({"length": "blitz", "teams": true, "traps": "mixed"})
+        json!({"length": "blitz", "teams": true, "traps": "mixed", "pieces": 4})
     );
     let kinds = json!([
         TrapKind::Home,
@@ -298,4 +273,11 @@ fn option_and_trap_names_match_protocol_ts() {
     assert!(source.contains("type TrapKind = 'home' | 'freeze' | 'swap' | 'steal';"));
     assert!(source.contains("length: 'normal' | 'blitz'"));
     assert!(source.contains("traps: 'classic' | 'mixed'"));
+}
+
+#[test]
+fn pieces_default_to_two() {
+    let old = json!({"length": "normal", "teams": false, "traps": "classic"});
+    let options: Options = serde_json::from_value(old).unwrap();
+    assert_eq!(options, Options::default());
 }

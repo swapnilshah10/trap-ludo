@@ -25,7 +25,6 @@ async fn online_game_and_rematch() {
         for c in &mut all {
             let view = c.view_where(|v| v.phase == Phase::Placing).await;
             assert_eq!(view.turn, first, "the first seat rotates");
-            assert!(view.markers.is_empty());
             c.react_to(&view).await;
         }
         let (clients, views) = play_all(all).await;
@@ -61,7 +60,7 @@ async fn online_game_and_rematch() {
     }
 }
 
-/// Every frame of every game goes through `Client::check_secrets`.
+/// Every frame of every game goes through ``leak::no_trap_in``.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn no_client_ever_sees_a_foreign_secret() {
     let s = start(fast()).await;
@@ -105,7 +104,7 @@ async fn local_game_with_a_bot() {
     // The bot's seat and a missing seat are refused. A start changes nothing.
     let bot: Seat = room.players[2].seat;
     c.send(json!({"type": "start"})).await;
-    c.send(json!({"type": "place", "seat": bot, "cells": [5, 7, 9], "real": 0}))
+    c.send(json!({"type": "place", "seat": bot, "cell": 5}))
         .await;
     assert_eq!(c.error().await, ErrorCode::UnknownSeat);
     c.send(json!({"type": "roll"})).await;

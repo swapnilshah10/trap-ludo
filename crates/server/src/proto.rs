@@ -104,8 +104,7 @@ pub enum ClientMsg {
     Place {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seat: Option<Seat>,
-        cells: [u8; 3],
-        real: u8,
+        cell: u8,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         trap: Option<TrapKind>,
     },
@@ -117,7 +116,6 @@ pub enum ClientMsg {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         seat: Option<Seat>,
         token: u8,
-        die: u8,
     },
     React {
         reaction: Reaction,
@@ -144,7 +142,7 @@ pub enum ErrorCode {
     WrongPhase,
     NotYourTurn,
     AlreadyPlaced,
-    BadMarkers,
+    BadTrap,
     BadDice,
     IllegalMove,
     UnknownSeat,
@@ -159,7 +157,7 @@ impl From<RuleError> for ErrorCode {
             RuleError::WrongPhase => Self::WrongPhase,
             RuleError::NotYourTurn => Self::NotYourTurn,
             RuleError::AlreadyPlaced => Self::AlreadyPlaced,
-            RuleError::BadMarkers => Self::BadMarkers,
+            RuleError::BadTrap => Self::BadTrap,
             RuleError::BadDice => Self::BadDice,
             RuleError::IllegalMove => Self::IllegalMove,
             RuleError::UnknownSeat => Self::UnknownSeat,

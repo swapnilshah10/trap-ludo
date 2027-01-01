@@ -86,8 +86,7 @@ async fn play_to(c: &mut Client, mut view: GameView, rolls: u32) -> GameView {
             c.send(json!({"type": "roll"})).await;
         } else {
             let mv = view.legal[0];
-            c.send(json!({"type": "move", "token": mv.token, "die": mv.die}))
-                .await;
+            c.send(json!({"type": "move", "token": mv.token})).await;
         }
         view = c.view_where(|_| true).await;
     }
@@ -109,8 +108,8 @@ async fn one_run_per_person_the_same_for_all() {
         (room.players.len(), room.players[0].name.as_str()),
         (1, "Asha")
     );
-    // `check_secrets` makes sure that no flag is ever marked as real or fake.
-    assert_eq!((view.markers.len(), view.seats.len()), (6, 1));
+    // The frame check of the client makes sure that no trap is ever shown.
+    assert_eq!((view.seats.len(), view.die), (1, None));
 
     // Two people who do the same get exactly the same game.
     let (mut b, other) = enter(&s, "2").await;
@@ -237,14 +236,8 @@ async fn limits_and_wrong_messages() {
     let (mut c, _) = enter(&s, "1").await;
     for (msg, code) in [
         (json!({"type": "chat", "text": "hi"}), ErrorCode::BadMessage),
-        (
-            json!({"type": "place", "cells": [5, 7, 9], "real": 0}),
-            ErrorCode::WrongPhase,
-        ),
-        (
-            json!({"type": "move", "token": 0, "die": 0}),
-            ErrorCode::WrongPhase,
-        ),
+        (json!({"type": "place", "cell": 5}), ErrorCode::WrongPhase),
+        (json!({"type": "move", "token": 0}), ErrorCode::WrongPhase),
         (
             json!({"type": "join", "code": "ZZZZZ", "name": "x"}),
             ErrorCode::RoomNotFound,

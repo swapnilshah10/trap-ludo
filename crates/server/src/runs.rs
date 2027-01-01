@@ -299,7 +299,7 @@ mod tests {
         assert!(matches!(runs.find(&guest(1), 5), Found::Live { .. }));
         assert!(matches!(runs.find(&guest(2), 5), Found::Nothing));
         let progress = Progress {
-            moves: vec![Move { token: 1, die: 0 }],
+            moves: vec![Move { token: 1 }],
             rolls: 4,
         };
         runs.park(id, progress.clone());

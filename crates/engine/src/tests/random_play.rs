@@ -17,18 +17,18 @@ fn mates(o: Options, a: Seat, b: Seat) -> bool {
     a == b || (o.teams && a % 2 == b % 2)
 }
 
-fn random_cells(rng: &mut StdRng, layout: &Layout) -> [Cell; 3] {
-    let picked: Vec<Cell> = layout.placeable.choose_multiple(rng, 3).copied().collect();
-    picked.try_into().unwrap()
+fn random_cell(rng: &mut StdRng, layout: &Layout) -> Cell {
+    *layout.placeable.choose(rng).unwrap()
 }
 
 fn check_board(g: &Game) {
     let l = &g.layout;
-    // A freeze, swap or steal can leave rivals or markers under a token.
+    // A freeze, swap or steal can leave rivals or traps under a token.
     let strict = g.options.traps == Traps::Classic;
     let rivals = |a, b| !mates(g.options, a, b);
     let over = g.phase == Phase::Over;
     for p in &g.players {
+        assert_eq!(p.tokens.len(), usize::from(g.options.pieces));
         for &t in &p.tokens {
             assert!((YARD..=HOME).contains(&t));
             let Some(cell) = cell_of(p.seat, t) else {
@@ -42,49 +42,36 @@ fn check_board(g: &Game) {
                     "two seats on an unsafe cell"
                 );
             }
-            let on_marker = g
-                .markers
+            let on_trap = g
+                .traps
                 .iter()
                 .any(|m| rivals(m.owner, p.seat) && m.cell == cell);
-            assert!(!strict || !on_marker, "resting on an opponent marker");
+            assert!(!strict || !on_trap, "resting on an opponent trap");
         }
-        // A real trap that has gone takes the owner's fakes with it.
-        let own: Vec<_> = g.markers.iter().filter(|m| m.owner == p.seat).collect();
-        assert!(own.len() <= 3);
-        assert_eq!(
-            own.iter().filter(|m| m.real).count(),
-            usize::from(!own.is_empty() && p.placed)
-        );
+        assert!(g.traps.iter().filter(|t| t.owner == p.seat).count() <= 1);
         if p.frozen {
             assert!(!strict);
             assert!(over || p.seat != g.turn, "a frozen seat to move");
         }
     }
-    assert!(g.markers.iter().all(|m| l.placeable.contains(&m.cell)));
-    assert!(g.markers.windows(2).all(|w| w[0].id < w[1].id));
+    assert!(g.traps.iter().all(|m| l.placeable.contains(&m.cell)));
     assert!(g.rolls_used <= MAX_ROLLS_PER_TURN);
+    let turn = g.players.iter().find(|p| p.seat == g.turn).unwrap();
     assert!(
-        over || tokens(g, g.turn) != [HOME; 2],
+        over || turn.tokens.iter().any(|&t| t != HOME),
         "a finished seat to move"
     );
 }
 
 fn check_views(g: &Game) {
-    let placing = g.phase == Phase::Placing;
     for viewer in [None, Some(0), Some(1), Some(2), Some(3)] {
         let v = g.view(viewer);
-        for m in &v.markers {
-            let may_know = viewer.is_some_and(|v| mates(g.options, v, m.owner));
-            assert!(may_know || !placing);
-            let truth = g.markers.iter().find(|t| t.id == m.id).unwrap();
-            assert_eq!(m.real, may_know.then_some(truth.real));
-            assert_eq!(m.kind, (may_know && truth.real).then_some(truth.kind));
-        }
-        if !placing {
-            assert_eq!(v.markers.len(), g.markers.len());
+        assert_eq!(v, g.view(None));
+        for s in &v.seats {
+            assert_eq!(s.armed, g.trap_of(s.seat).is_some());
         }
         let over = g.phase == Phase::Over;
-        assert_eq!(v.dice.is_some(), g.phase == Phase::Moving);
+        assert_eq!(v.die.is_some(), g.phase == Phase::Moving);
         assert_eq!(v.legal.is_empty(), g.phase != Phase::Moving);
         assert_eq!(v.ranking.is_empty(), !over);
         assert_eq!(v.winners.is_empty(), !over);
@@ -92,38 +79,37 @@ fn check_views(g: &Game) {
     }
 }
 
-/// Tries every token and die, legal or not, and wrong seats and phases.
+/// Tries every token, legal or not, and wrong seats and phases.
 fn check_moves(g: &Game) {
     let legal = g.legal_moves();
-    for token in 0..3 {
-        for die in 0..3 {
-            let m = mv(token, die);
-            let mut copy = g.clone();
-            let result = copy.play(g.turn, m);
-            assert_eq!(result.is_ok(), legal.contains(&m));
-            if result.is_err() {
-                assert_eq!(copy, *g);
-            }
+    for token in 0..5 {
+        let m = mv(token);
+        let mut copy = g.clone();
+        let result = copy.play(g.turn, m);
+        assert_eq!(result.is_ok(), legal.contains(&m));
+        if result.is_err() {
+            assert_eq!(copy, *g);
         }
     }
     let mut copy = g.clone();
     for seat in (0..5).filter(|&s| s != g.turn) {
         assert!(
-            copy.play(seat, legal.first().copied().unwrap_or(mv(0, 0)))
+            copy.play(seat, legal.first().copied().unwrap_or(mv(0)))
                 .is_err()
         );
-        assert!(copy.roll(seat, [1, 2]).is_err());
+        assert!(copy.roll(seat, 1).is_err());
     }
     if g.phase != Phase::Rolling {
-        assert!(copy.roll(g.turn, [1, 2]).is_err());
+        assert!(copy.roll(g.turn, 1).is_err());
     }
-    assert!(copy.roll(g.turn, [0, 7]).is_err());
+    assert!(copy.roll(g.turn, 0).is_err());
+    assert!(copy.roll(g.turn, 7).is_err());
     assert_eq!(copy, *g);
 }
 
 /// Follows the game through its events alone.
 struct Replay {
-    tokens: [[Progress; 2]; 4],
+    tokens: [Vec<Progress>; 4],
     /// Turns that each seat had or missed, without the stolen ones.
     turns: [u32; 4],
     stolen: bool,
@@ -222,14 +208,8 @@ fn check_events(before: &Game, after: &Game, events: &[Event]) {
         assert_eq!(count(|e| matches!(e, Event::Captured { .. })), 0);
         assert!(kind == Some(TrapKind::Home) || bonuses == 0);
     }
-    let removed: usize = events
-        .iter()
-        .map(|e| match e {
-            Event::MarkersRemoved { ids } => ids.len(),
-            _ => 0,
-        })
-        .sum();
-    assert_eq!(before.markers.len() - after.markers.len(), removed);
+    let sprung = count(|e| matches!(e, Event::Trapped { .. }));
+    assert_eq!(before.traps.len() - after.traps.len(), sprung);
 }
 
 fn check_end(g: &Game, replay: &Replay) {
@@ -241,10 +221,11 @@ fn check_end(g: &Game, replay: &Replay) {
     assert!(v.winners.iter().all(|&w| mates(o, w, v.winners[0])));
     let side = |seat: Seat| -> Vec<Progress> {
         let players = g.players.iter().filter(|p| mates(o, p.seat, seat));
-        players.flat_map(|p| p.tokens).collect()
+        players.flat_map(|p| p.tokens.clone()).collect()
     };
     let best = side(v.winners[0]);
-    let needed = if o.teams { 3 } else { 2 };
+    let pieces = usize::from(o.pieces);
+    let needed = if o.teams { 2 * pieces - 1 } else { pieces };
     if best.iter().filter(|&&t| t == HOME).count() >= needed {
         return;
     }
@@ -255,7 +236,7 @@ fn check_end(g: &Game, replay: &Replay) {
     let most = replay.turns.iter().max().unwrap();
     for p in &g.players {
         assert!(sum(&side(p.seat)) <= sum(&best));
-        if p.tokens != [HOME; 2] {
+        if p.tokens.iter().any(|&t| t != HOME) {
             assert_eq!(&replay.turns[usize::from(p.seat)], most);
         }
     }
@@ -273,30 +254,34 @@ fn play_game(players: u8, options: Options, seed: u64) -> Vec<Event> {
     let time_up_at = rng.random_range(0..150);
     let mut all = Vec::new();
     let mut replay = Replay {
-        tokens: [[0, YARD]; 4],
+        tokens: std::array::from_fn(|_| {
+            let mut t = vec![YARD; usize::from(options.pieces)];
+            t[0] = 0;
+            t
+        }),
         turns: [0; 4],
         stolen: false,
     };
 
-    // The twin differs only in the real marker of `secret` and its kind.
-    // Everyone else must see the same views and events until it is sprung.
+    // The twin differs only in the trap of `secret` and its kind. Everyone,
+    // the owner too, must see the same views and events until one is sprung.
     let secret = *seats.choose(&mut rng).unwrap();
     let mut twin = Some(g.clone());
     let mut order = seats.to_vec();
     order.shuffle(&mut rng);
     for seat in order {
-        let cells = random_cells(&mut rng, &g.layout);
-        let real = rng.random_range(0..3);
+        let cell = random_cell(&mut rng, &g.layout);
+        let other_cell = random_cell(&mut rng, &g.layout);
         let pick = rng.random_range(0..4);
         let kind = |i: usize| match options.traps {
             Traps::Classic => TrapKind::Home,
             Traps::Mixed => KINDS[i % 4],
         };
-        let events = g.place_trap(seat, cells, real, kind(pick)).unwrap();
+        let events = g.place_trap(seat, cell, kind(pick)).unwrap();
         if let Some(t) = &mut twin {
-            let shift = u8::from(seat == secret);
-            let kind = kind(pick + usize::from(shift));
-            let other = t.place_trap(seat, cells, (real + shift) % 3, kind);
+            let shift = usize::from(seat == secret);
+            let cell = if seat == secret { other_cell } else { cell };
+            let other = t.place_trap(seat, cell, kind(pick + shift));
             assert_eq!(other.unwrap(), events);
         }
         check_views(&g);
@@ -323,9 +308,9 @@ fn play_game(players: u8, options: Options, seed: u64) -> Vec<Event> {
         let seat = g.turn();
         let before = g.clone();
         let (events, twin_events) = if g.phase() == Phase::Rolling {
-            let dice = [rng.random_range(1..=6), rng.random_range(1..=6)];
-            let events = g.roll(seat, dice).unwrap();
-            (events, twin.as_mut().map(|t| t.roll(seat, dice).unwrap()))
+            let die = rng.random_range(1..=6);
+            let events = g.roll(seat, die).unwrap();
+            (events, twin.as_mut().map(|t| t.roll(seat, die).unwrap()))
         } else {
             let m = *g.legal_moves().choose(&mut rng).unwrap();
             let events = g.play(seat, m).unwrap();
@@ -340,18 +325,17 @@ fn play_game(players: u8, options: Options, seed: u64) -> Vec<Event> {
         check_moves(&g);
         check_events(&before, &g, &events);
 
-        let sprung = events.iter().any(|e| {
-            matches!(e, Event::Bluffed { owner, .. } | Event::Trapped { owner, .. } if *owner == secret)
-        });
-        if sprung {
+        let fired = |events: &[Event]| {
+            events
+                .iter()
+                .any(|e| matches!(e, Event::Trapped { owner, .. } if *owner == secret))
+        };
+        if fired(&events) || twin_events.as_deref().is_some_and(fired) {
             twin = None;
         }
         if let Some(t) = &twin {
             assert_eq!(twin_events.unwrap(), events);
             assert_eq!(t.view(None), g.view(None));
-            for &viewer in seats.iter().filter(|&&s| !mates(options, s, secret)) {
-                assert_eq!(t.view(Some(viewer)), g.view(Some(viewer)));
-            }
         }
         all.extend(events);
     }
@@ -360,14 +344,16 @@ fn play_game(players: u8, options: Options, seed: u64) -> Vec<Event> {
 
 fn play_games(players: u8, teams: bool, length: Length) {
     for traps in [Traps::Classic, Traps::Mixed] {
-        let options = Options {
+        let mut options = Options {
             length,
             teams,
             traps,
+            pieces: 2,
         };
         let mut kinds = [0; 4];
         let mut skipped = 0;
         for seed in 0..1000 {
+            options.pieces = (seed % 4) as u8 + 1;
             for e in play_game(players, options, seed) {
                 match e {
                     Event::Trapped { kind, .. } => kinds[kind as usize] += 1,

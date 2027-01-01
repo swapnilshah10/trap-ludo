@@ -3,7 +3,7 @@
 mod common;
 
 use common::*;
-use engine::{Event, GameView, Length, Options, Phase, TrapKind, Traps};
+use engine::{Event, GameView, Length, Options, Phase, Traps};
 use serde_json::json;
 use server::{
     Config,
@@ -14,11 +14,13 @@ const BLITZ: Options = Options {
     length: Length::Blitz,
     teams: false,
     traps: Traps::Classic,
+    pieces: 2,
 };
 const TEAMS: Options = Options {
     length: Length::Normal,
     teams: true,
     traps: Traps::Mixed,
+    pieces: 2,
 };
 
 /// Events, view, `ms_left` and `clock_ms` of the next update.
@@ -63,18 +65,39 @@ async fn options_are_checked() {
     c.create("online", 2, &["easy"]).await;
     assert_eq!(c.room.as_ref().unwrap().options, Options::default());
     c.send(json!({"type": "start"})).await;
-    c.send(json!({"type": "place", "cells": [5, 7, 9], "real": 0, "trap": "steal"}))
+    c.send(json!({"type": "place", "cell": 5, "trap": "steal"}))
         .await;
-    assert_eq!(c.error().await, ErrorCode::BadMarkers);
-    c.send(json!({"type": "place", "cells": [5, 7, 9], "real": 0}))
-        .await;
-    let view = c.view_where(|v| v.phase == Phase::Rolling).await;
-    let own = view.markers.iter().find(|m| m.real == Some(true)).unwrap();
-    assert_eq!(own.kind, Some(TrapKind::Home));
+    assert_eq!(c.error().await, ErrorCode::BadTrap);
+    c.send(json!({"type": "place", "cell": 5})).await;
+    c.view_where(|v| v.phase == Phase::Rolling).await;
 }
 
 #[tokio::test]
-async fn partners_see_each_other_and_nobody_else() {
+async fn pieces_are_one_to_four() {
+    let s = start(fast()).await;
+    let mut c = s.client().await;
+    let create = |mode: &str, players: u8, options: serde_json::Value| {
+        json!({"type": "create", "mode": mode, "players": players, "name": "A",
+            "bots": [], "options": options})
+    };
+    let options = |pieces: u32| json!({"length": "normal", "teams": false, "traps": "classic", "pieces": pieces});
+    for bad in [0, 5, 200] {
+        for mode in ["online", "local"] {
+            c.send(create(mode, 2, options(bad))).await;
+            assert_eq!(c.error().await, ErrorCode::BadOptions);
+        }
+    }
+    for pieces in 1..=4 {
+        let mut c = s.client().await;
+        c.send(create("local", 2, options(pieces))).await;
+        c.joined().await;
+        let view = c.view_where(|_| true).await;
+        assert_eq!(view.seats[0].tokens.len(), pieces as usize);
+    }
+}
+
+#[tokio::test]
+async fn partners_see_no_trap_of_each_other() {
     let s = start(fast()).await;
     let mut all = vec![s.client().await];
     all[0].create_with("online", 4, &[], TEAMS).await;
@@ -85,23 +108,19 @@ async fn partners_see_each_other_and_nobody_else() {
         all.push(c);
     }
     all[0].send(json!({"type": "start"})).await;
-    let place = json!({"type": "place", "cells": [5, 7, 9], "real": 1, "trap": "freeze"});
-    all[0].send(place).await;
+    all[0].send(json!({"type": "place", "cell": 7})).await;
+    // Everybody learns that seat 0 has a trap, and not where it is. The frame
+    // check of the client does the rest.
     for c in &mut all {
         let view = c.view_where(|v| v.seats[0].placed).await;
-        let kinds: Vec<_> = view.markers.iter().map(|m| m.kind).collect();
-        if c.you.unwrap() % 2 == 0 {
-            assert_eq!(kinds, [None, Some(TrapKind::Freeze), None]);
-        } else {
-            assert!(kinds.is_empty());
-        }
+        assert!(view.seats[0].armed && !view.seats[2].armed);
     }
     // The same after a reconnect.
-    for (seat, count) in [(2, 3), (3, 0)] {
+    for seat in [2, 3] {
         let mut c = s.client().await;
         let old = all.iter().find(|c| c.you == Some(seat)).unwrap();
         c.resume(&code, &old.key).await;
-        assert_eq!(update(&mut c).await.1.markers.len(), count);
+        assert!(update(&mut c).await.1.seats[0].armed);
     }
 }
 
@@ -118,7 +137,7 @@ async fn local_games_with_all_options() {
         ..TEAMS
     };
     c.create_with("local", 4, &["medium"], options).await;
-    // `check_secrets` makes sure that the shared screen shows none of the flags.
+    // The frame check of the client makes sure that no trap is shown.
     let view = c.play_out().await;
     assert_eq!(view.winners.len(), 2);
 }
