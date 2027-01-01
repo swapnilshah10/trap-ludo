@@ -9,14 +9,14 @@ A checklist judged by hand, not a forecast of citations.
 
 | Part | Weight | Live | Ready |
 |---|---|---|---|
-| Citability | 25 | 0 | 21 |
-| Structure | 20 | 0 | 18 |
-| Pictures and media | 15 | 3 | 8 |
-| Authority and brand | 20 | 1 | 4 |
-| Technical access | 20 | 6 | 19 |
-| **Total** | 100 | **10** | **70** |
+| Citability | 25 | 0 | 24 |
+| Structure | 20 | 0 | 20 |
+| Pictures and media | 15 | 3 | 14 |
+| Authority and brand | 20 | 1 | 8 |
+| Technical access | 20 | 6 | 20 |
+| **Total** | 100 | **10** | **86** |
 
-Most of what is missing is brand: nobody else writes about the game yet.
+The rest cannot be built into the site. About 10 points are mentions by other people, and about 4 are a named author and real player results in place of simulations.
 
 ## Platforms
 Not measured; there is no tool for it here. Readiness only.
@@ -45,6 +45,10 @@ Google-Extended and Applebot-Extended are only names in `robots.txt` and are not
 
 ## Text that can be quoted
 - `/ludo-odds` is original data. A search on 1 January 2027 found no reliable figure for the length of a Ludo game or the advantage of going first. The page answers both from 200,000 simulated games for each case, with method and limits. Run it again with `cargo run --release -p bot --bin classic`. A second program in Python agreed for random moves: 174.5 and 391.5 rolls against 175 and 391.
+- `/how-to-win-ludo` compares six strategies, 200,000 simulated games each. Only the simulator in this repository has produced these numbers; the Python check did not cover strategies.
+- The blog (`/blog`) has eight articles. History and Parcheesi name their sources and say where sources disagree.
+- `/hi`, `/ludo-ke-niyam`, `/mr` and `/gu` answer searches in Hindi, Marathi and Gujarati. No native speaker has read them yet.
+- A 13 second clip of a real game shows a trap going off.
 - `/ludo-rules` has a comparison table and answers to the usual arguments.
 - `/ludo-vs-computer` gives measured win rates of the bots.
 - The start page opens its text with "Trap Ludo is a free online board game for 2 to 4 players".

@@ -13,6 +13,12 @@
     if (bar) bar.content = BARS[theme];
   }
   apply();
+  // A button on a page in Hindi, Marathi or Gujarati opens the game in that language.
+  var wanted = /[?&]lang=(en|hi|mr|gu)(&|$)/.exec(location.search);
+  if (wanted) {
+    try { localStorage.setItem('trap-ludo.language', wanted[1]); } catch (e) { /* storage is blocked */ }
+    history.replaceState(null, '', location.pathname);
+  }
   // The page comes with the start screen for a new visitor in English. Others
   // get their own screen from the app, so they do not see that one first.
   try {

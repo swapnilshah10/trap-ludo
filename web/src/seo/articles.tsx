@@ -1,23 +1,12 @@
 // The pages in ARTICLES as plain HTML without any script. Only the build uses
 // this file. The facts come from docs/RULES.md: change them together.
-import type { ReactNode } from 'react';
+import { INDIAN_PAGES } from './indian';
+import { Board, Clip, type Article } from './parts';
+import { POST_PAGES } from './posts';
 import { PageLinks } from './More';
-import { COMPUTER, FRIENDS, HOME, ODDS, PASS, RULES, SNAKES, type PageInfo } from './site';
+import { COMPUTER, FRIENDS, HOME, ODDS, OFFLINE, PASS, RULES, SNAKES, TWO, type PageInfo } from './site';
 
-interface Article { page: PageInfo; h1: string; lead: string; play: { text: string; href: string }; body: ReactNode }
-
-const Board = () => (
-  <figure>
-    <img
-      src="/img/trap-ludo-board.webp" srcSet="/img/trap-ludo-board-640.webp 640w, /img/trap-ludo-board.webp 1200w"
-      sizes="(min-width: 600px) 520px, 92vw" width="1200" height="1200" decoding="async"
-      alt="Trap Ludo board with four players: one snake and one ladder on each side, tokens shaped like a fox, a frog, a bear and a bunny"
-    />
-    <figcaption>A game of four. The snakes and ladders are easy to see. The traps are not.</figcaption>
-  </figure>
-);
-
-export const ARTICLE_PAGES: Article[] = [
+const PLAY_PAGES: Article[] = [
   {
     page: SNAKES,
     h1: 'Ludo with snakes and ladders',
@@ -39,6 +28,7 @@ export const ARTICLE_PAGES: Article[] = [
         <section>
           <h2>And then there are the traps</h2>
           <p>Before the first roll each player hides one trap on one of 16 cells. The top of a ladder and the tail of a snake are allowed too, so a lucky climb may end badly.</p>
+          <Clip />
           <p>A trap sends a rival’s token back to the yard and is then used up. Your own trap never hurts you. The player who was caught gets a bonus roll as a comfort.</p>
         </section>
         <section>
@@ -247,7 +237,7 @@ export const ARTICLE_PAGES: Article[] = [
   {
     page: ODDS,
     h1: 'Ludo odds: how long, how lucky, who goes first',
-    lead: 'A two-player game of classic Ludo takes about 170 rolls of the die. Going first helps very little: the first player wins 50.7% of the games. Good moves matter more than most people think. We simulated 200,000 games for each case.',
+    lead: 'A two-player game of classic Ludo takes about 170 rolls of the die. Going first helps very little: the first player wins 50.8% of the games. Good moves matter more than most people think. We simulated 200,000 games for each case.',
     play: { text: 'Play Trap Ludo', href: '/' },
     body: (
       <>
@@ -268,12 +258,12 @@ export const ARTICLE_PAGES: Article[] = [
         </section>
         <section>
           <h2>Does going first help in Ludo?</h2>
-          <p>Hardly. With two players the one who starts wins 50.7% of the games. With four players the first wins 25.4% and the last 24.4%, where 25% would be equal. With three players we found no advantage.</p>
+          <p>Hardly. With two players the one who starts wins 50.8% of the games. With four players the first wins 25.3% and the last 24.8%, where 25% would be equal. With three players we found no advantage.</p>
         </section>
         <section>
           <h2>Is Ludo luck or skill?</h2>
           <p>Both. Between two equal players the die decides. But a player with a simple plan wins 92% of the games against one who moves tokens at random, and 79% against three of them.</p>
-          <p>The plan is short: capture if you can, then bring a token home, then bring a token out, then get away from a rival who is 1 to 6 squares behind. Otherwise move the token in front.</p>
+          <p>The plan is short, and we tested each part of it in <a href="/how-to-win-ludo">how to win at Ludo</a>: capture if you can, then bring a token home, then bring a token out, then get away from a rival who is 1 to 6 squares behind. Otherwise move the token in front.</p>
         </section>
         <section>
           <h2>How long do you wait for a 6?</h2>
@@ -297,22 +287,116 @@ export const ARTICLE_PAGES: Article[] = [
       </>
     ),
   },
+  {
+    page: TWO,
+    h1: '2 player Ludo',
+    lead: 'Ludo works well with two. The game is quick, every capture hurts, and you never wait long for your turn. Play a friend by link, on one phone, or against the computer.',
+    play: { text: 'Invite a friend', href: '/new/friends' },
+    body: (
+      <>
+        <section>
+          <h2>Three ways to play with two</h2>
+          <ul>
+            <li><b>Two phones.</b> Open a room for 2 players and send the link. Your friend taps it and sits down. <a href="/new/friends">Open a room</a></li>
+            <li><b>One phone.</b> Put it between you and take turns. It also works offline. <a href="/new/local">Start on this device</a></li>
+            <li><b>You and a bot.</b> Easy, Medium or Hard. <a href="/new/bot">Play a bot</a></li>
+          </ul>
+        </section>
+        <Board />
+        <section>
+          <h2>What is different with two players</h2>
+          <p>You sit on opposite sides of the board, so both of you start half a round apart. The other two yards stay empty.</p>
+          <p>In our simulation of classic Ludo a game of two takes about 170 rolls, against 430 with four players. There are only about 3 captures in a whole game, and 22 with four. So one capture at the right moment can decide it. The player who starts wins 50.8% of the games, which is almost fair. <a href="/ludo-odds">See all the numbers</a></p>
+        </section>
+        <section>
+          <h2>How many pieces should you take?</h2>
+          <p>One piece each is a pure race, and the better player hardly has an edge. Two make a quick game. Three or four give you real choices. We suggest 3 when you play a bot.</p>
+        </section>
+        <section>
+          <h2>Questions</h2>
+          <h3>Can two players use two colours each?</h3>
+          <p>In classic Ludo some families do that, and each player moves two sets of tokens. Trap Ludo gives each player one colour. For a fuller board add two bots.</p>
+          <h3>Is it good for couples who live apart?</h3>
+          <p>Yes. The room has chat and stickers, counts your wins, and a rematch is one tap away.</p>
+        </section>
+      </>
+    ),
+  },
+  {
+    page: OFFLINE,
+    h1: 'Play Ludo offline, without internet',
+    lead: 'Open Trap Ludo once while you are online. After that you can play against bots or with friends on one phone without any connection. There is no app to download.',
+    play: { text: 'Play now', href: '/new/bot' },
+    body: (
+      <>
+        <section>
+          <h2>How to get it ready</h2>
+          <ol>
+            <li>Open the start page while you have internet, and wait a few seconds. The browser keeps a copy of the game.</li>
+            <li>If you like, add it to your home screen. On Android use “Install” or “Add to Home screen” in the browser menu. On an iPhone use the Share button.</li>
+            <li>Switch on flight mode and try it. The game starts as usual.</li>
+          </ol>
+        </section>
+        <section>
+          <h2>What works offline</h2>
+          <div className="more-table">
+            <table>
+              <thead><tr><th scope="col">Game</th><th scope="col">Offline</th><th scope="col">Good to know</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Bots</th><td>Yes, Easy and Medium</td><td>Hard needs the server</td></tr>
+                <tr><th scope="row">Pass and play</th><td>Yes</td><td>2 to 4 players on one device</td></tr>
+                <tr><th scope="row">Lesson and rules</th><td>Yes</td><td>Learn in 1 minute</td></tr>
+                <tr><th scope="row">Friends by link</th><td>No</td><td>Each phone needs a connection</td></tr>
+                <tr><th scope="row">Daily board</th><td>No</td><td>Everybody plays the same one, so it comes from the server</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section>
+          <h2>Questions</h2>
+          <h3>Does my game survive if I close the page?</h3>
+          <p>Yes. An offline game is saved on your device and goes on where you stopped.</p>
+          <h3>Do offline games count in my stats?</h3>
+          <p>No. Only games against bots and friends that you play online are counted.</p>
+          <h3>How much space does it need?</h3>
+          <p>Only a few megabytes, because it is a web page and not an app.</p>
+        </section>
+      </>
+    ),
+  },
 ];
+const ALL = [...PLAY_PAGES, ...POST_PAGES, ...INDIAN_PAGES];
 
-const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const DATES = { en: 'en-GB', hi: 'hi-IN', mr: 'mr-IN', gu: 'gu-IN' };
+const day = (page: PageInfo) => new Intl.DateTimeFormat(DATES[page.lang ?? 'en'], { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC', numberingSystem: 'latn' }).format(new Date(page.changed));
+const WORDS = {
+  en: { free: 'Free, in your browser, no login', by: 'By the maker of Trap Ludo. Updated', privacy: 'Privacy', games: 'More games by silentkillerop.me' },
+  hi: { free: 'फ्री, ब्राउज़र में, बिना लॉगिन', by: 'Trap Ludo बनाने वाले की ओर से। अपडेट:', privacy: 'प्राइवेसी', games: 'silentkillerop.me के और गेम' },
+  mr: { free: 'फ्री, ब्राउझरमध्ये, लॉगिनशिवाय', by: 'Trap Ludo बनवणाऱ्याकडून. अपडेट:', privacy: 'प्रायव्हसी', games: 'silentkillerop.me चे आणखी गेम' },
+  gu: { free: 'ફ્રી, બ્રાઉઝરમાં, લોગિન વગર', by: 'Trap Ludo બનાવનાર તરફથી. અપડેટ:', privacy: 'પ્રાઇવસી', games: 'silentkillerop.me ની બીજી ગેમ' },
+};
 
-export const ArticlePage = ({ page, h1, lead, play, body }: Article) => (
-  <>
-    <header className="doc-top"><a href={HOME.path}>Trap Ludo</a></header>
-    <main className="more doc">
-      <h1>{h1}</h1>
-      <p className="doc-lead">{lead}</p>
-      <p className="doc-play"><a className="btn btn-gold big" href={play.href}>{play.text}</a> <span>Free, in your browser, no login</span></p>
-      <p className="doc-date">By the maker of Trap Ludo. Updated <time dateTime={page.changed}>{DAY.format(new Date(page.changed))}</time></p>
-      {body}
-      <p className="doc-play"><a className="btn btn-gold big" href={play.href}>{play.text}</a></p>
-      <PageLinks not={page} />
-    </main>
-    <footer className="doc-foot"><a href="/privacy">Privacy</a> <a href="https://silentkillerop.me">More games by silentkillerop.me</a></footer>
-  </>
-);
+export function articleOf(page: PageInfo): Article {
+  const found = ALL.find((a) => a.page === page);
+  if (!found) throw new Error(`No text for ${page.path}`);
+  return found;
+}
+
+export const ArticlePage = ({ page, h1, lead, play, body }: Article) => {
+  const words = WORDS[page.lang ?? 'en'];
+  return (
+    <>
+      <header className="doc-top"><a href={HOME.path}>Trap Ludo</a> <a className="doc-blog" href="/blog">Blog</a></header>
+      <main className="more doc">
+        <h1>{h1}</h1>
+        <p className="doc-lead">{lead}</p>
+        <p className="doc-play"><a className="btn btn-gold big" href={play.href}>{play.text}</a> <span>{words.free}</span></p>
+        <p className="doc-date">{words.by} <time dateTime={page.changed}>{day(page)}</time></p>
+        {body}
+        <p className="doc-play"><a className="btn btn-gold big" href={play.href}>{play.text}</a></p>
+        <PageLinks not={page} />
+      </main>
+      <footer className="doc-foot"><a href="/privacy">{words.privacy}</a> <a href="https://silentkillerop.me">{words.games}</a></footer>
+    </>
+  );
+};

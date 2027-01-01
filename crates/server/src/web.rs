@@ -142,7 +142,9 @@ fn page_name(path: &str) -> Option<String> {
         "home" => return None,
         name => name,
     };
-    let plain = name.bytes().all(|b| b.is_ascii_lowercase() || b == b'-');
+    let plain = name
+        .bytes()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
     plain.then(|| format!("{name}.html"))
 }
 

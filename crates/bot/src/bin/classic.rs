@@ -14,13 +14,32 @@ const YARD: i32 = -1;
 const HOME: i32 = 56;
 const GAMES: u32 = 200_000;
 
-#[derive(Clone, Copy, PartialEq)]
-enum Player {
-    /// Any legal move.
-    Random,
-    /// Capture, else home, else bring one out, else flee or reach safety, else the front token.
-    Sensible,
+/// What a player looks for. The move with the highest sum is played; equal
+/// moves are drawn by lot, so a plan of zeros moves at random.
+#[derive(Clone, Copy, Default)]
+struct Plan {
+    capture: i32,
+    home: i32,
+    out: i32,
+    flee: i32,
+    /// For each cell of progress: 1 prefers the front token, -1 the last one.
+    front: i32,
 }
+
+const RANDOM: Plan = Plan {
+    capture: 0,
+    home: 0,
+    out: 0,
+    flee: 0,
+    front: 0,
+};
+const SENSIBLE: Plan = Plan {
+    capture: 1000,
+    home: 500,
+    out: 400,
+    flee: 200,
+    front: 1,
+};
 
 struct Game {
     seats: Vec<i32>,
@@ -76,14 +95,15 @@ impl Game {
         })
     }
 
-    fn score(&self, who: usize, from: i32, to: i32) -> i32 {
-        let captures = self.victims(who, to).len() as i32;
-        captures * 1000
-            + if to == HOME { 500 } else { 0 }
-            + if from == YARD { 400 } else { 0 }
-            + if self.in_danger(who, from) { 200 } else { 0 }
-            - if self.in_danger(who, to) { 200 } else { 0 }
-            + from
+    fn score(&self, plan: Plan, who: usize, from: i32, to: i32) -> i32 {
+        let on = |yes: bool, points: i32| if yes { points } else { 0 };
+        let danger = plan.flee != 0;
+        self.victims(who, to).len() as i32 * plan.capture
+            + on(to == HOME, plan.home)
+            + on(from == YARD, plan.out)
+            + on(danger && self.in_danger(who, from), plan.flee)
+            - on(danger && self.in_danger(who, to), plan.flee)
+            + from * plan.front
     }
 }
 
@@ -96,7 +116,7 @@ struct Totals {
     lengths: Vec<u32>,
 }
 
-fn play(players: &[Player], first: usize, rng: &mut StdRng, all: &mut Totals) {
+fn play(players: &[Plan], first: usize, rng: &mut StdRng, all: &mut Totals) {
     let seats = match players.len() {
         2 => vec![0, 2],
         n => (0..n as i32).collect(),
@@ -119,14 +139,16 @@ fn play(players: &[Player], first: usize, rng: &mut StdRng, all: &mut Totals) {
             let moves: Vec<(usize, i32)> = (0..4)
                 .filter_map(|i| Game::target(g.tokens[who][i], die).map(|to| (i, to)))
                 .collect();
-            let choice = match players[who] {
-                _ if moves.is_empty() => None,
-                Player::Random => Some(moves[rng.random_range(0..moves.len())]),
-                Player::Sensible => moves
-                    .iter()
-                    .copied()
-                    .max_by_key(|(i, to)| g.score(who, g.tokens[who][*i], *to)),
-            };
+            let scores: Vec<i32> = moves
+                .iter()
+                .map(|(i, to)| g.score(players[who], who, g.tokens[who][*i], *to))
+                .collect();
+            let best = scores.iter().max();
+            let good: Vec<(usize, i32)> = (moves.iter().zip(&scores))
+                .filter(|(_, score)| Some(*score) == best)
+                .map(|(m, _)| *m)
+                .collect();
+            let choice = (!good.is_empty()).then(|| good[rng.random_range(0..good.len())]);
             let mut again = die == 6;
             if let Some((i, to)) = choice {
                 let hit = g.victims(who, to);
@@ -152,7 +174,7 @@ fn play(players: &[Player], first: usize, rng: &mut StdRng, all: &mut Totals) {
 }
 
 /// `first` is the player who starts every game; without it the start rotates.
-fn run(name: &str, players: &[Player], first: Option<usize>) {
+fn run(name: &str, players: &[Plan], first: Option<usize>) {
     let threads = 6;
     let parts: Vec<Totals> = std::thread::scope(|s| {
         let tasks: Vec<_> = (0..threads)
@@ -196,24 +218,77 @@ fn run(name: &str, players: &[Player], first: Option<usize>) {
 }
 
 fn main() {
-    use Player::{Random, Sensible};
     println!("{GAMES} games each");
     for n in 2..=4 {
-        run(
-            &format!("{n} sensible, player 1 starts"),
-            &vec![Sensible; n],
-            Some(0),
-        );
-        run(
-            &format!("{n} random, player 1 starts"),
-            &vec![Random; n],
-            Some(0),
-        );
+        for (name, plan) in [("sensible", SENSIBLE), ("random", RANDOM)] {
+            run(
+                &format!("{n} {name}, player 1 starts"),
+                &vec![plan; n],
+                Some(0),
+            );
+        }
     }
-    run("sensible against random", &[Sensible, Random], None);
     run(
         "sensible against 3 random",
-        &[Sensible, Random, Random, Random],
+        &[SENSIBLE, RANDOM, RANDOM, RANDOM],
         None,
     );
+    println!("one idea only, against random:");
+    for (name, plan) in [
+        ("whole plan", SENSIBLE),
+        (
+            "capture",
+            Plan {
+                capture: 1,
+                ..RANDOM
+            },
+        ),
+        ("home", Plan { home: 1, ..RANDOM }),
+        ("bring tokens out", Plan { out: 1, ..RANDOM }),
+        ("flee", Plan { flee: 1, ..RANDOM }),
+        ("front token", Plan { front: 1, ..RANDOM }),
+        (
+            "last token",
+            Plan {
+                front: -1,
+                ..RANDOM
+            },
+        ),
+    ] {
+        run(name, &[plan, RANDOM], None);
+    }
+    println!("the plan with one idea missing, against the whole plan:");
+    for (name, plan) in [
+        (
+            "no capture",
+            Plan {
+                capture: 0,
+                ..SENSIBLE
+            },
+        ),
+        (
+            "no home",
+            Plan {
+                home: 0,
+                ..SENSIBLE
+            },
+        ),
+        ("no bringing out", Plan { out: 0, ..SENSIBLE }),
+        (
+            "no fleeing",
+            Plan {
+                flee: 0,
+                ..SENSIBLE
+            },
+        ),
+        (
+            "last token instead of front",
+            Plan {
+                front: -1,
+                ..SENSIBLE
+            },
+        ),
+    ] {
+        run(name, &[plan, SENSIBLE], None);
+    }
 }

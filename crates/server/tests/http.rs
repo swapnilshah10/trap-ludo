@@ -25,6 +25,7 @@ fn write_web_dir() -> PathBuf {
     std::fs::write(dir.join("pages/home.html"), "<h1>Home</h1>").unwrap();
     std::fs::write(dir.join("pages/how-to-play.html"), "<h1>Guide</h1>").unwrap();
     std::fs::write(dir.join("index.html"), "<h1>Trap Ludo</h1>").unwrap();
+    std::fs::write(dir.join("pages/ludo-2-player.html"), "<h1>Two</h1>").unwrap();
     std::fs::write(dir.join("assets/app-abc123.js"), "let x = 1;".repeat(200)).unwrap();
     std::fs::write(dir.join("icon.svg"), "<svg/>").unwrap();
     for name in ["sw.js", "manifest.webmanifest", "assets/engine-abc.wasm"] {
@@ -44,6 +45,7 @@ async fn static_files() {
         ("/", 200, "<h1>Home</h1>", true),
         ("/?utm_source=x", 200, "<h1>Home</h1>", true),
         ("/how-to-play", 200, "<h1>Guide</h1>", true),
+        ("/ludo-2-player", 200, "<h1>Two</h1>", true),
         ("/index.html", 200, "<h1>Trap Ludo</h1>", false),
         ("/r/ABCDE", 200, "<h1>Trap Ludo</h1>", false),
         ("/r/ABCDE?x=1", 200, "<h1>Trap Ludo</h1>", false),

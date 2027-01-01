@@ -1,14 +1,16 @@
 // Plain text for people who come from a search, below the screens of the app.
 // English only, like the pages it links to.
 import { language } from '../i18n';
-import { ARTICLES, DAILY, GUIDE, HOME, type PageInfo } from './site';
+import { DAILY, HOME, LINKS, type PageInfo } from './site';
 
 export const PageLinks = ({ not }: { not: PageInfo }) => (
   <nav className="more-links" aria-label="More about Trap Ludo">
-    <h2>More about Trap Ludo</h2>
-    <ul>
-      {[HOME, GUIDE, DAILY, ...ARTICLES].filter((p) => p !== not).map((p) => <li key={p.path}><a href={p.path}>{p.link}</a></li>)}
-    </ul>
+    {LINKS.map(([name, pages]) => (
+      <div key={name}>
+        <h2>{name}</h2>
+        <ul>{pages.filter((p) => p !== not).map((p) => <li key={p.path}><a href={p.path} lang={p.lang}>{p.link}</a></li>)}</ul>
+      </div>
+    ))}
   </nav>
 );
 
@@ -34,9 +36,17 @@ export function HomeMore() {
         </ul>
       </section>
       <section>
+        <h2>From the blog</h2>
+        <ul>
+          <li><a href="/how-to-win-ludo">How to win at Ludo</a>: six strategies, tested in 200,000 games each.</li>
+          <li><a href="/ludo-odds">Ludo odds</a>: how long a game takes, and whether going first helps.</li>
+          <li><a href="/ludo-house-rules">10 Ludo house rules</a> to make the next game different.</li>
+        </ul>
+      </section>
+      <section>
         <h2>Questions</h2>
         <h3>Is it free?</h3>
-        <p>Yes, all of it. You cannot buy anything in the game.</p>
+        <p>Yes, this Ludo game is free, all of it. You cannot buy anything in it.</p>
         <h3>Do I need to log in?</h3>
         <p>No. Type a name and play. If you sign in with Google, your stats and your daily streak follow you to other devices.</p>
         <h3>How long does a game take?</h3>
