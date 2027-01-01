@@ -5,8 +5,17 @@ const VERSION = __VERSION__;
 const FILES = __FILES__; // everything the app needs to start and to play offline
 const ENTRY = __ENTRY__; // named in the index.html of this version
 
+// Raise this whenever an older page cannot understand the server any more (see
+// net/protocol.ts). Pages of an older format then reload at once, even during
+// a game, because their board would crash. The seat is kept.
+const FORMAT = 2;
+
 const PREFIX = 'trap-ludo-';
-const CACHE = PREFIX + VERSION;
+const SAME_FORMAT = `${PREFIX}f${FORMAT}-`;
+const CACHE = SAME_FORMAT + VERSION;
+
+const otherCaches = async () => (await caches.keys()).filter((name) => name.startsWith(PREFIX) && name !== CACHE);
+const isTooOld = (name) => !name.startsWith(SAME_FORMAT);
 
 self.addEventListener('install', (event) => event.waitUntil(install()));
 self.addEventListener('activate', (event) => event.waitUntil(activate()));
@@ -39,6 +48,7 @@ async function install() {
     cache.addAll(FILES.map((path) => new Request(path, path.startsWith('/assets/') ? {} : { cache: 'reload' }))),
   ]);
   await keepExtras(cache);
+  if ((await otherCaches()).some(isTooOld)) await self.skipWaiting();
 }
 
 // Files that were loaded on demand, such as the language of the player, must be
@@ -55,10 +65,15 @@ async function keepExtras(cache) {
 const stem = (path) => path.replace(/-[\w-]{8}(\.\w+)$/, '$1');
 
 async function activate() {
+  const names = await otherCaches();
+  const old = names.filter(isTooOld);
   // Another tab may still show the version before this one, so that cache stays.
-  const names = (await caches.keys()).filter((name) => name.startsWith(PREFIX) && name !== CACHE);
-  await Promise.all(names.slice(0, -1).map((name) => caches.delete(name)));
+  const before = names.filter((name) => !isTooOld(name)).slice(0, -1);
+  await Promise.all([...old, ...before].map((name) => caches.delete(name)));
   await self.clients.claim();
+  if (old.length === 0) return;
+  // Not awaited: the new pages wait for this worker to be active.
+  for (const page of await self.clients.matchAll({ type: 'window' })) void page.navigate(page.url).catch(() => undefined);
 }
 
 async function page(request) {
