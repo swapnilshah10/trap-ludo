@@ -568,6 +568,39 @@ svg { display: block; }
 .notice-line { position: fixed; z-index: 20; inset: calc(8px + env(safe-area-inset-top)) 8px auto; display: grid; place-items: center; pointer-events: none; }
 .notice-line p { padding: 10px 16px; border-radius: var(--radius); background: var(--pop); color: var(--on-pop); font-weight: 600; }
 
+/* ---- text for people who come from a search: below a screen, or a page of its own ---- */
+
+[data-known] [data-first] { visibility: hidden; }
+.with-more { grid-template-rows: minmax(calc(100dvh - 12px), auto) auto; }
+.more { width: 100%; max-width: 720px; display: grid; gap: 28px; padding: 28px 18px 40px; line-height: 1.5; }
+.more section { display: grid; gap: 10px; min-width: 0; }
+.more h2 { font-size: 26px; }
+.more h3 { margin-top: 6px; font-size: 19px; }
+.more section ul { display: grid; gap: 8px; padding-left: 20px; list-style: disc; }
+.more section ol { display: grid; gap: 8px; padding-left: 22px; list-style: decimal; }
+.more a:not(.btn), .doc-foot a { color: var(--link); font-weight: 600; text-underline-offset: 3px; }
+.more-links { display: grid; gap: 10px; padding-top: 24px; border-top: 1px solid var(--line-soft); }
+.more-links ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); column-gap: 20px; }
+.more-links a { display: flex; align-items: center; min-height: var(--tap); }
+.more figure { margin: 0; display: grid; gap: 8px; justify-items: center; }
+.more img { display: block; width: 100%; max-width: 520px; height: auto; border-radius: var(--radius); }
+.more figcaption { font-size: 15px; color: var(--quiet); text-align: center; }
+.more-table { overflow-x: auto; }
+.more table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.more th, .more td { width: 38%; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+.more th:first-child { width: 24%; }
+.doc { margin-inline: auto; padding-top: 12px; }
+.doc h1 { font-size: clamp(32px, 9vw, 46px); }
+.doc-lead { font-size: 19px; }
+.doc-play { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.doc-play span { color: var(--quiet); font-size: 15px; }
+.doc-top, .doc-foot { display: flex; flex-wrap: wrap; gap: 4px 20px; max-width: 720px; margin-inline: auto; padding: 10px 18px; }
+.doc-top a { display: flex; align-items: center; min-height: var(--tap); color: var(--text); font: 800 24px/1 var(--font-display); text-decoration: none; }
+.doc-foot { padding-bottom: 32px; }
+.doc-foot a { display: flex; align-items: center; min-height: var(--tap); }
+/* In the installed app nobody came from a search. */
+@media (display-mode: standalone) { .page > .more { display: none; } }
+
 /* ---- short phones ---- */
 
 @media (max-height: 700px) and (orientation: portrait) {

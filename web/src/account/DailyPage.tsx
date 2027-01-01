@@ -1,6 +1,7 @@
 import './account.css';
 import { useEffect, useState } from 'react';
 import { t } from '../i18n';
+import { DailyMore } from '../seo/More';
 import { DailyShareButton } from '../share';
 import { BackIcon } from '../ui/art/icons';
 import { Button, IconButton } from '../ui/controls';
@@ -43,7 +44,7 @@ export function DailyPage({ onBack, onPlay, finished = null }: Props) {
   const offline = state === 'offline';
 
   return (
-    <main className="page">
+    <main className="page with-more">
       <div className="label acc-page acc-daily">
         <header className="page-head">
           <IconButton label={t('Back')} onClick={onBack}><BackIcon /></IconButton>
@@ -90,6 +91,7 @@ export function DailyPage({ onBack, onPlay, finished = null }: Props) {
         <Streak kept={kept} number={number} streak={streak} played={played !== null} waiting={state === 'loading'} failed={!fresh && state !== 'loading'} />
         {me && !me.user && me.saving && me.google_client_id && <KeepStreak onSignedIn={load} />}
       </div>
+      <DailyMore />
     </main>
   );
 }

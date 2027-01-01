@@ -41,7 +41,8 @@ async function install() {
   const cache = await caches.open(CACHE);
   // A deploy may happen while we load. Then the page belongs to another
   // version, and this install fails; the browser tries again later.
-  const index = await fetch('/', { cache: 'reload' });
+  // Not '/': that page already holds the text of the start page.
+  const index = await fetch('/index.html', { cache: 'reload' });
   if (!index.ok || !(await index.clone().text()).includes(ENTRY)) throw new Error('Another version is being deployed');
   await Promise.all([
     cache.put('/', index),

@@ -4,6 +4,8 @@ import { t } from './i18n';
 import { useGame } from './net/game';
 import { dailyRunning, helpShown, roomKeys } from './net/storage';
 import type { Problem } from './net/store';
+import { replayEarlyTap } from './seo/earlyTap';
+import { DAILY, GUIDE, HOME, ORIGIN, PRIVACY } from './seo/site';
 import { markTutorialSeen, Tutorial, tutorialSeen } from './tutorial';
 import { Button, Dialog } from './ui/controls';
 import { Home } from './ui/Home';
@@ -103,10 +105,11 @@ export function App() {
   const started = room?.started ?? false;
   useEffect(() => { if (started && learning) closeTutorial(() => undefined); }, [started]);
 
-  // Rooms and setup pages are not worth a place in a search engine.
+  useEffect(replayEarlyTap, []);
   useEffect(() => {
-    const page = route.page === 'guide' ? '/how-to-play' : route.page === 'privacy' ? '/privacy' : route.page === 'daily' ? '/daily' : '/';
-    document.querySelector('link[rel=canonical]')?.setAttribute('href', `https://ludo.silentkillerop.me${page}`);
+    const page = { guide: GUIDE, privacy: PRIVACY, daily: DAILY }[route.page as string] ?? HOME;
+    document.title = page === GUIDE ? t('How to play Trap Ludo: rules in 11 steps') : page.title;
+    document.querySelector('link[rel=canonical]')?.setAttribute('href', ORIGIN + page.path);
   }, [route.page]);
 
   const leave = useCallback(() => {

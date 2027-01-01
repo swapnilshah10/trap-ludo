@@ -3,6 +3,7 @@ import { AccountButton, useDailyTeaser } from '../account';
 import { Emblem } from '../board';
 import { t } from '../i18n';
 import { reloadFresh, useUpdate } from '../pwa/updates';
+import { HomeMore } from '../seo/More';
 import { tutorialSeen } from '../tutorial';
 import { Hero, Wordmark } from './art/Hero';
 import { BotArt, DailyArt, Flame, FriendsArt, PassArt, SettingsIcon } from './art/icons';
@@ -42,7 +43,7 @@ export function Home({ onLearn, onSettings }: { onLearn: () => void; onSettings:
   const [joining, setJoining] = useState(false);
   const update = useUpdate((s) => s.waiting !== null);
   return (
-    <main className="page">
+    <main className="page with-more">
       <div className="label home">
         <div className="home-top">
           <button type="button" className="link" onClick={() => go('/how-to-play')}>{t('How to play')}</button>
@@ -80,6 +81,7 @@ export function Home({ onLearn, onSettings }: { onLearn: () => void; onSettings:
           </div>
         </div>
       </div>
+      <HomeMore />
       {joining && <RoomCode name={name} onClose={() => setJoining(false)} />}
     </main>
   );

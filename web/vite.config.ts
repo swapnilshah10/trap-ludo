@@ -1,13 +1,15 @@
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+// @ts-expect-error jsdom has no types of its own, and this one use needs none.
+import { JSDOM } from 'jsdom';
+import { createServer, defineConfig, loadEnv, type Plugin } from 'vite';
 
 // Loaded only when used: other languages and other alphabets of the fonts.
 const ON_DEMAND = /^\/assets\/((hi|mr|gu)-.*\.js|.*-(cyrillic|cyrillic-ext|greek|greek-ext|hebrew|vietnamese|symbols|math)-.*\.woff2?)$/;
 // Needed by browsers and other sites, but not to play.
-const NOT_KEPT = /^\/(og|screens|icons\/icon-1024|robots|sitemap)/;
+const NOT_KEPT = /^\/(og|img|screens|icons\/icon-1024|[0-9a-f]{32}\.txt)/; // the last one is the public key for IndexNow
 
 /** Writes sw.js with the list of files of this build, and preloads the app chunk. */
 function serviceWorker(): Plugin {
@@ -54,11 +56,38 @@ function serviceWorker(): Plugin {
   };
 }
 
+/** Writes the pages for search engines, sitemap.xml, robots.txt and llms.txt; see src/seo. */
+function searchPages(): Plugin {
+  let outDir = '';
+  return {
+    name: 'trap-ludo-search-pages',
+    apply: 'build',
+    configResolved(config) { outDir = join(config.root, config.build.outDir); },
+    async closeBundle() {
+      // The screens read the address and the storage while they are loaded.
+      const { window } = new JSDOM('', { url: 'https://ludo.silentkillerop.me/' });
+      for (const name of ['window', 'document', 'location', 'history', 'localStorage', 'sessionStorage', 'navigator'] as const) {
+        Object.defineProperty(globalThis, name, { value: name === 'window' ? window : window[name], configurable: true });
+      }
+      const vite = await createServer({ configFile: false, plugins: [react()], appType: 'custom', logLevel: 'error', server: { middlewareMode: true, ws: false, watch: null } });
+      try {
+        const { render } = await vite.ssrLoadModule('/src/seo/render.tsx') as typeof import('./src/seo/render');
+        for (const [file, text] of Object.entries(render(readFileSync(join(outDir, 'index.html'), 'utf8')))) {
+          mkdirSync(dirname(join(outDir, file)), { recursive: true });
+          writeFileSync(join(outDir, file), text);
+        }
+      } finally {
+        await vite.close();
+      }
+    },
+  };
+}
+
 // TRAP_SERVER points the dev proxy at another game server, e.g. 127.0.0.1:5092.
 export default defineConfig(({ mode }) => {
   const server = loadEnv(mode, '.', 'TRAP_').TRAP_SERVER ?? '127.0.0.1:5090';
   return {
-    plugins: [react(), serviceWorker()],
+    plugins: [react(), serviceWorker(), searchPages()],
     // Fonts stay files: the server's Content-Security-Policy allows none in data URLs.
     build: { assetsInlineLimit: (file) => (/\.(woff2?|wasm)$/.test(file) ? false : undefined) },
     server: { proxy: { '/ws': { target: `ws://${server}`, ws: true }, '/api': `http://${server}` } },

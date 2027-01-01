@@ -13,6 +13,17 @@
     if (bar) bar.content = BARS[theme];
   }
   apply();
+  // The page comes with the start screen for a new visitor in English. Others
+  // get their own screen from the app, so they do not see that one first.
+  try {
+    if (localStorage.getItem('trapludo.tutorial') || (localStorage.getItem('trap-ludo.language') || 'en') !== 'en') document.documentElement.dataset.known = '';
+  } catch (e) { /* storage is blocked */ }
+  // The first screen is there before the app. A tap on it is kept for the app,
+  // see web/src/seo/earlyTap.ts.
+  document.addEventListener('click', function (e) {
+    var button = e.target.closest && e.target.closest('[data-first] button');
+    if (button) document.documentElement.dataset.tapped = button.textContent;
+  });
   night.addEventListener('change', apply);
   window.addEventListener('theme-choice', apply);
   window.addEventListener('storage', apply); // chosen in another tab

@@ -98,10 +98,10 @@ export function Hero() {
 // The last letter is a trap, seen from above.
 const TEETH = [0, 45, 90, 135, 180, 225, 270, 315];
 export const Wordmark = () => (
-  <h1 className="wordmark" aria-label="Trap Ludo">
-    <span aria-hidden="true">
-      Trap Lud
-      <svg viewBox="0 0 40 40">
+  <h1 className="wordmark">
+    <span>
+      Trap Lud<span className="sr-only">o</span>
+      <svg viewBox="0 0 40 40" aria-hidden="true">
         <circle cx="20" cy="20" r="16.2" fill="none" stroke="currentColor" strokeWidth="6.6" />
         {TEETH.map((turn) => <path key={turn} transform={`translate(20 20) rotate(${turn})`} d="M-4-13.6H4L0-6Z" fill="currentColor" />)}
       </svg>

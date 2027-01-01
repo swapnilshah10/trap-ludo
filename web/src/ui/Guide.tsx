@@ -2,7 +2,9 @@
 import { useEffect } from 'react';
 import { track } from '../account';
 import { TrapIcon } from '../board';
-import { t } from '../i18n';
+import { language, t } from '../i18n';
+import { PageLinks } from '../seo/More';
+import { GUIDE } from '../seo/site';
 import { GUIDE_ART } from './art/guide';
 import { BackIcon } from './art/icons';
 import { Button, Dialog, IconButton } from './controls';
@@ -69,13 +71,8 @@ export const GuideDialog = ({ onClose, onLearn }: { onClose: () => void; onLearn
 );
 
 export function GuidePage({ onLearn }: { onLearn: () => void }) {
-  useEffect(() => {
-    const before = document.title;
-    document.title = t('How to play Trap Ludo: rules in 11 steps');
-    return () => { document.title = before; };
-  }, []);
   return (
-    <main className="page">
+    <main className="page with-more">
       <div className="label guide-page">
         <header className="page-head">
           <IconButton label={t('Back to the start')} onClick={() => go('/')}><BackIcon /></IconButton>
@@ -87,6 +84,7 @@ export function GuidePage({ onLearn }: { onLearn: () => void }) {
           <Button onClick={() => go('/new/bot')}>{t('Play a bot')}</Button>
         </div>
       </div>
+      {language() === 'en' && <div className="more"><PageLinks not={GUIDE} /></div>}
     </main>
   );
 }

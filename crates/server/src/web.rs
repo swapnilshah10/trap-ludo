@@ -53,18 +53,55 @@ pub async fn serve(State(hub): State<std::sync::Arc<Hub>>, req: Request) -> Resp
     }
     let readable = matches!(*req.method(), Method::GET | Method::HEAD);
     let dir = &hub.cfg.web_dir;
-    let mut index_req = Request::new(Body::empty());
-    *index_req.method_mut() = req.method().clone();
+    let pages = Path::new(dir).join("pages");
+    // One address for each page: /daily/ goes to /daily.
+    if let Some(name) = path.strip_suffix('/').and_then(page_name)
+        && path != "/"
+        && readable
+        && exists(&pages.join(&name)).await
+    {
+        let to = HeaderValue::from_str(&format!("/{}", name.trim_end_matches(".html")));
+        return match to {
+            Ok(to) => (StatusCode::PERMANENT_REDIRECT, [(header::LOCATION, to)]).into_response(),
+            Err(_) => StatusCode::NOT_FOUND.into_response(),
+        };
+    }
+    let mut page_req = Request::new(Body::empty());
+    *page_req.method_mut() = req.method().clone();
 
-    let mut res = file(ServeDir::new(dir).oneshot(req).await);
-    let mut is_page = path.ends_with('/') || path.ends_with(".html");
-    if res.status() == StatusCode::NOT_FOUND && readable && is_app_route(&path) {
-        res = file(
-            ServeFile::new(Path::new(dir).join("index.html"))
-                .oneshot(index_req)
-                .await,
+    // The build writes a file for every page that search engines may list.
+    let listed = match page_name(&path) {
+        Some(name) if readable && exists(&pages.join(&name)).await => Some(pages.join(name)),
+        _ => None,
+    };
+    let is_listed = listed.is_some();
+    let mut is_page = is_listed || path.ends_with('/') || path.ends_with(".html");
+    let mut res = if let Some(page) = listed {
+        file(ServeFile::new(page).oneshot(page_req).await)
+    } else if path.starts_with("/pages/") {
+        StatusCode::NOT_FOUND.into_response() // they have addresses of their own
+    } else {
+        let mut res = file(ServeDir::new(dir).oneshot(req).await);
+        if res.status() == StatusCode::NOT_FOUND && readable && has_no_ending(&path) {
+            res = file(
+                ServeFile::new(Path::new(dir).join("index.html"))
+                    .oneshot(page_req)
+                    .await,
+            );
+            // People still get the app, which shows the start screen.
+            if res.status().is_success() && !is_app_route(&path) {
+                *res.status_mut() = StatusCode::NOT_FOUND;
+            }
+            is_page = true;
+        }
+        res
+    };
+    if is_page && !is_listed {
+        // Rooms, setup pages and my stats: private or empty for a robot.
+        res.headers_mut().insert(
+            HeaderName::from_static("x-robots-tag"),
+            HeaderValue::from_static("noindex"),
         );
-        is_page = true;
     }
 
     let cache = if !(res.status().is_success() || res.status() == StatusCode::NOT_MODIFIED)
@@ -98,8 +135,31 @@ fn controls_updates(path: &str) -> bool {
     matches!(path, "/sw.js" | "/manifest.json") || path.ends_with(".webmanifest")
 }
 
-/// A missing script or image must be a 404, not the HTML page.
+/// `/daily` is `daily.html` in the folder `pages`, and `/` is `home.html`.
+fn page_name(path: &str) -> Option<String> {
+    let name = match path.strip_prefix('/')? {
+        "" => "home",
+        "home" => return None,
+        name => name,
+    };
+    let plain = name.bytes().all(|b| b.is_ascii_lowercase() || b == b'-');
+    plain.then(|| format!("{name}.html"))
+}
+
+async fn exists(file: &Path) -> bool {
+    tokio::fs::try_exists(file).await.unwrap_or(false)
+}
+
+/// The addresses of web/src/ui/router.ts that have no page in `pages`.
 fn is_app_route(path: &str) -> bool {
+    path == "/me"
+        || ["/r/", "/new/"]
+            .iter()
+            .any(|start| path.len() > start.len() && path.starts_with(start))
+}
+
+/// A missing script or image must be a 404, not the HTML page.
+fn has_no_ending(path: &str) -> bool {
     let last = path.rsplit('/').next().unwrap_or_default();
     !path.starts_with("/assets/") && !last.contains('.')
 }

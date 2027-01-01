@@ -21,6 +21,9 @@ fn web_dir() -> PathBuf {
 fn write_web_dir() -> PathBuf {
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("web");
     std::fs::create_dir_all(dir.join("assets")).unwrap();
+    std::fs::create_dir_all(dir.join("pages")).unwrap();
+    std::fs::write(dir.join("pages/home.html"), "<h1>Home</h1>").unwrap();
+    std::fs::write(dir.join("pages/how-to-play.html"), "<h1>Guide</h1>").unwrap();
     std::fs::write(dir.join("index.html"), "<h1>Trap Ludo</h1>").unwrap();
     std::fs::write(dir.join("assets/app-abc123.js"), "let x = 1;".repeat(200)).unwrap();
     std::fs::write(dir.join("icon.svg"), "<svg/>").unwrap();
@@ -37,18 +40,39 @@ async fn static_files() {
         ..fast()
     })
     .await;
-    for path in [
-        "/",
-        "/index.html",
-        "/r/ABCDE",
-        "/r/ABCDE?x=1",
-        "/how-to-play",
+    for (path, status, text, listed) in [
+        ("/", 200, "<h1>Home</h1>", true),
+        ("/?utm_source=x", 200, "<h1>Home</h1>", true),
+        ("/how-to-play", 200, "<h1>Guide</h1>", true),
+        ("/index.html", 200, "<h1>Trap Ludo</h1>", false),
+        ("/r/ABCDE", 200, "<h1>Trap Ludo</h1>", false),
+        ("/r/ABCDE?x=1", 200, "<h1>Trap Ludo</h1>", false),
+        ("/new/bot", 200, "<h1>Trap Ludo</h1>", false),
+        ("/me", 200, "<h1>Trap Ludo</h1>", false),
+        ("/nonsense", 404, "<h1>Trap Ludo</h1>", false),
+        ("/home", 404, "<h1>Trap Ludo</h1>", false),
+        ("/r/", 404, "<h1>Trap Ludo</h1>", false),
     ] {
         let (head, body) = s.get(path, "").await;
-        assert!(head.starts_with("http/1.1 200"), "{path}: {head}");
+        assert!(
+            head.starts_with(&format!("http/1.1 {status}")),
+            "{path}: {head}"
+        );
         assert!(head.contains("cache-control: no-cache"), "{path}: {head}");
         assert!(head.contains("content-type: text/html"), "{path}: {head}");
-        assert_eq!(body, b"<h1>Trap Ludo</h1>");
+        assert_eq!(
+            head.contains("x-robots-tag: noindex"),
+            !listed,
+            "{path}: {head}"
+        );
+        assert_eq!(body, text.as_bytes(), "{path}");
+    }
+    let (head, _) = s.get("/how-to-play/", "").await;
+    assert!(head.starts_with("http/1.1 308"), "{head}");
+    assert!(head.contains("location: /how-to-play\r"), "{head}");
+    for path in ["//evil.example/", "/home/", "/gone/"] {
+        let (head, _) = s.get(path, "").await;
+        assert!(!head.contains("location:"), "{path}: {head}");
     }
     let (head, _) = s
         .get("/assets/app-abc123.js", "Accept-Encoding: gzip\r\n")
@@ -73,6 +97,7 @@ async fn static_files() {
     for path in [
         "/assets/gone.js",
         "/gone.png",
+        "/pages/home.html",
         "/../Cargo.toml",
         "/%2e%2e/%2e%2e/Cargo.toml",
     ] {
