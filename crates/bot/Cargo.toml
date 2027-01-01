@@ -10,3 +10,7 @@ engine.workspace = true
 rand = { version = "0.9", default-features = false, features = ["std", "std_rng"] }
 serde.workspace = true
 
+
+[[bin]]
+name = "sim"
+path = "src/bin/sim/main.rs"
