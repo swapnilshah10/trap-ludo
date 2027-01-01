@@ -44,8 +44,10 @@ A player who is offline for 5 seconds in a game with other people is played by a
 - Reasons do not stack. A turn never has more than 3 rolls.
 
 ## End
-- First player with all tokens home wins and the game ends.
-- Others are ranked by total progress.
+- The first player with all tokens home wins.
+- With 2 players the game ends there. With 3 or 4 the others play on for the next places, until only one player still has tokens on the way. That player is last.
+- A player who has finished gets no more turns, and no bonus roll for the last token. Their trap stays on the board and can still fire.
+- The place of a finished player is kept, also when they leave. If all people leave after the first place is decided, the game counts, and the rest are ranked by total progress.
 - No money, coins or stakes of any kind.
 
 Everything above is the classic game, which is the default. The room options below change only what they name, and they combine freely.
@@ -65,13 +67,13 @@ Everything above is the classic game, which is the default. The room options bel
 
 ## Blitz
 - When the time is up, the round in progress is played to its end. A round starts with the seat that moved first in the game. A missed turn counts as a turn, and a stolen turn is extra.
-- Then the highest total progress wins, with -1 for a token in the yard. Ties: more tokens home, then the furthest token, then who moved later in the round.
-- All tokens home still wins at once.
+- Who has all tokens home before that has won, or has the next place, and the others play on until the time is up.
+- Then the others are ranked by total progress, and the highest wins if nobody has finished. It counts -1 for a token in the yard. Ties: more tokens home, then the furthest token, then who moved later in the round.
 
 ## Teams
 - Seats 0 and 2 play against 1 and 3. It needs 4 players.
 - Partners never capture each other or spring each other's traps. They do not see each other's trap.
-- The first team with all but one of its tokens home wins (3 of 4 with 2 pieces, 7 of 8 with 4 pieces, 1 of 2 with 1 piece). A player with all tokens home gets no more turns, and no bonus roll for the last one.
+- The game ends with the first win. The first team with all but one of its tokens home wins (3 of 4 with 2 pieces, 7 of 8 with 4 pieces, 1 of 2 with 1 piece). A player with all tokens home gets no more turns, and no bonus roll for the last one.
 - In blitz the team totals count, with the same ties for the team as a whole.
 - Ranking: the winning team first, and inside a team the player with more progress.
 

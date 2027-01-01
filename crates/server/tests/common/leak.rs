@@ -51,6 +51,7 @@ pub fn no_trap_in(message: &Value) {
             "captured" => "type by seat token cell",
             "reached_home" => "type seat token",
             "bonus" => "type seat reason",
+            "finished" => "type seat place",
             "won" => "type seat seats",
             other => panic!("unknown event {other}"),
         };

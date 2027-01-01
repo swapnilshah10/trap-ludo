@@ -20,7 +20,7 @@ const STEPS: { art: keyof typeof GUIDE_ART; title: string; text: string }[] = [
   { art: 'knock', title: t('Knock-outs and safe cells'), text: t('Stop on a rival’s token and it goes back to its yard. Tokens on start cells and stars are safe from this.') },
   { art: 'bonus', title: t('Bonus rolls'), text: t('Roll again after you move with a 6, knock a token out, bring one home, or fall into a trap. You get one bonus at a time, and at most three rolls in a turn.') },
   { art: 'exact', title: t('The way home'), text: t('The last coloured cells are yours alone. You need the exact number to get home. A die that is too big does not count for that token.') },
-  { art: 'win', title: t('Winning'), text: t('When a player has all tokens home, that player wins and the game ends. The others are ranked by how far their tokens got.') },
+  { art: 'win', title: t('Winning'), text: t('The first player with all tokens home wins. With 3 or 4 players, the others play on for the next places.') },
 ];
 
 const Guide = () => {

@@ -80,17 +80,24 @@ impl History {
     }
 
     pub fn finish(mut self, game: &Game) -> GameRecord {
-        let finished = game.phase() == Phase::Over;
+        let view = game.view(None);
+        let over = view.phase == Phase::Over;
+        // Once the first place is decided the game counts, also when nobody
+        // stayed until the last one was.
+        let finished = !view.ranking.is_empty();
         if game.phase() == Phase::Placing {
             self.read_traps(game);
         }
-        if !finished {
+        if !over {
             // Nobody stayed, whether they pressed "leave" or closed the page.
             for p in self.players.iter_mut().filter(|p| p.bot.is_none()) {
-                p.left_early = true;
+                p.left_early |= !view.ranking.contains(&p.seat);
             }
         }
-        let view = game.view(None);
+        let (ranking, winners) = match view.ranking.first() {
+            Some(&first) if !over => (game.standings(), vec![first]),
+            _ => (view.ranking, view.winners),
+        };
         GameRecord {
             mode: self.mode,
             game_no: self.game_no,
@@ -101,9 +108,9 @@ impl History {
             players: self.players,
             traps: self.traps,
             events: self.events,
-            ranking: view.ranking,
+            ranking,
             options: view.options,
-            winners: view.winners,
+            winners,
         }
     }
 }

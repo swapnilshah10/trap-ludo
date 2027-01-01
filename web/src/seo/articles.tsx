@@ -209,7 +209,7 @@ const PLAY_PAGES: Article[] = [
                 <tr><th scope="row">Three sixes</th><td>Often the turn is lost</td><td>No penalty, but a turn has at most three rolls</td></tr>
                 <tr><th scope="row">Two tokens on a square</th><td>In many versions a block that nobody can pass</td><td>No blocks</td></tr>
                 <tr><th scope="row">On the track</th><td>Nothing</td><td>Snakes, ladders and hidden traps</td></tr>
-                <tr><th scope="row">End</th><td>First player home wins, and others may play on</td><td>First player home wins, and the game ends</td></tr>
+                <tr><th scope="row">End</th><td>First player home wins, and others may play on</td><td>First player home wins. With 3 or 4 players, the others play on for the next places</td></tr>
               </tbody>
             </table>
           </div>

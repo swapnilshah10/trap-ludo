@@ -369,3 +369,33 @@ async fn all_options_from_start_to_rematch() {
     let timed_out = |r: &&GameRecord| r.events.iter().any(|e| e.event == Event::TimeUp);
     assert!(records.iter().filter(timed_out).count() > 0);
 }
+
+/// A place that is decided stays, whoever leaves after it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn who_has_finished_may_leave() {
+    let (services, records) = double();
+    let s = start_with(fast(), services).await;
+    let mut wins = 0;
+    for game in 1..=12 {
+        let mut c = s.client_as("s=1").await;
+        c.create("online", 4, &["easy", "easy", "easy"]).await;
+        c.send(json!({"type": "start"})).await;
+        // Plays until the human has a place or the game is over.
+        let view = loop {
+            let view = c.view_where(|_| true).await;
+            if view.phase == Phase::Over || view.ranking.contains(&0) {
+                break view;
+            }
+            c.react_to(&view).await;
+        };
+        c.send(json!({"type": "leave"})).await;
+        let r = wait_for(&records, game).await.pop().unwrap();
+        assert!(r.finished);
+        assert_eq!(r.ranking.len(), 4);
+        assert!(r.ranking.starts_with(&view.ranking));
+        assert_eq!(r.winners, r.ranking[..1]);
+        assert!(!r.players[0].left_early);
+        wins += u32::from(view.phase != Phase::Over && r.winners == [0]);
+    }
+    assert!(wins > 0, "no game was won and left");
+}

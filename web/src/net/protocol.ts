@@ -28,7 +28,7 @@ export interface GameView {
   die: number | null; // 1..6
   legal: Move[];
   rolls_used: number;
-  ranking: Seat[];
+  ranking: Seat[]; // best first; before 'over' only those who have finished, and nobody in teams
   options: Options;
   winners: Seat[]; // filled in 'over'; both partners in teams
   frozen: Seat[]; // these miss their next turn
@@ -51,6 +51,7 @@ export type GameEvent =
   | { type: 'captured'; by: Seat; seat: Seat; token: number; cell: number }
   | { type: 'reached_home'; seat: Seat; token: number }
   | { type: 'bonus'; seat: Seat; reason: 'six' | 'capture' | 'home' | 'trapped' }
+  | { type: 'finished'; seat: Seat; place: number } // all tokens home; the others play on for the next places
   | { type: 'won'; seat: Seat; seats: Seat[] }; // seats = all winners
 
 export type RoomMode = 'online' | 'local' | 'daily'; // local = pass and play on one screen

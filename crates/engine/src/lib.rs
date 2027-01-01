@@ -138,7 +138,8 @@ pub struct GameView {
     pub legal: Vec<Move>,
     /// Rolls already used this turn, 0..=3.
     pub rolls_used: u8,
-    /// Best first. Filled only in `Over`. In teams the winners come first.
+    /// Best first. During the game only who has finished, and all seats in
+    /// `Over`. In teams it is empty until then, and the winners come first.
     pub ranking: Vec<Seat>,
     pub options: Options,
     /// Filled only in `Over`, in ranking order. Both partners in teams.
@@ -245,6 +246,12 @@ pub enum Event {
     Bonus {
         seat: Seat,
         reason: BonusReason,
+    },
+    /// `seat` has all tokens home and takes `place` (1 is the best), and the
+    /// others play on for the next places. Not sent when the game ends with it.
+    Finished {
+        seat: Seat,
+        place: u8,
     },
     /// `seat` is the first of the ranking. `seats` holds all winners.
     Won {
