@@ -195,8 +195,8 @@ const NOTICES: Partial<Record<Problem, string>> = {
   rate_limited: t('Easy! One thing at a time.'),
   not_your_turn: t('Too late, that turn has passed.'),
   wrong_phase: t('Too late, the game has moved on.'),
-  already_placed: t('Your flags are planted already.'),
-  bad_markers: t('Those cells do not work. Pick three others.'),
+  already_placed: t('Your trap is hidden already.'),
+  bad_trap: t('That cell does not work. Pick another one.'),
   illegal_move: t('That move is not possible.'),
   not_host: t('Only the host can do that.'),
 };

@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { useGame } from '../net/game';
 import { BackIcon } from './art/icons';
 import { Button, Choice, IconButton, NameField } from './controls';
-import { CLASSIC, optionsOn } from './logic/options';
+import { CLASSIC, optionsOn, PIECES } from './logic/options';
 import { botRange, changeDraft, createMessage, fitBots, SEATS, type Count, type Draft } from './logic/setup';
 import { OptionsRow } from './Options';
 import { go, type NewMode } from './router';
@@ -17,8 +17,8 @@ import { useOnline } from './useOnline';
 const TITLES: Record<NewMode, string> = { friends: t('Play with friends'), local: t('Pass and play'), bot: t('Play a bot') };
 const LEVELS = [
   { value: 'easy', label: t('Easy'), bot: t('Easy bot'), about: t('Relaxed and careless. Best for your first game.') },
-  { value: 'medium', label: t('Medium'), bot: t('Medium bot'), about: t('Moves well and keeps away from flags.') },
-  { value: 'hard', label: t('Hard'), bot: t('Hard bot'), about: t('Plans ahead and weighs up every flag.') },
+  { value: 'medium', label: t('Medium'), bot: t('Medium bot'), about: t('Moves well and plays with care.') },
+  { value: 'hard', label: t('Hard'), bot: t('Hard bot'), about: t('Plans ahead and looks for the safest way.') },
 ] as const;
 
 // Kept here so that a failed connection does not wipe the form.
@@ -35,7 +35,7 @@ export function Setup({ mode }: { mode: NewMode }) {
   const { players, bots, options } = draft;
   // The Hard bot thinks on the server, and it is no better than Medium at
   // anything but the classic game.
-  const hard = online && optionsOn(options).length === 0;
+  const hard = online && optionsOn(options).length === 0 && options.pieces === 2;
   const levels = LEVELS.filter((l) => hard || l.value !== 'hard');
   const levelInfo = levels.find((l) => l.value === draft.level) ?? levels.at(-1)!;
   const level = levelInfo.value;
@@ -71,6 +71,12 @@ export function Setup({ mode }: { mode: NewMode }) {
             value={players}
             options={([2, 3, 4] as const).map((n) => ({ value: n, label: String(n) }))}
             onChange={(n: Count) => change({ players: n })}
+          />
+          <Choice
+            legend={t('Pieces')}
+            value={options.pieces}
+            options={PIECES.map((n) => ({ value: n, label: String(n) }))}
+            onChange={(pieces) => change({ options: { ...options, pieces } })}
           />
           {maxBots > minBots && (
             <Choice

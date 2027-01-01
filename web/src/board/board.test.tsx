@@ -9,21 +9,19 @@ import { Board, Dice, sound } from './index';
 import { type Cue, type Shown, planBatch, shownOf } from './plan';
 import { runSteps } from './runner';
 
-const base = STATES.play;
-const withTokens = (v: GameView, tokens: Record<number, [number, number]>): GameView =>
+const base = STATES.play!;
+const withTokens = (v: GameView, tokens: Record<number, number[]>): GameView =>
   ({ ...v, seats: v.seats.map((s) => ({ ...s, tokens: tokens[s.seat] ?? s.tokens })) });
 
-// Seat 0 walks from 17 onto cell 20, where seat 1 has a real trap (marker 3).
+// Seat 0 walks from 17 onto cell 20, where seat 1 has hidden a trap.
 const TRAP: GameEvent[] = [
-  { type: 'rolled', seat: 0, dice: [3, 5] },
-  { type: 'moved', seat: 0, token: 0, die: 0, from: 17, to: 20 },
+  { type: 'rolled', seat: 0, die: 3 },
+  { type: 'moved', seat: 0, token: 0, from: 17, to: 20 },
   { type: 'trapped', seat: 0, token: 0, cell: 20, owner: 1, kind: 'home' },
-  { type: 'markers_removed', ids: [3, 4, 5] },
   { type: 'bonus', seat: 0, reason: 'trapped' },
 ];
 const trapFrom = withTokens(base, { 0: [17, -1] });
-const trapEnd = (): GameView =>
-  ({ ...withTokens(base, { 0: [-1, -1] }), markers: base.markers.filter((m) => m.owner !== 1) });
+const trapEnd = (): GameView => withTokens(base, { 0: [-1, -1] });
 
 let hidden = false;
 let reduced = false;
@@ -45,10 +43,9 @@ const run = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(
 const props = (over: Partial<BoardProps> = {}): BoardProps =>
   ({ view: trapFrom, batch: null, onBatchDone: vi.fn(), me: 0, names: NAMES, moving: null, placing: null, ...over });
 
-/** What is on the page: token transforms and the number of flags per cell. */
+/** What is on the page: where the tokens are. */
 const picture = (root: HTMLElement) => ({
   tokens: [...root.querySelectorAll<HTMLElement>('[data-token]')].map((e) => `${e.dataset.token} ${e.style.transform} ${e.style.opacity}`),
-  markers: [...root.querySelectorAll<SVGElement>('[data-markers]')].map((e) => `${e.getAttribute('transform')} ${e.dataset.markers}`).sort(),
 });
 const idlePicture = (view: GameView) => {
   const { container, unmount } = render(<Board {...props({ view })} />);
@@ -162,7 +159,7 @@ describe('a batch ends exactly once and shows the view', () => {
     const p = props({ batch: { seq: 9, events: TRAP, view: mid } });
     const { container, rerender } = render(<Board {...p} />);
     await run(900);
-    rerender(<Board {...p} batch={{ seq: 10, view: end, events: [{ type: 'moved', seat: 0, token: 0, die: 0, from: -1, to: 0 }] }} />);
+    rerender(<Board {...p} batch={{ seq: 10, view: end, events: [{ type: 'moved', seat: 0, token: 0, from: -1, to: 0 }] }} />);
     await run(9000);
     expect((p.onBatchDone as ReturnType<typeof vi.fn>).mock.calls).toEqual([[9], [10]]);
     expect(picture(container)).toEqual(idlePicture(end));
@@ -232,18 +229,16 @@ describe('plan', () => {
     expect(steps[steps.length - 1].shown.tokens).toEqual(shownOf(trapEnd()).tokens);
   });
 
-  it('plays one scene and one trip home for several markers on a cell', () => {
+  it('plays one scene and one trip home for two traps on a cell', () => {
     const at = { seat: 0, token: 0, cell: 31 };
     const events: GameEvent[] = [
-      { type: 'moved', seat: 0, token: 0, die: 0, from: 30, to: 31 },
-      { type: 'bluffed', ...at, owner: 3 },
+      { type: 'moved', seat: 0, token: 0, from: 30, to: 31 },
       { type: 'trapped', ...at, owner: 1, kind: 'home' },
       { type: 'trapped', ...at, owner: 2, kind: 'home' },
-      { type: 'markers_removed', ids: [3, 4, 5, 6, 7, 8, 9] },
     ];
     const steps = planBatch(events, shownOf(base), base);
-    expect(steps.map((s) => s.cue.kind)).toEqual(['hop', 'bluff', 'trap', 'trap', 'trap', 'vanish']);
-    const trap = steps[2].cue;
+    expect(steps.map((s) => s.cue.kind)).toEqual(['hop', 'trap', 'trap', 'trap']);
+    const trap = steps[1]!.cue;
     expect(trap.kind === 'trap' && trap.owners).toEqual([1, 2]);
   });
 
@@ -254,7 +249,7 @@ describe('plan', () => {
 
   it('covers slides, captures, home and win', () => {
     expect(kinds([
-      { type: 'moved', seat: 0, token: 0, die: 0, from: 14, to: 15 },
+      { type: 'moved', seat: 0, token: 0, from: 14, to: 15 },
       { type: 'slid', seat: 0, token: 0, kind: 'ladder', from: 15, to: 22 },
       { type: 'captured', by: 0, seat: 1, token: 0, cell: 22 },
       { type: 'reached_home', seat: 0, token: 1 },
@@ -266,45 +261,47 @@ describe('plan', () => {
 describe('input', () => {
   it('offers movable tokens as named buttons', () => {
     const onMove = vi.fn();
-    render(<Board {...props({ view: STATES.moving, moving: { die: 0, onMove } })} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Move token 1 from Fox side, step 10 to Frog side, step 10, up a ladder' }));
-    expect(onMove).toHaveBeenCalledWith({ token: 0, die: 0 });
+    render(<Board {...props({ view: STATES.moving, moving: { onMove } })} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Move token 1 from Fox side, step 10 to / }));
+    expect(onMove).toHaveBeenCalledWith({ token: 0 });
     expect(screen.getAllByRole('button')).toHaveLength(2);
   });
 
   it('gives a tap between two tokens to the nearest one', () => {
     const onMove = vi.fn();
-    const { container } = render(<Board {...props({ view: STATES.moving, moving: { die: 0, onMove } })} />);
+    const { container } = render(<Board {...props({ view: STATES.moving, moving: { onMove } })} />);
     const inner = container.querySelector<HTMLElement>('.tl-inner')!;
     inner.getBoundingClientRect = () => ({ left: 0, top: 0, width: 340, height: 340 }) as DOMRect;
     const px = 340 / 15;
     const [first, second] = screen.getAllByRole('button');
     // token 1 stands on (1.5, 8.5); hit the other button's element close to it
-    fireEvent.click(second, { detail: 1, clientX: 2.3 * px, clientY: 8.9 * px });
-    expect(onMove).toHaveBeenLastCalledWith({ token: 0, die: 0 });
-    fireEvent.click(first, { detail: 1, clientX: 7.5 * px, clientY: 7.5 * px });
+    fireEvent.click(second!, { detail: 1, clientX: 2.3 * px, clientY: 8.9 * px });
+    expect(onMove).toHaveBeenLastCalledWith({ token: 0 });
+    fireEvent.click(first!, { detail: 1, clientX: 7.5 * px, clientY: 7.5 * px });
     expect(onMove).toHaveBeenCalledTimes(1);
   });
 
-  it('names placeable cells and says which trap is real', () => {
+  it('keeps every token of four movable', () => {
+    const onMove = vi.fn();
+    const { container } = render(<Board {...props({ view: STATES.fourMoving, moving: { onMove } })} />);
+    expect(screen.getAllByRole('button')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-token]')).toHaveLength(16);
+  });
+
+  it('names placeable cells and marks only the chosen one', () => {
     const onTapCell = vi.fn();
-    render(<Board {...props({ view: STATES.placing, placing: { cells: [5, 20], real: 20, seat: 0, onTapCell } })} />);
+    const { container } = render(<Board {...props({ view: STATES.placing, placing: { cell: 20, seat: 0, onTapCell } })} />);
     expect(screen.getAllByRole('button')).toHaveLength(16);
-    expect(screen.getByRole('button', { name: 'Frog side, step 8, real trap' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'Fox side, step 6, fake trap' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Frog side, step 8, your trap' }).getAttribute('aria-pressed')).toBe('true');
+    expect(container.querySelectorAll('[data-trap-mark]')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Fox side, step 8' }));
     expect(onTapCell).toHaveBeenCalledWith(7);
   });
 
-  it('draws a real marker differently only for its owner', () => {
-    const one = (real: boolean | null) => {
-      const { container, unmount } = render(<Board {...props({ view: { ...base, markers: [{ id: 0, owner: 0, cell: 7, real, kind: null }] } })} />);
-      const html = container.querySelector('[data-markers]')!.outerHTML;
-      unmount();
-      return html;
-    };
-    expect(one(null)).toBe(one(false));
-    expect(one(true)).not.toBe(one(false));
+  it('draws no trap once the trap is hidden', () => {
+    const { container } = render(<Board {...props({ view: STATES.mixed })} />);
+    expect(container.querySelector('[data-trap-mark], [data-kind]')).toBeNull();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 });
 
@@ -332,50 +329,34 @@ describe('snakes and ladders on demand', () => {
     expect(b.lit()).toEqual([]);
   });
 
-  it('never takes a tap from a token, a marker or a placeable cell', async () => {
+  it('never takes a tap from a token or a placeable cell', async () => {
     const onTapCell = vi.fn();
-    const idle = board({ view: { ...base, seats: [{ seat: 0, placed: true, tokens: [11, -1] }, ...base.seats.slice(1)] } });
+    const idle = board({ view: withTokens(base, { 0: [11, -1] }) });
     await idle.tap(0.6, 7.4); // a token next to the snake
-    await idle.tap(3.5, 8.0); // a marker next to the snake
     expect(idle.lit()).toEqual([]);
     idle.unmount();
-    const b = board({ view: STATES.placing, placing: { cells: [], real: null, seat: 0, onTapCell } });
+    const b = board({ view: STATES.placing, placing: { cell: null, seat: 0, onTapCell } });
     expect(b.strength()).toBe('is-calm');
     await b.tap(3.5, 8.6);
     expect(onTapCell).toHaveBeenCalledWith(7);
     expect(b.lit()).toEqual([]);
   });
 
-  it('a die that leads to a slide picks out that slide only', async () => {
-    const moving = { die: 0, onMove: vi.fn() };
-    const b = board({ view: STATES.moving, moving });
-    expect(b.lit()).toEqual(['ladder-15']);
+  it('a move that leads to a slide picks out that slide', () => {
+    const b = board({ view: STATES.slide, moving: { onMove: vi.fn() } });
+    expect(b.lit()).toContain('ladder-2');
     expect(b.strength()).toBe('is-quiet');
-    await b.tap(4.1, 10.4); // near another slide: a move is on offer, so nothing changes
-    expect(b.lit()).toEqual(['ladder-15']);
-    b.rerender(<Board {...props({ view: STATES.moving, moving: { ...moving, die: 1 } })} />);
-    expect(b.lit()).toEqual([]);
-    expect(b.strength()).toBe('is-quiet'); // only the token, its path and its goal stand out
   });
 });
 
-describe('dice', () => {
-  const dice = { seat: 0, canRoll: false, onRoll: vi.fn(), onSelect: vi.fn(), selected: null };
-  it('names each state', () => {
-    const { rerender } = render(<Dice {...dice} dice={[5, 5]} usable={[true, false]} selected={0} />);
-    expect(screen.getByRole('button', { name: 'Die 1: 5, selected' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Die 2: 5, same as die 1' })).toBeTruthy();
-    rerender(<Dice {...dice} dice={[2, 5]} usable={[true, false]} />);
-    expect(screen.getByRole('button', { name: 'Die 2: 5, no move' })).toHaveProperty('disabled', true);
-    fireEvent.click(screen.getByRole('button', { name: 'Die 1: 2' }));
-    expect(dice.onSelect).toHaveBeenCalledWith(0);
-  });
-  it('rolls once per offer', () => {
-    render(<Dice {...dice} canRoll dice={null} usable={[false, false]} />);
-    const roll = screen.getByRole('button', { name: 'Roll' });
-    fireEvent.click(roll);
-    fireEvent.click(roll);
-    expect(dice.onRoll).toHaveBeenCalledTimes(1);
+describe('die', () => {
+  const die = { seat: 0, id: 1, onRoll: vi.fn() };
+  it('names each state, and a tap rolls only when it may', () => {
+    const { rerender } = render(<Dice {...die} die={null} canRoll />);
+    fireEvent.click(screen.getByRole('button', { name: 'Die, not rolled' }));
+    expect(die.onRoll).toHaveBeenCalledTimes(1);
+    rerender(<Dice {...die} die={5} canRoll={false} />);
+    expect(screen.getByRole('button', { name: 'Die: 5' })).toHaveProperty('disabled', true);
   });
 });
 
@@ -394,7 +375,7 @@ describe('sound', () => {
 
 describe('trap types, teams and blitz', () => {
   const at = { seat: 0, token: 0, cell: 20 };
-  const walk: GameEvent = { type: 'moved', seat: 0, token: 0, die: 0, from: 17, to: 20 };
+  const walk: GameEvent = { type: 'moved', seat: 0, token: 0, from: 17, to: 20 };
   const plan = (events: GameEvent[], view: GameView) => planBatch(events, shownOf(trapFrom), view);
 
   it('no trap takes longer than the classic one', () => {
@@ -408,12 +389,12 @@ describe('trap types, teams and blitz', () => {
 
   it('a frozen token stays, and the sign lasts until the turn is skipped', () => {
     const steps = plan([
-      walk, { type: 'trapped', ...at, owner: 1, kind: 'freeze' }, { type: 'markers_removed', ids: [3, 4, 5] },
+      walk, { type: 'trapped', ...at, owner: 1, kind: 'freeze' },
       { type: 'turn', seat: 1 }, { type: 'skipped', seat: 0 }, { type: 'turn', seat: 1 }, { type: 'no_move', seat: 1 },
     ], base);
-    const [fly, vanish, skip] = [steps.find((s) => s.cue.kind === 'trap' && s.cue.phase === 'fly')!, steps.find((s) => s.cue.kind === 'vanish')!, steps.find((s) => s.cue.kind === 'skip')!];
+    const [fly, skip] = [steps.find((s) => s.cue.kind === 'trap' && s.cue.phase === 'fly')!, steps.find((s) => s.cue.kind === 'skip')!];
     expect(fly.shown.tokens[0][0]).toBe(20);
-    expect([fly, vanish, skip].map((s) => s.shown.frozen)).toEqual([[0], [0], []]);
+    expect([fly, skip].map((s) => s.shown.frozen)).toEqual([[0], []]);
     expect(steps[steps.length - 1].shown.turn).toBe(1);
   });
 
@@ -442,27 +423,6 @@ describe('trap types, teams and blitz', () => {
     });
   }
 
-  it('puts the trap icon on the real flag only, and only where it is known', () => {
-    const icons = (view: GameView) => {
-      const { container, unmount } = render(<Board {...props({ view })} />);
-      const found = [...container.querySelectorAll<SVGElement>('[data-kind]')].map((e) => e.dataset.kind);
-      unmount();
-      return found;
-    };
-    expect(icons(base)).toEqual([]); // classic keeps its teeth
-    expect(icons(STATES.mixed)).toEqual(['freeze']);
-    expect(icons(STATES.teams).sort()).toEqual(['steal', 'swap']);
-    const unknown = STATES.mixed.markers.map((m) => ({ ...m, real: null, kind: null }));
-    expect(icons({ ...STATES.mixed, markers: unknown })).toEqual([]);
-  });
-
-  it('shows the chosen trap and the flags of the partner while hiding', () => {
-    const placing = { cells: [5, 20], real: 20, seat: 0, trap: 'freeze' as const, onTapCell: vi.fn() };
-    const { container } = render(<Board {...props({ view: STATES.teamsPlacing, placing })} />);
-    expect([...container.querySelectorAll<SVGElement>('[data-kind]')].map((e) => e.dataset.kind).sort()).toEqual(['freeze', 'steal']);
-    expect(container.querySelectorAll('[data-markers]')).toHaveLength(5);
-  });
-
   it('gives partners the same badge, and nobody one without teams', () => {
     const teams = (view: GameView) => {
       const { container, unmount } = render(<Board {...props({ view })} />);
@@ -475,8 +435,8 @@ describe('trap types, teams and blitz', () => {
   });
 
   it('draws a daily board with one player', () => {
-    const { container } = render(<Board {...props({ view: STATES.daily3 })} />);
+    const { container } = render(<Board {...props({ view: STATES.daily3! })} />);
     expect(container.querySelectorAll('[data-token]')).toHaveLength(2);
-    expect(container.querySelectorAll('[data-markers]')).toHaveLength(6);
+    expect(container.querySelectorAll('[data-trap-mark]')).toHaveLength(0);
   });
 });

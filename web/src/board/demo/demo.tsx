@@ -1,5 +1,5 @@
 // Development page for the board: npx vite --port 5191, then /src/board/demo/demo.html
-// ?state=play|moving|placing|full|empty  &me=0..3  &play=<event button>  &cell=<trap cell>  &theme=dark
+// ?state=play|moving|placing|full|four|fourMoving|yards|fourPlacing  &me=0..3  &play=<event button>  &cell=<trap cell>  &theme=dark
 import '@fontsource-variable/fredoka';
 import '@fontsource-variable/figtree';
 import { StrictMode, useState } from 'react';
@@ -17,80 +17,69 @@ const TRAP_CELL = Number(q.get('cell') ?? 20);
 
 const BATCHES: Record<string, (v: GameView) => { events: GameEvent[]; view: GameView }> = {
   move: (v) => ({
-    events: [{ type: 'moved', seat: 0, token: 0, die: 0, from: 16, to: 21 }],
+    events: [{ type: 'moved', seat: 0, token: 0, from: 16, to: 21 }],
     view: withToken(v, 0, 0, 21),
   }),
   ladder: (v) => ({
     events: [
-      { type: 'moved', seat: 0, token: 0, die: 0, from: 11, to: 15 },
+      { type: 'moved', seat: 0, token: 0, from: 11, to: 15 },
       { type: 'slid', seat: 0, token: 0, kind: 'ladder', from: 15, to: 22 },
     ],
     view: withToken(v, 0, 0, 22),
   }),
   snake: (v) => ({
     events: [
-      { type: 'moved', seat: 0, token: 0, die: 0, from: 9, to: 12 },
+      { type: 'moved', seat: 0, token: 0, from: 9, to: 12 },
       { type: 'slid', seat: 0, token: 0, kind: 'snake', from: 12, to: 5 },
     ],
     view: withToken(v, 0, 0, 5),
   }),
-  bluff: (v) => ({
-    events: [
-      { type: 'moved', seat: 0, token: 0, die: 0, from: 29, to: 33 },
-      { type: 'bluffed', seat: 0, token: 0, cell: 33, owner: 3 },
-      { type: 'markers_removed', ids: [10] },
-    ],
-    view: { ...withToken(v, 0, 0, 33), markers: v.markers.filter((m) => m.id !== 10) },
-  }),
   trap: (v) => ({
     events: [
-      { type: 'moved', seat: 0, token: 0, die: 0, from: Math.max(0, TRAP_CELL - 3), to: TRAP_CELL },
+      { type: 'moved', seat: 0, token: 0, from: Math.max(0, TRAP_CELL - 3), to: TRAP_CELL },
       { type: 'trapped', seat: 0, token: 0, cell: TRAP_CELL, owner: 1, kind: KIND },
-      { type: 'markers_removed', ids: [3, 4, 5] },
       { type: 'bonus', seat: 0, reason: 'trapped' },
     ],
-    view: { ...withToken(v, 0, 0, -1), markers: v.markers.filter((m) => m.owner !== 1) },
+    view: { ...withToken(v, 0, 0, -1) },
   }),
   freeze: (v) => ({
-    events: [{ type: 'moved', seat: 0, token: 0, die: 0, from: 17, to: 20 }, { type: 'trapped', seat: 0, token: 0, cell: 20, owner: 1, kind: 'freeze' }, { type: 'markers_removed', ids: [3, 4, 5] }],
-    view: { ...withToken(v, 0, 0, 20), frozen: [0], markers: v.markers.filter((m) => m.owner !== 1) },
+    events: [{ type: 'moved', seat: 0, token: 0, from: 17, to: 20 }, { type: 'trapped', seat: 0, token: 0, cell: 20, owner: 1, kind: 'freeze' }],
+    view: { ...withToken(v, 0, 0, 20), frozen: [0]},
   }),
   swap: (v) => ({
     events: [
-      { type: 'moved', seat: 0, token: 0, die: 0, from: 17, to: 20 }, { type: 'trapped', seat: 0, token: 0, cell: 20, owner: 1, kind: 'swap' }, { type: 'markers_removed', ids: [3, 4, 5] },
+      { type: 'moved', seat: 0, token: 0, from: 17, to: 20 }, { type: 'trapped', seat: 0, token: 0, cell: 20, owner: 1, kind: 'swap' },
       { type: 'swapped', seat: 0, token: 0, from: 20, to: 18, owner: 1, owner_token: 1, owner_from: 5, owner_to: 7 },
     ],
-    view: { ...withToken(withToken(v, 0, 0, 18), 1, 1, 7), markers: v.markers.filter((m) => m.owner !== 1) },
+    view: { ...withToken(withToken(v, 0, 0, 18), 1, 1, 7) },
   }),
   steal: (v) => ({
     events: [
-      { type: 'moved', seat: 0, token: 0, die: 0, from: 17, to: 20 }, { type: 'trapped', seat: 0, token: 0, cell: 20, owner: 1, kind: 'steal' }, { type: 'markers_removed', ids: [3, 4, 5] },
+      { type: 'moved', seat: 0, token: 0, from: 17, to: 20 }, { type: 'trapped', seat: 0, token: 0, cell: 20, owner: 1, kind: 'steal' },
       { type: 'stolen', seat: 0, by: 1 }, { type: 'turn', seat: 1 },
     ],
-    view: { ...withToken(v, 0, 0, 20), turn: 1, markers: v.markers.filter((m) => m.owner !== 1) },
+    view: { ...withToken(v, 0, 0, 20), turn: 1},
   }),
   skip: (v) => ({ events: [{ type: 'skipped', seat: 3 }], view: { ...v, frozen: [] } }),
   time: (v) => ({ events: [{ type: 'time_up' }], view: v }),
   double: (v) => ({
     events: [
-      { type: 'moved', seat: 0, token: 0, die: 0, from: 28, to: 31 },
-      { type: 'bluffed', seat: 0, token: 0, cell: 31, owner: 3 },
+      { type: 'moved', seat: 0, token: 0, from: 28, to: 31 },
       { type: 'trapped', seat: 0, token: 0, cell: 31, owner: 1, kind: KIND },
       { type: 'trapped', seat: 0, token: 0, cell: 31, owner: 2, kind: KIND },
-      { type: 'markers_removed', ids: [3, 4, 5, 6, 7, 8, 9] },
     ],
-    view: { ...withToken(v, 0, 0, -1), markers: v.markers.filter((m) => m.id < 3 || m.id > 9) },
+    view: { ...withToken(v, 0, 0, -1) },
   }),
   capture: (v) => ({
     events: [
-      { type: 'moved', seat: 0, token: 0, die: 0, from: 36, to: 42 },
+      { type: 'moved', seat: 0, token: 0, from: 36, to: 42 },
       { type: 'captured', by: 0, seat: 3, token: 0, cell: 42 },
     ],
     view: withToken(withToken(v, 0, 0, 42), 3, 0, -1),
   }),
   home: (v) => ({
     events: [
-      { type: 'moved', seat: 0, token: 0, die: 0, from: 53, to: 56 },
+      { type: 'moved', seat: 0, token: 0, from: 53, to: 56 },
       { type: 'reached_home', seat: 0, token: 0 },
     ],
     view: withToken(v, 0, 0, 56),
@@ -102,7 +91,7 @@ function withToken(v: GameView, seat: number, token: number, progress: number): 
   return {
     ...v,
     seats: v.seats.map((s) => (s.seat === seat
-      ? { ...s, tokens: s.tokens.map((t, i) => (i === token ? progress : t)) as [number, number] } : s)),
+      ? { ...s, tokens: s.tokens.map((t, i) => (i === token ? progress : t)) } : s)),
   };
 }
 
@@ -110,15 +99,14 @@ function Demo() {
   const state = q.get('state') ?? 'play';
   const [view, setView] = useState<GameView>(STATES[state] ?? STATES.play);
   const [batch, setBatch] = useState<EventBatch | null>(null);
-  const [die, setDie] = useState<number | null>(state.endsWith('oving') ? Number(q.get('die') ?? 0) : null);
-  const [cells, setCells] = useState<number[]>(state.endsWith('lacing') ? [5, 20, 31] : []);
+  const [cell, setCell] = useState<number | null>(state.endsWith('lacing') ? 20 : null);
   const [log, setLog] = useState('');
   const [seq, setSeq] = useState(1);
-  const [dice, setDice] = useState<[number, number] | null>(view.dice);
+  const [die, setDie] = useState<number | null>(view.die);
   const me = q.has('me') ? Number(q.get('me')) : 0;
   const play = (name: string) => {
     sound.unlock();
-    setBatch({ seq, ...BATCHES[name](view) });
+    setBatch({ seq, ...BATCHES[name]!(view) });
     setSeq(seq + 1);
   };
   return (
@@ -127,18 +115,17 @@ function Demo() {
         <Board
           view={view} batch={batch} me={me} names={NAMES}
           onBatchDone={(s) => { setLog(`done ${s}`); if (batch) setView(batch.view); setBatch(null); }}
-          moving={state.endsWith('oving') ? { die, onMove: (m) => setLog(`move ${m.token} ${m.die}`) } : null}
+          moving={view.phase === 'moving' ? { onMove: (m) => setLog(`move ${m.token}`) } : null}
           placing={state.endsWith('lacing') ? {
-            cells, real: cells[1] ?? null, seat: me, trap: view.options.traps === 'mixed' ? KIND : undefined,
-            onTapCell: (c) => { setLog(`cell ${c}`); setCells(cells.includes(c) ? cells.filter((x) => x !== c) : [...cells, c].slice(-3)); },
+            cell, seat: me, trap: view.options.traps === 'mixed' ? KIND : undefined,
+            onTapCell: (c) => { setLog(`cell ${c}`); setCell(c); },
           } : null}
         />
       </div>
       <section>
         <Dice
-          dice={dice} seat={me} canRoll={dice === null || !state.endsWith('oving')} selected={die}
-          usable={dice ? [true, dice[0] !== dice[1] && q.get('off') === null] : [false, false]} onSelect={setDie}
-          onRoll={() => { sound.unlock(); setDie(null); setDice(null); setTimeout(() => setDice([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]), 250); }}
+          die={die} id={seq} seat={me} canRoll={die === null}
+          onRoll={() => { sound.unlock(); setSeq(seq + 1); setDie(1 + Math.floor(Math.random() * 6)); }}
         />
         <p id="buttons">{Object.keys(BATCHES).map((k) => <button key={k} id={`b-${k}`} onClick={() => play(k)}>{k}</button>)}
           <button onClick={() => sound.setEnabled(!sound.isEnabled())}>sound</button> <output>{log}</output></p>

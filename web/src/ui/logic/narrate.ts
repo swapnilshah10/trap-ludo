@@ -15,34 +15,27 @@ function sentence(e: GameEvent, cast: Cast, view: GameView): [number, string] | 
   const called = (seat: Seat) => cast.names[seat] ?? t('Someone');
   const name = 'seat' in e ? called(e.seat) : '';
   switch (e.type) {
-    case 'rolled': {
-      const [a, b] = e.dice;
-      return [1, you(e.seat) ? t('You rolled {a} and {b}.', { a, b }) : t('{name} rolled {a} and {b}.', { name, a, b })];
-    }
+    case 'rolled':
+      return [1, you(e.seat) ? t('You rolled {a}.', { a: e.die }) : t('{name} rolled {a}.', { name, a: e.die })];
     case 'moved': {
       if (e.from < 0) return [2, you(e.seat) ? t('Out of the yard.') : t('{name} left the yard.', { name })];
       const n = e.to - e.from;
       if (you(e.seat)) return [2, n === 1 ? t('You moved 1 cell.') : t('You moved {n} cells.', { n })];
       return [2, n === 1 ? t('{name} moved 1 cell.', { name }) : t('{name} moved {n} cells.', { name, n })];
     }
-    case 'placed': return [2, you(e.seat) ? t('You planted three flags.') : t('{name} planted three flags.', { name })];
+    case 'placed': return [2, you(e.seat) ? t('You hid your trap.') : t('{name} hid a trap.', { name })];
     case 'placement_done': return [3, t('All traps are set. Mind your step.')];
     case 'no_move': {
       if (!you(e.seat)) return [3, t('{name} had no move.', { name })];
       const tokens = view.seats.find((s) => s.seat === e.seat)?.tokens ?? [];
       return [3, tokens.some((x) => x === -1) && tokens.every((x) => x === -1 || x === 56)
         ? t('No move. You need a 1 or a 6 to leave the yard.')
-        : t('No move. Neither die fits, so the turn passes.')];
+        : t('No move. The turn passes.')];
     }
     case 'slid': {
       const n = Math.abs(e.to - e.from);
       if (e.kind === 'snake') return [3, you(e.seat) ? t('Snake! Back {n} cells.', { n }) : t('Snake! {name} slides back {n} cells.', { name, n })];
       return [3, you(e.seat) ? t('Ladder! Up {n} cells.', { n }) : t('Ladder! {name} climbs {n} cells.', { name, n })];
-    }
-    case 'bluffed': {
-      const owner = called(e.owner);
-      if (you(e.seat)) return [4, t('{owner}’s flag was a fake. You are safe.', { owner })];
-      return [4, you(e.owner) ? t('{name} found your fake. That flag is gone.', { name }) : t('{name} found {owner}’s fake.', { name, owner })];
     }
     case 'reached_home': return [4, you(e.seat) ? t('Your token is home!') : t('{name} brought a token home.', { name })];
     case 'captured': {
@@ -58,7 +51,6 @@ function sentence(e: GameEvent, cast: Cast, view: GameView): [number, string] | 
     case 'won': return [6, winText(e.seats, cast)];
     case 'bonus': return [0, you(e.seat) ? t('Roll again.') : t('{name} rolls again.', { name })];
     case 'turn': return [0, you(e.seat) ? t('Your turn.') : t('{name}’s turn.', { name })];
-    case 'markers_removed': return null;
   }
 }
 
@@ -117,7 +109,7 @@ export function narrate(events: GameEvent[], view: GameView, cast: Cast): Story 
   const main = lines.reduce<(typeof lines)[number] | null>((best, l) => (l.weight > (best?.weight ?? 0) ? l : best), null);
   const bonus = lines.find((l) => l.e.type === 'bonus');
   // With only one player in the story there is no doubt about who rolls again.
-  const twoPeople = main?.e.type === 'trapped' || main?.e.type === 'captured' || main?.e.type === 'bluffed';
+  const twoPeople = main?.e.type === 'trapped' || main?.e.type === 'captured';
   const again = bonus && !twoPeople && 'seat' in bonus.e && bonus.e.seat !== cast.you ? t('One more roll.') : bonus?.text;
   return {
     headline: [main?.text, again].filter(Boolean).join(' '),

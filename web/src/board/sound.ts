@@ -2,7 +2,7 @@
 // inside a user gesture. The on/off choice is kept in localStorage.
 const KEY = 'trap-ludo.sound';
 
-type Name = 'tap' | 'roll' | 'step' | 'snake' | 'ladder' | 'bluff' | 'snap' | 'laugh' | 'capture' | 'home' | 'plant' | 'win'
+type Name = 'tap' | 'roll' | 'step' | 'snake' | 'ladder' | 'snap' | 'laugh' | 'capture' | 'home' | 'plant' | 'win'
   | 'ice' | 'swap' | 'pass' | 'steal' | 'loot' | 'skip' | 'time';
 
 // The same effect is not started again within this time (ms).
@@ -69,7 +69,6 @@ const EFFECTS: Record<Name, (c: AudioContext, d: AudioNode) => void> = {
   step: (c, d) => { tone(c, d, { f: 640, to: 420, len: 0.055, vol: 0.2 }); hiss(c, d, 0, 0.025, 2400, 0.2); },
   snake: (c, d) => { tone(c, d, { f: 720, to: 130, len: 0.72, type: 'sawtooth', vol: 0.1 }); hiss(c, d, 0, 0.7, 5200, 0.22, 1800); },
   ladder: (c, d) => [392, 440, 523, 587, 659, 784].forEach((f, i) => tone(c, d, { f, at: i * 0.1, len: 0.14, vol: 0.2 })),
-  bluff: (c, d) => { hiss(c, d, 0, 0.16, 900, 0.3); tone(c, d, { f: 330, to: 620, at: 0.12, len: 0.16, vol: 0.18 }); tone(c, d, { f: 620, to: 300, at: 0.3, len: 0.3, vol: 0.16 }); },
   snap: (c, d) => { hiss(c, d, 0.1, 0.12, 1500, 0.9); tone(c, d, { f: 190, to: 48, at: 0.1, len: 0.3, type: 'square', vol: 0.32 }); hiss(c, d, 0.13, 0.05, 4200, 0.5); },
   laugh: (c, d) => [0, 0.13, 0.26, 0.39, 0.52].forEach((at, i) => {
     tone(c, d, { f: 420 - i * 28, to: 250 - i * 14, at, len: 0.11, type: 'sawtooth', vol: 0.15 });

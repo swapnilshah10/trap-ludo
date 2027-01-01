@@ -432,7 +432,7 @@ svg { display: block; }
 .hint.bonus { color: var(--link); }
 .tip { display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%; max-width: 420px; min-height: 48px; padding-left: 12px; border-radius: var(--radius); background: var(--surface); font-size: 16px; font-weight: 550; line-height: 1.25; text-align: left; }
 .dock-row { display: flex; align-items: center; justify-content: center; gap: 11px; width: 100%; max-width: 420px; margin-top: 4px; }
-.dock .tl-dice { flex: 0 1 300px; justify-content: center; }
+.dock .tl-dice { flex: none; justify-content: center; }
 .dock.placing .btn { flex: 1 1 auto; padding-inline: 8px; white-space: nowrap; }
 
 .dock.placing:has(.kinds) { gap: 2px; }
@@ -640,7 +640,6 @@ svg { display: block; }
   .players.teams li:nth-child(3) { margin-top: 10px; }
   .dock { align-self: center; padding: 0; }
   .dock-row { flex-wrap: wrap; }
-  .dock .tl-dice { flex: 0 1 auto; flex-wrap: wrap; }
   .dock .reactions { order: 1; }
   .sticker-sheet { left: 50%; transform: translateX(-50%); grid-template-columns: repeat(3, 58px); }
   .dock.placing .btn { flex: 1 1 100%; }
@@ -741,3 +740,4 @@ svg { display: block; }
   .table .chat { width: calc(((100vw - min(100dvh - 60px, 100vw - 560px * var(--big))) / 2 - 68px) / var(--big)); height: calc(100dvh / var(--big) - 142px - var(--seats) * 58px); }
   .page:has(.chat) { padding-right: calc(370px * var(--big)); }
 }
+.pieces-note { font-size: 16px; text-align: center; }

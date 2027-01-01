@@ -18,9 +18,8 @@ const PIPS: Record<number, [number, number][]> = {
   6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
 };
 const TUMBLE_MS = 480;
-const WAIT_MS = 1500; // longest shake while the server has not answered
 
-/** A chunky white die. The picked one takes the player's colour. A one is the player's head. */
+/** A chunky white die. In play it takes the player's colour. A one is the player's head. */
 function Face({ pips, seat, on }: { pips: number; seat: Seat; on: boolean }) {
   const mark = on ? glyphFill(seat) : seat === 2 ? 'var(--ink)' : seatDeep(seat);
   return (
@@ -35,74 +34,38 @@ function Face({ pips, seat, on }: { pips: number; seat: Seat; on: boolean }) {
   );
 }
 
-const randomPair = (): [number, number] => [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
+const randomPips = () => 1 + Math.floor(Math.random() * 6);
 
-export const Dice: FC<DiceProps> = ({ dice, seat, canRoll, onRoll, usable, selected, onSelect }) => {
-  const [flicker, setFlicker] = useState<[number, number] | null>(null);
-  const [waiting, setWaiting] = useState(false);
-  const last = useRef<[number, number]>([1, 6]);
-  const key = dice ? dice.join() : '';
+export const Dice: FC<DiceProps> = ({ die, id, seat, canRoll, onRoll }) => {
+  const [flicker, setFlicker] = useState<number | null>(null);
+  const last = useRef(die ?? 6);
+  const key = die === null ? '' : `${id}:${die}`;
   const before = useRef(key);
 
-  // Fresh dice tumble before they settle. Dice already there on mount do not.
+  // A fresh roll tumbles before it settles. A die already there on mount does not.
   useEffect(() => {
     const fresh = key !== '' && key !== before.current;
     before.current = key;
-    if (key !== '') {
-      last.current = key.split(',').map(Number) as [number, number];
-      setWaiting(false);
-    }
+    if (die !== null) last.current = die;
     if (!fresh || prefersReducedMotion()) return;
-    setFlicker(randomPair());
-    const spin = setInterval(() => setFlicker(randomPair()), 75);
+    setFlicker(randomPips());
+    const spin = setInterval(() => setFlicker(randomPips()), 75);
     const stop = setTimeout(() => { clearInterval(spin); setFlicker(null); }, TUMBLE_MS);
     return () => { clearInterval(spin); clearTimeout(stop); setFlicker(null); };
   }, [key]);
 
-  // Shake at once after a tap on Roll, until the dice arrive.
-  useEffect(() => {
-    if (!waiting) return;
-    const stop = setTimeout(() => setWaiting(false), WAIT_MS);
-    return () => clearTimeout(stop);
-  }, [waiting]);
-  useEffect(() => { if (!canRoll) return; setWaiting(false); }, [canRoll]);
-
-  const faces = flicker ?? dice ?? last.current;
-  const twin = dice !== null && dice[0] === dice[1] && usable[0] && !usable[1];
-  const motion = flicker ? ' is-tumbling' : waiting ? ' is-shaking' : '';
+  const face = flicker ?? die ?? last.current;
+  const state = die !== null ? 'is-rolled' : canRoll ? 'is-ready' : 'is-resting';
 
   return (
-    <div className="tl-dice" role="group" aria-label={t('Dice')}>
-      {[0, 1].map((i) => {
-        const isTwin = twin && i === 1;
-        const off = dice !== null && !usable[i] && !isTwin;
-        const discarded = dice !== null && !isTwin && !off && selected !== null && selected !== i;
-        const state = dice === null ? 'is-resting' : isTwin ? 'is-twin' : off ? 'is-off'
-          : selected === i ? 'is-selected' : discarded ? 'is-discarded' : 'is-ready';
-        const values = { die: i + 1, pips: dice?.[i] ?? 0 };
-        const label = dice === null ? t('Die {die}, not rolled', values)
-          : isTwin ? t('Die {die}: {pips}, same as die 1', values)
-            : off ? t('Die {die}: {pips}, no move', values)
-              : selected === i ? t('Die {die}: {pips}, selected', values)
-                : discarded ? t('Die {die}: {pips}, will be discarded', values)
-                  : t('Die {die}: {pips}', values);
-        return (
-          <button
-            key={i} type="button" className={`tl-die ${state}${motion}`} aria-label={label}
-            aria-pressed={selected === i} disabled={dice === null || !usable[i]}
-            onClick={() => { playSound('tap'); onSelect(i); }}
-          >
-            <span className="tl-die-body"><Face pips={faces[i]} seat={seat} on={dice !== null && selected === i} /></span>
-            {off && !flicker && <span className="tl-die-tag">{t('No move')}</span>}
-            {isTwin && !flicker && <span className="tl-die-tag">{t('Same')}</span>}
-          </button>
-        );
-      })}
+    <div className="tl-dice" role="group" aria-label={t('Die')}>
       <button
-        type="button" className="tl-roll" disabled={!canRoll || waiting}
-        onClick={() => { playSound('roll'); setWaiting(true); onRoll(); }}
+        type="button" className={`tl-die ${state}${flicker !== null ? ' is-tumbling' : ''}`}
+        aria-label={die === null ? t('Die, not rolled') : t('Die: {pips}', { pips: die })}
+        disabled={!canRoll}
+        onClick={() => { playSound('tap'); onRoll(); }}
       >
-        <span>{t('Roll')}</span>
+        <span className="tl-die-body"><Face pips={face} seat={seat} on={die !== null || canRoll} /></span>
       </button>
     </div>
   );

@@ -146,12 +146,12 @@ const DieArt = ({ x, y, turn, pips }: { x: number; y: number; turn: number; pips
   </g>
 );
 
-/** The owner as a burglar in the light of a torch, with both dice. */
+/** The owner as a burglar in the light of a torch, with the die. */
 const StealTrap = ({ owner }: { owner: Seat }) => (
   <>
     <svg viewBox={box} className="tl-pit"><circle r="50" fill={TINT[owner]} /></svg>
     <Head x={-2} y={-3} size={76} className="tl-thief"><EmblemArt seat={owner} mood="laugh" /><Mask seat={owner} /></Head>
-    <svg viewBox={box} className="tl-grab"><DieArt x={-33} y={34} turn={-16} pips={5} /><DieArt x={33} y={30} turn={14} pips={3} /></svg>
+    <svg viewBox={box} className="tl-grab"><DieArt x={33} y={30} turn={14} pips={5} /></svg>
     <Shouts text={t('Mine!')} places={[0, 1]} />
   </>
 );
@@ -191,14 +191,13 @@ export function FrozenSign({ seat, me, name }: { seat: Seat; me: Seat | null; na
   );
 }
 
-/** Both dice fly from the card of the victim to the card of the thief. */
+/** The die flies from the card of the victim to the card of the thief. */
 function Loot({ from, to }: { from: Pt; to: Pt }) {
   const cqi = 100 / (GRID * 1.056);
   const away = { '--dx': `${((from.x - to.x) * cqi).toFixed(1)}cqi`, '--dy': `${((from.y - to.y) * cqi).toFixed(1)}cqi` } as CSSProperties;
   return (
     <div className="tl-fx tl-loot" style={{ left: pct(to.x), top: pct(to.y), width: pct(3.2), height: pct(3.2) }}>
-      <svg viewBox="-30 -30 60 60" className="tl-loot-die" style={away}><DieArt x={-14} y={2} turn={-14} pips={5} /></svg>
-      <svg viewBox="-30 -30 60 60" className="tl-loot-die is-late" style={away}><DieArt x={14} y={-2} turn={12} pips={3} /></svg>
+      <svg viewBox="-30 -30 60 60" className="tl-loot-die" style={away}><DieArt x={0} y={0} turn={-14} pips={5} /></svg>
     </div>
   );
 }
@@ -214,11 +213,6 @@ export function Scene({ cue, me }: { cue: Cue | null; me: Seat | null }) {
   switch (cue.kind) {
     case 'trap':
       return <TrapScene cue={cue} me={me} />;
-    case 'bluff': {
-      if (cue.quick) return null;
-      const p = cellPoint(cue.cell, me);
-      return <Say at={{ x: p.x, y: p.y + (p.y > 2.4 ? -1.85 : 1.85) }}>{t('Phew!')}</Say>;
-    }
     case 'skip': {
       const p = platePoint(cue.seat, me);
       return <Say at={{ x: p.x, y: p.y + 0.3 }}>{t('Brrr!')}</Say>;

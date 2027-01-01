@@ -10,17 +10,17 @@ import { CLASSIC, optionList, TRAP_KINDS } from './logic/options';
 import { go } from './router';
 
 const STEPS: { art: keyof typeof GUIDE_ART; title: string; text: string }[] = [
-  { art: 'goal', title: t('The goal'), text: t('Take both your tokens around the board and home before anyone else does.') },
-  { art: 'setup', title: t('The start'), text: t('2 to 4 players have two tokens each. One stands on your start cell. The other waits in your yard.') },
-  { art: 'hide', title: t('Hide your trap'), text: t('Everyone secretly plants three flags on cells with a plus. One hides a real trap. Two are fakes. Then all flags are shown, but only you know which of yours is real.') },
-  { art: 'turn', title: t('Your turn'), text: t('Roll two dice. Pick one die, then a token to move by that number. The other die is thrown away. If nothing can move, the turn passes.') },
+  { art: 'goal', title: t('The goal'), text: t('Take all your tokens around the board and home before anyone else does.') },
+  { art: 'setup', title: t('The start'), text: t('2 to 4 players have 1 to 4 tokens each, usually 2. One stands on your start cell. The others wait in your yard.') },
+  { art: 'hide', title: t('Hide your trap'), text: t('Everyone secretly hides one trap on a cell with a plus. After that nobody can see it, not even you. It shows only when somebody steps on it.') },
+  { art: 'turn', title: t('Your turn'), text: t('The die rolls by itself. Then move one token by that number. If there is no choice, it moves by itself. If nothing can move, the turn passes.') },
   { art: 'yard', title: t('Leaving the yard'), text: t('A 1 or a 6 takes a token from the yard to your start cell. The token does not move further on that die.') },
   { art: 'slides', title: t('Snakes and ladders'), text: t('Stop on a snake’s head and you slide to its tail. Stop at the foot of a ladder and you climb to the top. Passing over them does nothing.') },
-  { art: 'trap', title: t('Traps and bluffs'), text: t('Stop on a rival’s flag to find out. A real trap sends your token to the yard, and its owner loses their other flags too. A fake does nothing, and the flag is gone. Your own flags never hurt you.') },
+  { art: 'trap', title: t('Traps'), text: t('Stop on a rival’s hidden trap and your token goes back to the yard. The trap is then used up. Your own trap never hurts you.') },
   { art: 'knock', title: t('Knock-outs and safe cells'), text: t('Stop on a rival’s token and it goes back to its yard. Tokens on start cells and stars are safe from this.') },
   { art: 'bonus', title: t('Bonus rolls'), text: t('Roll again after you move with a 6, knock a token out, bring one home, or fall into a trap. You get one bonus at a time, and at most three rolls in a turn.') },
   { art: 'exact', title: t('The way home'), text: t('The last coloured cells are yours alone. You need the exact number to get home. A die that is too big does not count for that token.') },
-  { art: 'win', title: t('Winning'), text: t('When a player has both tokens home, that player wins and the game ends. The others are ranked by how far their tokens got.') },
+  { art: 'win', title: t('Winning'), text: t('When a player has all tokens home, that player wins and the game ends. The others are ranked by how far their tokens got.') },
 ];
 
 const Guide = () => {
@@ -28,7 +28,7 @@ const Guide = () => {
   return (
     <>
       <p className="summary">
-        {t('Roll two dice, use one. Get both tokens home first. You can see every snake, but not which flags hide a trap.')}
+        {t('Get your tokens home first. You can see every snake, but not a single trap.')}
       </p>
       <ol className="guide">
         {STEPS.map((s, i) => (

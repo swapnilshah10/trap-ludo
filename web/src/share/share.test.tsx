@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Card } from './draw';
-import { ending, type Ending, ENDINGS, fake, trap } from './demo/games';
+import { ending, type Ending, ENDINGS, trap } from './demo/games';
 import { gameOf, momentsOf } from './moment';
 import { fit, squeeze, wrap } from './text';
 import { dailyWords, letters, tidyName, wordsFor } from './words';
@@ -22,7 +22,7 @@ const words = (e: Ending) => wordsFor(best(e), game(e), Object.fromEntries(e.roo
 describe('the best moment', () => {
   it.each([
     ['trap', 'trap'], ['freeze', 'trap'], ['swap', 'trap'], ['steal', 'trap'], ['fell', 'trap'], ['local', 'trap'],
-    ['bluff', 'bluff'], ['comeback', 'comeback'], ['team', 'team'], ['win', 'win'], ['lose', 'win'],
+    ['comeback', 'comeback'], ['team', 'team'], ['win', 'win'], ['lose', 'win'],
   ])('%s', (name, kind) => expect(best(ENDINGS[name]!).kind).toBe(kind));
 
   it('prefers the trap that hurt most, and my own', () => {
@@ -30,11 +30,9 @@ describe('the best moment', () => {
     expect(best(e)).toMatchObject({ owner: 0, victim: 1, toGo: 4 });
   });
 
-  it('leaves out what happened between other players, and the fakes of a partner', () => {
+  it('leaves out what happened between other players', () => {
     const others = ending({ names: ['A', 'B', 'C'], tokens: {}, ranking: [1, 2, 0], steps: [{ events: trap(1, 2, 'home', 50) }] });
     expect(momentsOf(game(others)).map((m) => m.kind)).toEqual(['win']);
-    const team = ending({ names: ['A', 'B', 'C', 'D'], tokens: {}, ranking: [1, 3, 0, 2], winners: [1, 3], options: { teams: true }, steps: [{ events: fake(0, 2, 20) }] });
-    expect(momentsOf(game(team)).map((m) => m.kind)).toEqual(['team']);
   });
 
   it('works without any events', () => {

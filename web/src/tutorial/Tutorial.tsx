@@ -3,19 +3,18 @@ import { Board, Dice, Emblem, sound } from '../board';
 import { t } from '../i18n';
 import { BackIcon } from '../ui/art/icons';
 import { Button, IconButton } from '../ui/controls';
-import { stepOf } from '../ui/logic/placement';
-import { usableDice } from '../ui/logic/turn';
 import { BoardGuide, cellTarget, tokenTarget } from './BoardGuide';
 import { BonusCard } from './BonusCard';
 import { tokensOf } from './referee';
 import { markTutorialSeen } from './seen';
 import { NAMES, RIVAL, STEPS, YOU } from './steps';
 import './tutorial.css';
-import { begin, finished, lineOf, markOf, pointsOf, reduce, stepNow, suggestedCell } from './tutor';
+import { autoMoveOf, begin, finished, lineOf, markOf, pointsOf, reduce, stepNow, suggestedCell } from './tutor';
 
 const FIT = [1, 0.95, 0.9, 0.85, 0.8];
 const IDLE_MS = 6000; // no tap for this long: point harder
 const WATCH_MS = { roll: 1900, move: 900 }; // time to read before Milo acts
+const AUTO_MS = { roll: 1200, move: 900 }; // the same for the learner's own die and forced moves
 
 const ReplayIcon = () => (
   <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -58,8 +57,16 @@ export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWo
     return () => clearTimeout(timer);
   }, [stage, view]);
 
+  // The die rolls by itself, and a move without a choice plays itself.
+  useEffect(() => {
+    const move = autoMoveOf(s);
+    if (stage !== 'roll' && !move) return;
+    const timer = setTimeout(() => send(move ? { type: 'move', move } : { type: 'roll' }), move ? AUTO_MS.move : AUTO_MS.roll);
+    return () => clearTimeout(timer);
+  }, [stage, view]);
+
   // A learner who does nothing gets a stronger hint. Any change starts the wait again.
-  const moment = `${index}.${stage}.${s.seq}.${s.die}.${s.choice.cells.join()}.${s.choice.real}.${s.hints}`;
+  const moment = `${index}.${stage}.${s.seq}.${s.cell}.${s.hints}`;
   const [idleAt, setIdleAt] = useState('');
   useEffect(() => {
     if (stage === 'busy' || stage === 'watch') return;
@@ -93,15 +100,14 @@ export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWo
   useEffect(() => table.current?.focus({ preventScroll: true }), []);
 
   // Keyboard and screen reader users land on the control to use next.
-  const focusKey = `${index}.${stage}.${s.die}.${stage === 'place' ? stepOf(s.choice) : ''}`;
+  const focusKey = `${index}.${stage}.${s.cell !== null}`;
   useEffect(() => {
     const root = table.current;
     if (!root || (s.starts.length === 1 && s.seq === 0) || stage === 'busy' || stage === 'watch') return;
     const held = document.activeElement;
     if (stage === 'place' && held?.closest('.tl-board')) return; // still choosing cells
     const next = root.querySelector<HTMLElement>('[data-next]')
-      ?? root.querySelector<HTMLElement>(tokenSelector(points))
-      ?? root.querySelector<HTMLElement>(dockSelector(points));
+      ?? root.querySelector<HTMLElement>(tokenSelector(points));
     next?.focus({ preventScroll: true });
   }, [focusKey]);
 
@@ -117,8 +123,8 @@ export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWo
   };
   const take = <A extends unknown[]>(fn: (...args: A) => void) => (...args: A) => { taken.current = true; fn(...args); };
 
-  const rolled = s.batch?.events.some((e) => e.type === 'rolled') ?? false;
-  const inHand = view.phase === 'moving' && (s.batch === null || rolled);
+  const rolled = s.batch?.events.find((e) => e.type === 'rolled');
+  const face = rolled?.die ?? (view.phase === 'moving' ? view.die : null);
   const suggestion = strong ? suggestedCell(s) : null;
   const targets = [
     ...points.flatMap((p) => typeof p === 'string' ? [] : 'token' in p
@@ -126,7 +132,7 @@ export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWo
     ...(suggestion === null ? [] : [cellTarget(suggestion)]),
   ];
   const planting = step.kind === 'place' && stage === 'place';
-  const armed = planting && stepOf(s.choice) === 'confirm';
+  const armed = planting && s.cell !== null;
 
   if (finished(s)) return <Finish words={finishWords} onFinish={finish} onBack={() => send({ type: 'replay' })} onAgain={() => send({ type: 'restart' })} />;
 
@@ -162,31 +168,29 @@ export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWo
             onBatchDone={(seq) => send({ type: 'batchDone', seq })}
             me={YOU}
             names={NAMES}
-            moving={stage === 'pick' ? { die: s.die, onMove: take((move) => send({ type: 'move', move })) } : null}
-            placing={planting ? { ...s.choice, seat: YOU, onTapCell: take((cell) => send({ type: 'cell', cell })) } : null}
+            moving={stage === 'pick' && !autoMoveOf(s) ? { onMove: take((move) => send({ type: 'move', move })) } : null}
+            placing={planting ? { cell: s.cell, seat: YOU, onTapCell: take((cell) => send({ type: 'cell', cell })) } : null}
           />
           <BoardGuide route={step.kind === 'tell'} mark={markOf(s)} targets={targets} />
           {step.kind === 'play' && step.card && stage === 'done' && <BonusCard />}
         </div>
 
-        <div className="tut-dock" inert={step.kind === 'watch' && stage !== 'done'} data-point={points.filter((p) => typeof p === 'string').join(' ')}>
+        <div className="tut-dock" inert={step.kind === 'watch' && stage !== 'done'} data-point={points.includes('next') ? 'next' : ''}>
           {stage === 'done' ? (
             <Button data-next fill="gold" className="big" onClick={take(() => send({ type: 'next' }))}>
               {step.kind === 'tell' ? step.button : t('Next')}
             </Button>
           ) : planting ? (
             <Button data-next={armed || undefined} fill="gold" className="big" disabled={!armed} onClick={take(() => send({ type: 'plant' }))}>
-              {t('Hide them')}
+              {t('Hide it')}
             </Button>
           ) : step.kind !== 'place' && (
             <Dice
-              dice={inHand ? view.dice : null}
+              die={face}
+              id={s.seq}
               seat={step.kind === 'watch' ? RIVAL : YOU}
               canRoll={stage === 'roll'}
               onRoll={take(() => send({ type: 'roll' }))}
-              usable={inHand && step.kind === 'play' ? usableDice(view.legal) : [step.kind === 'watch', step.kind === 'watch']}
-              selected={step.kind === 'watch' ? (stage === 'watch' ? 0 : null) : s.die}
-              onSelect={take((die) => send({ type: 'die', die }))}
             />
           )}
         </div>
@@ -199,12 +203,6 @@ const tokenSelector = (points: ReturnType<typeof pointsOf>) => {
   const token = points.find((p) => typeof p === 'object' && 'token' in p) as { token: number } | undefined;
   return token ? `.tl-board [data-key="${token.token}"]` : ':not(*)';
 };
-const dockSelector = (points: ReturnType<typeof pointsOf>) => {
-  const nth = { die0: 1, die1: 2, roll: 3 } as Record<string, number>;
-  const first = points.find((p) => typeof p === 'string' && p in nth) as string | undefined;
-  return first ? `.tut-dock [role=group] > button:nth-of-type(${nth[first]})` : ':not(*)';
-};
-
 const SCRAPS = Array.from({ length: 16 }, (_, i) => i);
 
 interface FinishProps { words: { text: string; button: string }; onFinish: () => void; onAgain: () => void; onBack: () => void }

@@ -12,21 +12,19 @@ export interface BoardProps {
   // Seat drawn at the bottom-left. Null draws seat 0 there.
   me: Seat | null;
   names: Record<Seat, string>;
-  // Set while this screen may move. The board highlights movable tokens for the die.
-  moving: { die: number | null; onMove: (m: Move) => void } | null;
-  // Set while this screen is placing markers.
-  // `trap` is the chosen type of the real one, only with mixed traps.
-  placing: { cells: number[]; real: number | null; seat: Seat; trap?: TrapKind; onTapCell: (cell: number) => void } | null;
+  // Set while this screen may move. The board highlights the movable tokens.
+  moving: { onMove: (m: Move) => void } | null;
+  // Set while this screen hides its trap. Only the cell being chosen is marked.
+  // `trap` is the chosen type, only with mixed traps.
+  placing: { cell: number | null; seat: Seat; trap?: TrapKind; onTapCell: (cell: number) => void } | null;
 }
 
 export interface DiceProps {
-  dice: [number, number] | null;
+  die: number | null; // the face to show; null keeps the last one, resting
+  id: number; // differs from roll to roll, so that a new roll tumbles
   seat: Seat; // colour of the roller
-  canRoll: boolean;
+  canRoll: boolean; // a tap rolls at once; it rolls by itself anyway
   onRoll: () => void;
-  usable: [boolean, boolean]; // dice with a legal move
-  selected: number | null;
-  onSelect: (die: number) => void;
 }
 
 // web/src/board/index.ts must export:

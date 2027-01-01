@@ -36,7 +36,7 @@ it('plays, comes back after a reload, and forgets a game that was left', async (
   expect(joined.room.code).toBe(OFFLINE_CODE);
   expect(hasOfflineGame()).toBe(true);
 
-  const placed = await a.ask({ type: 'place', seat: 0, cells: [5, 7, 9], real: 0 });
+  const placed = await a.ask({ type: 'place', seat: 0, cell: 5 });
   expect(placed.map((m) => m.type)).toEqual(['update']);
   a.socket.close();
 
@@ -53,22 +53,22 @@ it('plays, comes back after a reload, and forgets a game that was left', async (
   b.socket.close();
 });
 
-it('rolls different dice with the random numbers of the browser', async () => {
+it('rolls a different die with the random numbers of the browser', async () => {
   const table = await load();
   const create = { type: 'create', mode: 'local', players: 2, name: '', bots: [] };
   const seen = new Set<string>();
   for (let i = 0; i < 40; i++) {
     table.send(i, JSON.stringify(create));
     for (const seat of [0, 2]) {
-      table.send(i, JSON.stringify({ type: 'place', seat, cells: [5, 7, 9], real: 0 }));
+      table.send(i, JSON.stringify({ type: 'place', seat, cell: 5 }));
     }
     const { messages } = table.send(i, JSON.stringify({ type: 'roll', seat: 0 }));
     const update = messages[0] as Extract<ServerMsg, { type: 'update' }>;
-    const roll = update.events.find((e) => e.type === 'rolled') as { dice: [number, number] };
-    expect(roll.dice.every((d) => d >= 1 && d <= 6)).toBe(true);
-    seen.add(roll.dice.join());
+    const roll = update.events.find((e) => e.type === 'rolled') as { die: number };
+    expect(roll.die >= 1 && roll.die <= 6).toBe(true);
+    seen.add(String(roll.die));
   }
-  expect(seen.size).toBeGreaterThan(10);
+  expect(seen.size).toBe(6);
 });
 
 it('reports a file that does not load as a lost connection', async () => {

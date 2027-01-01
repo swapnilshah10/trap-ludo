@@ -1,11 +1,10 @@
 // Turns a batch of events into timed steps. Pure: every step carries the full
 // state to show, so the animation is decoration and can be cut at any point.
-import type { GameEvent, GameView, MarkerView, Seat, TrapKind } from '../net/protocol';
+import type { GameEvent, GameView, Seat, TrapKind } from '../net/protocol';
 import { HOME, YARD, progressAt } from './geometry';
 
 export interface Shown {
-  tokens: Record<Seat, [number, number]>;
-  markers: MarkerView[];
+  tokens: Record<Seat, number[]>;
   frozen: Seat[];
   turn: Seat;
 }
@@ -16,14 +15,12 @@ export type Cue =
   | { kind: 'plant' }
   | { kind: 'hop'; seat: Seat; token: number; from: number; to: number }
   | { kind: 'slide'; seat: Seat; token: number; slide: 'snake' | 'ladder'; from: number; to: number }
-  | { kind: 'bluff'; seat: Seat; token: number; cell: number; owner: Seat; quick: boolean }
   | { kind: 'trap'; type: TrapKind; phase: 'open' | 'laugh' | 'fly'; seat: Seat; token: number; cell: number; owners: Seat[] }
   | { kind: 'swap'; seat: Seat; token: number; from: number; to: number; owner: Seat; ownerToken: number; ownerFrom: number; ownerTo: number }
   | { kind: 'loot'; seat: Seat; by: Seat }
   | { kind: 'skip'; seat: Seat }
   | { kind: 'time' }
   | { kind: 'capture'; seat: Seat; token: number; cell: number; by: Seat }
-  | { kind: 'vanish'; ids: number[] }
   | { kind: 'home'; seat: Seat; token: number }
   | { kind: 'win'; seats: Seat[] };
 
@@ -46,14 +43,14 @@ export const TRAP_MS: Record<TrapKind, { open: number; laugh: number; fly: numbe
 
 export function shownOf(view: GameView): Shown {
   const tokens: Shown['tokens'] = {};
-  for (const s of view.seats) tokens[s.seat] = [s.tokens[0], s.tokens[1]];
-  return { tokens, markers: view.markers, frozen: view.frozen, turn: view.turn };
+  for (const s of view.seats) tokens[s.seat] = [...s.tokens];
+  return { tokens, frozen: view.frozen, turn: view.turn };
 }
 
 const put = (shown: Shown, seat: Seat, token: number, progress: number): Shown => {
-  const pair: [number, number] = [...(shown.tokens[seat] ?? [YARD, YARD])];
-  pair[token] = progress;
-  return { ...shown, tokens: { ...shown.tokens, [seat]: pair } };
+  const own = [...(shown.tokens[seat] ?? [])];
+  own[token] = progress;
+  return { ...shown, tokens: { ...shown.tokens, [seat]: own } };
 };
 
 /** Puts tokens where the events say they were, in case `from` is already newer. */
@@ -76,7 +73,7 @@ export function startOf(from: Shown, events: readonly GameEvent[]): Shown {
   return out;
 }
 
-export function planBatch(events: readonly GameEvent[], from: Shown, view: GameView, reduced = false): Step[] {
+export function planBatch(events: readonly GameEvent[], from: Shown, _view: GameView, reduced = false): Step[] {
   const steps: Step[] = [];
   let shown = startOf(from, events);
   let scene = 0;
@@ -93,7 +90,6 @@ export function planBatch(events: readonly GameEvent[], from: Shown, view: GameV
         add(650, { kind: 'pause' });
         break;
       case 'placement_done':
-        shown = { ...shown, markers: view.markers };
         add(reduced ? 200 : 600, { kind: 'plant' });
         break;
       case 'moved': {
@@ -114,14 +110,6 @@ export function planBatch(events: readonly GameEvent[], from: Shown, view: GameV
         add(reduced ? 280 : e.kind === 'snake' ? 780 : 680,
           { kind: 'slide', seat: e.seat, token: e.token, slide: e.kind, from: e.from, to: e.to });
         break;
-      case 'bluffed': {
-        // A bluff on the same cell as a real trap only gets a short beat.
-        const next = events.slice(i + 1).find((n) => n.type !== 'bluffed');
-        const quick = next?.type === 'trapped' || events[i + 1]?.type === 'bluffed';
-        add(quick ? 260 : 820,
-          { kind: 'bluff', seat: e.seat, token: e.token, cell: e.cell, owner: e.owner, quick });
-        break;
-      }
       case 'trapped': {
         const { seat, token, cell } = e;
         const owners = [e.owner];
@@ -137,12 +125,6 @@ export function planBatch(events: readonly GameEvent[], from: Shown, view: GameV
         if (e.kind === 'home') shown = put(shown, seat, token, YARD);
         if (e.kind === 'freeze') shown = { ...shown, frozen: [...shown.frozen, seat] };
         add(ms.fly, { ...cue, phase: 'fly' }, scene);
-        break;
-      }
-      case 'markers_removed': {
-        const ids = e.ids;
-        add(reduced ? 80 : 220, { kind: 'vanish', ids });
-        shown = { ...shown, markers: shown.markers.filter((m) => !ids.includes(m.id)) };
         break;
       }
       case 'swapped':

@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Trap Ludo",
   "short_name": "Trap Ludo",
-  "description": "Ludo with snakes you can see and traps you can't. Bluff your friends, play a bot, or try the daily board.",
+  "description": "Ludo with snakes you can see and traps you can't. Play with friends, play a bot, or try the daily board.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",
@@ -25,7 +25,7 @@
     { "name": "Play a bot", "url": "/new/bot", "icons": [{ "src": "/icons/bot-192.png", "sizes": "192x192", "type": "image/png" }] }
   ],
   "screenshots": [
-    { "src": "/screens/phone-board.webp", "sizes": "1440x2560", "type": "image/webp", "form_factor": "narrow", "label": "The board, with flags that may hide a trap" },
+    { "src": "/screens/phone-board.webp", "sizes": "1440x2560", "type": "image/webp", "form_factor": "narrow", "label": "The board, where hidden traps wait" },
     { "src": "/screens/phone-home.webp", "sizes": "1440x2560", "type": "image/webp", "form_factor": "narrow", "label": "Play with friends, pass and play, or play a bot" },
     { "src": "/screens/wide-board.webp", "sizes": "2560x1440", "type": "image/webp", "form_factor": "wide", "label": "A game of four on a big screen" }
   ]

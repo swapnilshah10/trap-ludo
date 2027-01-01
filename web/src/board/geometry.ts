@@ -64,15 +64,32 @@ export const platePoint = (seat: Seat, me: Seat | null): Pt =>
 
 export const YARD_SCALE = 1.04;
 
+// Places of the tokens of one seat in its yard and at home, around the middle.
+const YARD_SPOTS: [number, number][][] = [
+  [[0, 0.22]],
+  [[-0.7, 0.22], [0.7, 0.22]],
+  [[-0.7, -0.22], [0.7, -0.22], [0, 0.78]],
+  [[-0.7, -0.2], [0.7, -0.2], [-0.7, 0.78], [0.7, 0.78]],
+];
+const HOME_SPOTS: [number, number][][] = [
+  [[0, 0]],
+  [[-0.42, 0], [0.42, 0]],
+  [[-0.6, -0.1], [0, 0.18], [0.6, -0.1]],
+  [[-0.72, -0.14], [-0.24, 0.2], [0.24, -0.14], [0.72, 0.2]],
+];
+const HOME_SCALE = [0.8, 0.72, 0.6, 0.55];
+
 /** Where a token stands when it is alone. Yard and home slots stay upright. */
-export function progressPose(seat: Seat, token: number, progress: number, me: Seat | null): Pose {
+export function progressPose(seat: Seat, token: number, progress: number, me: Seat | null, pieces = 2): Pose {
   if (progress <= YARD) {
     const p = platePoint(seat, me);
-    return { x: p.x + (token === 0 ? -0.7 : 0.7), y: p.y + 0.22, s: YARD_SCALE };
+    const [x, y] = YARD_SPOTS[pieces - 1]![token]!;
+    return { x: p.x + x, y: p.y + y, s: pieces > 2 ? 0.9 : YARD_SCALE };
   }
   if (progress >= HOME) {
-    const p = turn({ x: 7.5 + (token === 0 ? -0.42 : 0.42), y: 8.55 }, quarterOf(seat, me));
-    return { ...p, s: 0.72 };
+    const [x, y] = HOME_SPOTS[pieces - 1]![token]!;
+    const p = turn({ x: 7.5 + x, y: 8.55 + y }, quarterOf(seat, me));
+    return { ...p, s: HOME_SCALE[pieces - 1]! };
   }
   const cell = cellOf(seat, progress);
   const p = cell === null ? columnPoint(seat, progress - HOME_COLUMN, me) : cellPoint(cell, me);
@@ -88,7 +105,7 @@ function spread(n: number): Pose[] {
   if (n === 4) return [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => ({ x: x * 0.33, y: y * 0.33, s: 0.6 }));
   return Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-    return { x: Math.cos(a) * 0.62, y: Math.sin(a) * 0.62, s: 0.6 };
+    return { x: Math.cos(a) * 0.62, y: Math.sin(a) * 0.62, s: Math.min(0.6, 3.6 / n) };
   });
 }
 
@@ -96,14 +113,14 @@ export const tokenKey = (seat: Seat, token: number) => `${seat}-${token}`;
 
 /** Poses of all tokens. `active` is the token in motion: it takes no part in sharing. */
 export function tokenPoses(
-  tokens: Record<Seat, readonly [number, number]>, me: Seat | null, active: string | null = null,
+  tokens: Record<Seat, readonly number[]>, me: Seat | null, active: string | null = null,
 ): Map<string, Pose> {
   const out = new Map<string, Pose>();
   const groups = new Map<number, { key: string; pose: Pose }[]>();
   for (const seat of Object.keys(tokens).map(Number)) {
     tokens[seat].forEach((progress, token) => {
       const key = tokenKey(seat, token);
-      const pose = progressPose(seat, token, progress, me);
+      const pose = progressPose(seat, token, progress, me, tokens[seat]!.length);
       out.set(key, pose);
       if (key === active || progress <= YARD || progress >= HOME) return;
       const place = Math.round(pose.y * 2) * 100 + Math.round(pose.x * 2);

@@ -18,10 +18,11 @@ const HOME = 56;
 function rankNote(view: GameView, seat: Seat): string {
   const tokens = view.seats.find((s) => s.seat === seat)?.tokens ?? [];
   const home = tokens.filter((x) => x === HOME).length;
-  if (home === 2) return t('Both tokens home');
+  if (home === tokens.length) return home === 1 ? t('Token home') : home === 2 ? t('Both tokens home') : t('All tokens home');
   // Blitz is decided by the way travelled, so that is what we show.
-  if (view.options.length === 'blitz') return t('{n} of 112 cells', { n: tokens.reduce((sum, x) => sum + Math.max(0, x), 0) });
-  return home === 1 ? t('One token home') : t('Still on the road');
+  if (view.options.length === 'blitz') return t('{n} of {total} cells', { n: tokens.reduce((sum, x) => sum + Math.max(0, x), 0), total: HOME * tokens.length });
+  if (home === 0) return t('Still on the road');
+  return home === 1 ? t('One token home') : t('{n} tokens home', { n: home });
 }
 
 const listed = (names: string[]): string =>

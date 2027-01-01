@@ -12,7 +12,7 @@ import { addEvents, emptyTally, type Tally } from './tally';
 export type Problem = ErrorCode | 'connection_lost' | 'replaced' | 'room_closed';
 export interface Sticker { id: number; seat: Seat; reaction: Reaction }
 
-export interface Roll { seat: Seat; dice: [number, number] }
+export interface Roll { seat: Seat; die: number; id: number } // id: differs from roll to roll
 
 export interface GameState {
   status: ConnStatus;
@@ -71,8 +71,8 @@ const BLOCKING: ReadonlySet<Problem> = new Set<Problem>([
   'room_not_found', 'room_full', 'already_started', 'server_full', 'bad_key', 'not_in_room', 'connection_lost', 'already_played', 'daily_off',
 ]);
 const EVENTS: ReadonlySet<GameEvent['type']> = new Set<GameEvent['type']>([
-  'placed', 'placement_done', 'turn', 'rolled', 'no_move', 'moved', 'slid', 'bluffed', 'trapped', 'swapped', 'skipped',
-  'stolen', 'time_up', 'markers_removed', 'captured', 'reached_home', 'bonus', 'won',
+  'placed', 'placement_done', 'turn', 'rolled', 'no_move', 'moved', 'slid', 'trapped', 'swapped', 'skipped',
+  'stolen', 'time_up', 'captured', 'reached_home', 'bonus', 'won',
 ]);
 // Actions whose answer we wait for, one at a time.
 const ANSWERED: ReadonlySet<ClientMsg['type']> = new Set(['place', 'roll', 'move', 'start', 'swap_seats']);
@@ -208,7 +208,7 @@ export function createGameStore({ makeSocket, now = Date.now, ready }: StoreDeps
         log: [...(newGame ? [] : s.log), { seq, events, view }],
       };
       if (jump) {
-        const roll = view.dice ? { seat: view.turn, dice: view.dice } : null;
+        const roll = view.die ? { seat: view.turn, die: view.die, id: seq } : null;
         set({ ...common, shown: view, batch: null, queue: [], lastDone: null, roll });
         return;
       }
@@ -307,11 +307,11 @@ export function createGameStore({ makeSocket, now = Date.now, ready }: StoreDeps
 export const unreadIn = ({ chat, readUpTo, you, muted }: Pick<GameState, 'chat' | 'readUpTo' | 'you' | 'muted'>): number =>
   chat.filter((l) => l.id > (readUpTo ?? -1) && l.seat !== you && !muted.includes(l.seat)).length;
 
-// `view.dice` is gone as soon as the move is played or the turn passes, so the
-// dice on the table come from the event.
+// `view.die` is gone as soon as the move is played or the turn passes, so the
+// die on the table comes from the event.
 function rollIn(batch: EventBatch | null): Roll | null {
   const e = batch?.events.find((x) => x.type === 'rolled');
-  return e ? { seat: e.seat, dice: e.dice } : null;
+  return e ? { seat: e.seat, die: e.die, id: batch!.seq } : null;
 }
 
 export function secondsLeft(deadline: number | null, now: number): number | null {

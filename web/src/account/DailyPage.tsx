@@ -5,7 +5,7 @@ import { DailyShareButton } from '../share';
 import { BackIcon } from '../ui/art/icons';
 import { Button, IconButton } from '../ui/controls';
 import type { Daily } from './api-types';
-import { MiloArt, SleepyArt, StreakFlag } from './art';
+import { MiloArt, SleepyArt, StreakStar } from './art';
 import { boardEnds, boardNumber, dailyAt, finishDaily, useDaily } from './daily';
 import { duration } from './format';
 import { useMe } from './me';
@@ -78,9 +78,9 @@ export function DailyPage({ onBack, onPlay, finished = null }: Props) {
               {finished && finished.number < number && (
                 <p role="status">{t('You finished board {number} in {n} rolls. The next one is out already.', { number: finished.number, n: finished.rolls })}</p>
               )}
-              <p>{t('Milo put down 6 flags. Only 2 are real traps. Get both tokens home in as few rolls as you can.')}</p>
+              <p>{t('Milo hid 2 traps. Get both tokens home in as few rolls as you can.')}</p>
               <Button fill="gold" className="wide big" onClick={onPlay}>{t('Play today’s board')}</Button>
-              <p className="acc-small">{t('Everybody gets the same dice. Your first finished run counts.')}</p>
+              <p className="acc-small">{t('Everybody gets the same rolls. Your first finished run counts.')}</p>
               {me?.saving === false && <p className="acc-small">{t('Nobody is keeping score right now, so your result will not be saved.')}</p>}
             </>
           )}
@@ -134,7 +134,7 @@ function Streak({ kept, number, streak, played, waiting, failed }: StreakProps) 
       <ol className="acc-week" aria-label={t('Your last boards')}>
         {boards.map((b) => (
           <li key={b.number} className={b.number === number ? 'today' : ''} aria-current={b.number === number ? 'date' : undefined}>
-            <StreakFlag up={b.rolls !== null} />
+            <StreakStar up={b.rolls !== null} />
             <b aria-hidden="true">{b.rolls ?? '–'}</b>
             <small aria-hidden="true">{b.number === number ? t('Today') : t('No. {number}', { number: b.number })}</small>
             <span className="sr-only">

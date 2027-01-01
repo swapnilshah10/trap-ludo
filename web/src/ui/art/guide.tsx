@@ -1,7 +1,7 @@
 // One small picture for every step of the guide, 76 x 60 each.
 import { Emblem } from '../../board';
-import { Die, HomeArt, SnakeLadderArt, ThreePitsArt, TwoDiceArt } from './icons';
-import { Art, box, Flag, GOLD, Head, INK, Line, OUTLINE, PAPER, Pit, RED, SLATE, star, Toy } from './ink';
+import { Die, HiddenPitArt, HomeArt, OneDieArt, SnakeLadderArt } from './icons';
+import { Art, box, GOLD, Head, INK, Line, OUTLINE, PAPER, Pit, RED, SLATE, star, Toy } from './ink';
 
 const Cells = ({ y = 46, fill = PAPER }: { y?: number; fill?: string }) => (
   <>{[2, 21, 40, 59].map((x) => <Toy key={x} fill={fill} edge={2.5} round={0} d={box(x, y, 16, 10, 3.5)} />)}</>
@@ -25,7 +25,7 @@ const YardArt = () => (
 const TrapArt = () => (
   <Art box="0 0 76 60">
     <Pit x={27} y={44}><Head seat={1} x={0} y={-15} size={38} mood="sad" /></Pit>
-    <Flag x={61} y={54} fill={GOLD} h={36} />
+    <path d={star(62, 20, 5, 9, 4.4)} fill={GOLD} stroke={GOLD} strokeLinejoin="round" />
   </Art>
 );
 const KnockArt = () => (
@@ -56,6 +56,6 @@ const ExactArt = () => (
 const WinArt = () => <span className="win-art"><Emblem seat={0} size={60} mood="laugh" /></span>;
 
 export const GUIDE_ART = {
-  goal: <HomeArt />, setup: <SetupArt />, hide: <ThreePitsArt />, turn: <TwoDiceArt />, yard: <YardArt />,
+  goal: <HomeArt />, setup: <SetupArt />, hide: <HiddenPitArt />, turn: <OneDieArt />, yard: <YardArt />,
   slides: <SnakeLadderArt />, trap: <TrapArt />, knock: <KnockArt />, bonus: <BonusArt />, exact: <ExactArt />, win: <WinArt />,
 };

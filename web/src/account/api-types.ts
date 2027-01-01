@@ -27,14 +27,12 @@ export interface Stats {
   vs_bots: Record<Level, Tally>; // only bots of this level as opponents
   current_streak: number;
   best_streak: number;
-  traps_landed: number; // opponents caught by my real trap
-  bluffs_called: number; // times I stepped on a fake
+  traps_landed: number; // opponents caught by my trap
   times_trapped: number;
   captures: number;
   times_captured: number;
   snakes: number;
   ladders: number;
-  fakes_believed: number; // times a rival avoided one of my fakes
   play_seconds: number;
   fastest_win_seconds: number | null;
 }

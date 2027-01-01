@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import type { Options, Seat } from '../net/protocol';
 import { NextIcon } from './art/icons';
 import { Button, Dialog, Switch } from './controls';
-import { CLASSIC, optionList, optionsOn, type OptionInfo } from './logic/options';
+import { CLASSIC, optionList, optionsOn, piecesText, type OptionInfo } from './logic/options';
 
 const flip = (o: Options, key: keyof Options, on: boolean): Options => ({
   ...o,
@@ -34,7 +34,7 @@ export function OptionsRow({ options, onChange }: { options: Options; onChange: 
             ))}
           </div>
           <div className="dialog-actions">
-            <Button disabled={on.length === 0} onClick={() => onChange(CLASSIC)}>{t('Classic')}</Button>
+            <Button disabled={on.length === 0} onClick={() => onChange({ ...CLASSIC, pieces: options.pieces })}>{t('Classic')}</Button>
             <Button fill="gold" onClick={() => setOpen(false)}>{t('Done')}</Button>
           </div>
         </Dialog>
@@ -47,11 +47,13 @@ export function OptionsRow({ options, onChange }: { options: Options; onChange: 
 export function OptionNotes({ options }: { options: Options }) {
   const on = optionsOn(options);
   const [open, setOpen] = useState(false);
-  if (on.length === 0) return null;
+  const pieces = options.pieces === 2 ? null : <p className="pieces-note"><strong>{piecesText(options.pieces)}</strong></p>;
+  if (on.length === 0) return pieces;
   const notes = <ul className="option-notes" aria-label={t('Game options')}>{on.map((o) => <li key={o.key}><strong>{o.name}</strong> {o.about}</li>)}</ul>;
-  if (on.length === 1) return notes;
+  if (on.length === 1) return <>{pieces}{notes}</>;
   return (
     <>
+      {pieces}
       <Row on={on} onClick={() => setOpen(true)} />
       {open && <Dialog title={t('Game options')} onClose={() => setOpen(false)}>{notes}</Dialog>}
     </>

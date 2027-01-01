@@ -1,7 +1,7 @@
 // Pictures for the account screens, 76 x 60 unless noted, made like those of ui/art.
 import type { Level } from './api-types';
 import { Robot } from '../ui/art/icons';
-import { Art, box, circle, Dot, Flag, GOLD, Head, INK, Line, PAPER, Pit, RED, SLATE, TEAL, Toy, WOOD, WOOD_DEEP } from '../ui/art/ink';
+import { Art, box, circle, Dot, GOLD, Head, INK, Line, PAPER, Pit, RED, SLATE, TEAL, Toy, WOOD, WOOD_DEEP } from '../ui/art/ink';
 import type { Seat } from '../net/protocol';
 
 const SNAKE = 'M10 51C36 57 64 50 56 38C48 26 22 36 24 21C25 13 36 11 46 14';
@@ -25,10 +25,9 @@ export const LadderArt = () => (
 );
 
 // An open trap with somebody in it.
-export const PitArt = ({ victim, flag }: { victim: Seat; flag?: string }) => (
+export const PitArt = ({ victim }: { victim: Seat }) => (
   <Art box="0 0 76 60">
     <Pit x={27} y={44}><Head seat={victim} x={0} y={-15} size={38} mood="sad" /></Pit>
-    {flag && <Flag x={61} y={54} fill={flag} h={36} />}
   </Art>
 );
 
@@ -77,24 +76,19 @@ export const PeopleFace = ({ size = 44 }: { size?: number }) => (
   <Art box="0 0 54 54" size={size}><Head seat={3} x={36} y={22} size={34} /><Head seat={0} x={19} y={34} size={38} mood="laugh" /></Art>
 );
 
-// One flag for every win in a row, 16 x 30. The missing ones are only a dot.
-export const StreakFlag = ({ up }: { up: boolean }) => (
-  <Art box="0 0 16 30">{up ? <Flag x={3} y={28} fill={GOLD} h={24} /> : <Dot x={5} y={27} r={2.6} fill={SLATE} />}</Art>
+// One star for every win in a row, 16 x 30. The missing ones are only a dot.
+export const StreakStar = ({ up }: { up: boolean }) => (
+  <Art box="0 0 16 30">{up ? <path d="M8 12l2.3 4.9 5.4.6-4 3.7 1.1 5.3L8 23.8l-4.8 2.7 1.1-5.3-4-3.7 5.4-.6z" fill={GOLD} stroke={INK} strokeWidth="1.2" strokeLinejoin="round" /> : <Dot x={8} y={20} r={2.6} fill={SLATE} />}</Art>
 );
 
-// A rival looks at a flag and goes around it.
-export const DodgeArt = () => (
-  <Art box="0 0 76 60">
-    <Flag x={50} y={52} fill={GOLD} h={40} />
-    <Head seat={3} x={24} y={30} size={42} mood="sad" turn={-8} />
-    <Line w={3} color={SLATE} d="M12 56Q30 62 44 57" />
-  </Art>
-);
-
-// Milo and the six flags of the daily board.
+// Milo and two hidden traps, on the daily board.
 export const MiloArt = () => (
   <Art box="0 0 240 104" className="acc-milo">
-    {[[8, 84, 34], [32, 98, 38], [58, 82, 30], [168, 82, 30], [190, 98, 38], [216, 84, 34]].map(([x, y, h]) => <Flag key={x} x={x!} y={y!} fill={GOLD} h={h!} />)}
+    {[40, 200].map((x) => (
+      <g key={x}>
+        <Pit x={x} y={86}><path d={`M${x - 8} 58h16M${x} 50v16`} stroke={SLATE} strokeWidth="5" strokeLinecap="round" /></Pit>
+      </g>
+    ))}
     <Head seat={2} x={120} y={52} size={88} mood="laugh" />
   </Art>
 );

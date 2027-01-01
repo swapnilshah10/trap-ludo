@@ -51,12 +51,13 @@ function Bubble({ seat }: { seat: Seat }) {
   return line ? <span className="bubble" key={line.id} dir="auto" role="status"><span className="sr-only">{line.name}: </span>{line.text}</span> : null;
 }
 
-// Only what matters now. Flags and tokens are on the board.
+// Only what matters now. Tokens are on the board.
 function stateOf(p: Player, view: GameView, you: Seat | null): string {
   if (p.kind === 'human' && !p.connected) return t('Offline');
   if (p.autopilot) return t('Bot plays');
   if (view.phase === 'placing') return view.seats.find((s) => s.seat === p.seat)?.placed ? t('Ready') : t('Hiding');
   if (view.frozen.includes(p.seat)) return t('Frozen');
+  if (view.seats.find((s) => s.seat === p.seat)?.armed === false) return t('Trap used');
   if (view.options.teams && you !== null && p.seat === partnerOf(you)) return t('Partner');
   return '';
 }

@@ -56,14 +56,6 @@ export function wordsFor(m: Moment, game: Game, names: Record<Seat, string>): Wo
       }[m.trap];
       return { title, line: near ?? t('Nobody saw it coming.') };
     }
-    case 'bluff': {
-      const owner = name(m.owner);
-      if (m.caller !== you) return { title: t('{caller} saw through {owner}', { caller: name(m.caller), owner }), line: t('The flag was a fake.') };
-      return {
-        title: t('{name} bluffed. I did not blink.', { name: owner }),
-        line: m.times > 1 ? t('I stepped on {n} fake flags in one game.', { n: m.times }) : t('I stepped on the flag. It was a fake.'),
-      };
-    }
     case 'comeback':
       return m.winner === you
         ? { title: t('Never count me out'), line: t('{n} steps behind, and I still won.', { n: m.behind }) }
@@ -77,8 +69,8 @@ export function wordsFor(m: Moment, game: Game, names: Record<Seat, string>): Wo
     case 'win': {
       const blitz = view.options.length === 'blitz';
       const winner = name(m.winner);
-      if (iWon) return { title: t('I won!'), line: blitz ? t('It was a blitz game. My heart is still racing.') : t('The dice did what I told them.') };
-      if (you === null) return { title: t('{name} wins!', { name: winner }), line: t('The others blame the dice.') };
+      if (iWon) return { title: t('I won!'), line: blitz ? t('It was a blitz game. My heart is still racing.') : t('The die did what I told it.') };
+      if (you === null) return { title: t('{name} wins!', { name: winner }), line: t('The others blame the die.') };
       return { title: t('I lost. Rematch?'), line: t('{name} won this one.', { name: winner }) };
     }
   }

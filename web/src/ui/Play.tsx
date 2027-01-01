@@ -9,8 +9,9 @@ import { Chat, ChatButton, hasChat } from './Chat';
 import { Button, IconButton } from './controls';
 import { TRAP_KINDS } from './logic/options';
 import { narrate, type Cast, type Story } from './logic/narrate';
-import { MARKERS, NO_CHOICE, stepOf, surprise, tapCell, type Choice } from './logic/placement';
-import { onlyDie, seatToPlay, usableDice } from './logic/turn';
+import { surprise } from './logic/placement';
+import { forcedMove, seatToPlay } from './logic/turn';
+import { useAutoPlay } from './useAutoPlay';
 import { NewVersion } from './NewVersion';
 import { Players, RunSoFar } from './Players';
 import { Reactions } from './Reactions';
@@ -23,7 +24,7 @@ import { useTip } from './useTip';
 
 interface PlayProps { room: RoomInfo; view: GameView; onLeave: () => void; onSettings: () => void }
 
-// The flags of the daily board are his, but he has no seat in the room.
+// The traps of the daily board are his, but he has no seat in the room.
 const MILO: Record<Seat, string> = { 2: 'Milo' };
 
 export function Play({ room, view, onLeave, onSettings }: PlayProps) {
@@ -70,7 +71,7 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
         key={placer}
         seat={placer}
         title={before ? t('Pass the phone to {name}', { name: called(placer) }) : t('{name} goes first', { name: called(placer) })}
-        text={before ? t('{name}’s flags are planted. No peeking, {name}.', { name: before.name }) : t('Take the phone and hide your trap. Everyone else, look away.')}
+        text={before ? t('{name}’s trap is hidden. No peeking, {name}.', { name: before.name }) : t('Take the phone and hide your trap. Everyone else, look away.')}
         button={t('I am {name}', { name: called(placer) })}
         onDone={() => setHolder(`${gameNo}/${placer}`)}
       />
@@ -82,29 +83,30 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
         key="open"
         seat={view.turn}
         title={t('All traps are set')}
-        text={t('Put the phone where everyone can see it. Remember your real one, because the board will not show it.')}
+        text={t('Put the phone where everyone can see it. Remember your trap, because the board will not show it.')}
         button={t('Start playing')}
         onDone={() => setOpenGame(gameNo)}
       />
     );
   }
 
-  const [choice, setChoice] = useState<Choice>(NO_CHOICE);
+  const [cell, setCell] = useState<number | null>(null);
   const [trap, setTrap] = useState<TrapKind>('home');
-  const forget = () => { setChoice(NO_CHOICE); setTrap('home'); };
+  const forget = () => { setCell(null); setTrap('home'); };
   useEffect(forget, [placer, gameNo]);
   const mixed = view.options.traps === 'mixed';
   const blitz = view.options.length === 'blitz';
 
   const actor = batch ? null : seatToPlay(room, you, view);
-  const actorSeat = actor === null || room.mode !== 'local' ? {} : { seat: actor };
-  const [picked, setPicked] = useState<{ view: GameView; die: number } | null>(null);
-  const die = actor === null ? null : picked?.view === view ? picked.die : onlyDie(view.legal);
+  const actorSeat = actor === null || room.mode !== 'local' ? null : actor;
   const acting = useGame((s) => s.acting);
   const online = useGame((s) => s.status) === 'open';
   const ready = actor !== null && !acting && online;
+  const autopilot = room.players.some((p) => p.seat === you && p.autopilot);
+  useAutoPlay(view, ready && cover === null && !autopilot, actorSeat, act);
   useTableManners(actor !== null, you, batch);
-  const { tip, dismiss } = useTip(view, die, ready && cover === null, names, gameNo);
+  const { tip, dismiss } = useTip(view, ready && cover === null, gameNo);
+  const seatPart = actorSeat === null ? {} : { seat: actorSeat };
 
   const myStep = latest.phase === view.phase && latest.turn === view.turn && (actor !== null || placer !== null);
 
@@ -120,9 +122,9 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
             onBatchDone={batchDone}
             me={you}
             names={names}
-            moving={ready && view.phase === 'moving' ? { die, onMove: (m) => act({ type: 'move', ...actorSeat, ...m }) } : null}
+            moving={ready && view.phase === 'moving' ? { onMove: (m) => act({ type: 'move', ...seatPart, ...m }) } : null}
             placing={placer !== null && cover === null && !acting
-              ? { ...choice, seat: placer, ...(mixed ? { trap } : {}), onTapCell: (cell) => setChoice((c) => tapCell(c, cell, view.layout.placeable)) }
+              ? { cell, seat: placer, ...(mixed ? { trap } : {}), onTapCell: (c) => { if (view.layout.placeable.includes(c)) { sound.tap(); setCell(c); } } }
               : null}
           />
           <Trouble room={room} you={you} />
@@ -131,15 +133,14 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
           <PlacingDock
             mine={placer !== null}
             waitingFor={room.players.filter((p) => !hasPlaced(p.seat)).map((p) => p.name)}
-            choice={choice}
-            onChoice={setChoice}
+            cell={cell}
+            onCell={setCell}
             placeable={view.layout.placeable}
             trap={mixed ? trap : null}
             onTrap={setTrap}
             onConfirm={() => {
-              if (placer === null || choice.real === null || choice.cells.length !== MARKERS) return;
-              const cells = choice.cells as [number, number, number];
-              act({ type: 'place', ...(room.mode === 'local' ? { seat: placer } : {}), cells, real: cells.indexOf(choice.real), ...(mixed ? { trap } : {}) });
+              if (placer === null || cell === null) return;
+              act({ type: 'place', ...(room.mode === 'local' ? { seat: placer } : {}), cell, ...(mixed ? { trap } : {}) });
               forget(); // the secret leaves this screen with the message
             }}
           />
@@ -149,9 +150,7 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
             cast={cast}
             canRoll={ready && view.phase === 'rolling'}
             mine={actor !== null}
-            die={die}
-            onRoll={() => act({ type: 'roll', ...actorSeat })}
-            onDie={(d) => setPicked({ view, die: d })}
+            onRoll={() => act({ type: 'roll', ...seatPart })}
             stickers={hasChat(room, you)}
             hurry={blitz && myStep && ready}
             tip={tip}
@@ -215,34 +214,29 @@ function Trouble({ room, you }: { room: RoomInfo; you: Seat | null }) {
 interface PlacingDockProps {
   mine: boolean;
   waitingFor: string[];
-  choice: Choice;
-  onChoice: (c: Choice) => void;
+  cell: number | null;
+  onCell: (cell: number) => void;
   placeable: number[];
   trap: TrapKind | null; // null: a classic game, nothing to choose
   onTrap: (kind: TrapKind) => void;
   onConfirm: () => void;
 }
 
-function PlacingDock({ mine, waitingFor, choice, onChoice, placeable, trap, onTrap, onConfirm }: PlacingDockProps) {
+function PlacingDock({ mine, waitingFor, cell, onCell, placeable, trap, onTrap, onConfirm }: PlacingDockProps) {
   if (!mine) {
     return (
-      <section className="dock placing" aria-label={t('Your flags')}>
+      <section className="dock placing" aria-label={t('Hide your trap')}>
         <p className="hint" role="status">{waitingFor.length > 0 ? t('Waiting for {names}', { names: waitingFor.join(', ') }) : t('Here we go')}</p>
       </section>
     );
   }
-  const step = stepOf(choice);
-  const left = MARKERS - choice.cells.length;
-  const hint = {
-    pick: left === MARKERS ? t('Plant 3 flags on cells with a plus') : left === 1 ? t('1 more flag to plant') : t('{n} more flags to plant', { n: left }),
-    arm: t('Now tap the one with the real trap'),
-    confirm: trap ? t('What does your trap do?') : t('Trap set! Tap Hide them'),
-  }[step];
+  const chosen = cell !== null;
+  const hint = !chosen ? t('Tap a cell with a plus to hide your trap') : trap ? t('What does your trap do?') : t('Happy with this spot? Tap Hide it');
   const kind = TRAP_KINDS.find((k) => k.kind === trap);
   return (
-    <section className="dock placing" aria-label={t('Plant your flags')}>
+    <section className="dock placing" aria-label={t('Hide your trap')}>
       <p className="hint" role="status">{hint}</p>
-      {kind && step === 'confirm' && (
+      {kind && chosen && (
         <fieldset className="kinds">
           <legend className="sr-only">{t('What does your trap do?')}</legend>
           <div>
@@ -258,10 +252,8 @@ function PlacingDock({ mine, waitingFor, choice, onChoice, placeable, trap, onTr
         </fieldset>
       )}
       <div className="dock-row">
-        {choice.cells.length === 0
-          ? <Button key="surprise" onClick={() => onChoice(surprise(placeable))}>{t('Surprise me')}</Button>
-          : <Button key="clear" onClick={() => onChoice(NO_CHOICE)}>{t('Start again')}</Button>}
-        {step === 'confirm' && <Button fill="gold" onClick={onConfirm}>{t('Hide them')}</Button>}
+        <Button onClick={() => onCell(surprise(placeable))}>{t('Surprise me')}</Button>
+        {chosen && <Button fill="gold" onClick={onConfirm}>{t('Hide it')}</Button>}
       </div>
     </section>
   );
@@ -272,9 +264,7 @@ interface GameDockProps {
   cast: Cast;
   canRoll: boolean;
   mine: boolean;
-  die: number | null;
   onRoll: () => void;
-  onDie: (die: number) => void;
   stickers: boolean;
   hurry: boolean; // blitz: my turn ends soon if I do nothing
   tip: Tip | null;
@@ -295,7 +285,7 @@ function useNews(story: Story): Story {
   return story.verdict ? story : kept ?? story;
 }
 
-function GameDock({ view, cast, canRoll, mine, die, onRoll, onDie, stickers, hurry, tip, onDismissTip }: GameDockProps) {
+function GameDock({ view, cast, canRoll, mine, onRoll, stickers, hurry, tip, onDismissTip }: GameDockProps) {
   const lastDone = useGame((s) => s.lastDone);
   const batch = useGame((s) => s.batch);
   const roll = useGame((s) => s.roll);
@@ -305,18 +295,17 @@ function GameDock({ view, cast, canRoll, mine, die, onRoll, onDie, stickers, hur
   const hint =
     !mine ? ''
     : isBonus ? t('Bonus roll!')
-    : view.phase === 'rolling' ? t('Roll the dice')
-    : die === null ? t('Pick one die')
+    : view.phase === 'rolling' ? t('Rolling…')
+    : forcedMove(view) || view.phase !== 'moving' ? t('Moving…')
     : t('Tap a token to move it');
 
-  // Dice in hand: while they tumble, and while this screen picks one. In
-  // between, the component keeps the last roll on the table by itself.
-  const rolling = batch?.events.some((e) => e.type === 'rolled') ? batch.view : null;
-  const picking = mine && view.phase === 'moving' ? view : null;
-  const dice = rolling ? roll?.dice ?? null : picking?.dice ?? null;
+  // The die shows a roll while it tumbles and while its move is open. In
+  // between, the component keeps the last face on the table by itself.
+  const rolling = batch?.events.some((e) => e.type === 'rolled') ?? false;
+  const face = rolling || view.phase === 'moving' ? roll?.die ?? null : null;
 
   return (
-    <section className="dock" aria-label={t('Dice')}>
+    <section className="dock" aria-label={t('Die')}>
       {hurry && <TurnClock />}
       {/* One message at a time: a tip, else what just happened to the player,
           else what to do now, else what the others do. */}
@@ -330,15 +319,7 @@ function GameDock({ view, cast, canRoll, mine, die, onRoll, onDie, stickers, hur
         : <p className="ticker">{news.headline}</p>}
       <div className="dock-row">
         {stickers && <Reactions />}
-        <Dice
-          dice={dice}
-          seat={canRoll ? view.turn : roll?.seat ?? view.turn}
-          canRoll={canRoll}
-          onRoll={onRoll}
-          usable={usableDice((rolling ?? picking)?.legal ?? [])}
-          selected={die}
-          onSelect={onDie}
-        />
+        <Dice die={face} id={roll?.id ?? 0} seat={canRoll ? view.turn : roll?.seat ?? view.turn} canRoll={canRoll} onRoll={onRoll} />
       </div>
       <p className="sr-only" aria-live="polite">{story.full} {mine ? hint : ''} {tip?.text}</p>
     </section>

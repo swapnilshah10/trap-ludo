@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import type { Seat } from '../net/protocol';
 import { box } from '../ui/art/ink';
 import type { Moment } from './moment';
-import { Bits, Block, Character, Die, Flag, Ice, INK, Jaws, seatColour, seatDeep, Solid, SwapArrows, WHITE } from './toys';
+import { Bits, Block, Character, Die, Ice, INK, Jaws, seatColour, seatDeep, Solid, Star, SwapArrows, WHITE } from './toys';
 
 export const WIDTH = 1080;
 export const HEIGHT = 1350;
@@ -85,21 +85,6 @@ function trapScene({ owner, victim, trap }: Extract<Moment, { kind: 'trap' }>): 
   };
 }
 
-function bluffScene({ caller, owner }: Extract<Moment, { kind: 'bluff' }>): Scene {
-  const { back, onBack } = backFor([caller, owner]);
-  return {
-    back, onBack,
-    labels: [{ text: t('Fake!'), x: 640, y: 440, width: 380, height: 110, size: 92, colour: onBack, turn: 8 }],
-    art: (
-      <>
-        <Character seat={owner} mood="sad" x={836} y={GROUND + 6} size={3.1} arms="cheeks" />
-        <Flag x={510} y={GROUND + 26} seat={owner} h={190} turn={72} />
-        <Character seat={caller} x={360} y={GROUND + 14} size={4.6} tilt={-2} />
-      </>
-    ),
-  };
-}
-
 function podiumScene(order: Seat[], behind: number | null): Scene {
   const winner = order[0]!;
   const { seat: ground, back, onBack } = backFor([winner]);
@@ -157,14 +142,13 @@ function lostScene(winner: Seat, you: Seat): Scene {
 export function sceneFor(m: Moment, places: Seat[], you: Seat | null): Scene {
   switch (m.kind) {
     case 'trap': return trapScene(m);
-    case 'bluff': return bluffScene(m);
     case 'comeback': return podiumScene([m.winner, ...places.filter((s) => s !== m.winner)], m.behind);
     case 'team': return teamScene(m.winners, places.filter((s) => !m.winners.includes(s)));
     case 'win': return you !== null && you !== m.winner ? lostScene(m.winner, you) : podiumScene([m.winner, ...places.filter((s) => s !== m.winner)], null);
   }
 }
 
-/** Fox against Milo, the bear who hid the flags. No other person is shown. */
+/** Fox against Milo, the bear who hid the traps. No other person is shown. */
 export function dailyScene(rolls: number): Scene {
   return {
     back: BACKS[3]!, onBack: WHITE,
@@ -177,9 +161,8 @@ export function dailyScene(rolls: number): Scene {
         <Bits skip={3} />
         <Character seat={2} mood="sad" x={868} y={GROUND + 4} size={3.2} arms="cheeks" />
         <Solid fill={WHITE} deep={SOFT} edge={20} d={box(306, 456, 468, 350, 84)} />
-        <Flag x={962} y={GROUND + 14} seat={2} h={150} turn={8} />
         <Character seat={0} mood="laugh" x={214} y={GROUND + 10} size={3.8} arms="up" />
-        <Die x={470} y={GROUND - 26} size={104} pips={6} turn={-9} /><Die x={606} y={GROUND - 20} size={104} pips={5} turn={7} />
+        <Die x={540} y={GROUND - 24} size={116} pips={6} turn={-8} />
       </>
     ),
   };
@@ -199,7 +182,7 @@ export function footer(places: Place[], streak: number | null, link: string): { 
     labels.push({ text: name, x: middle(i) - width / 2 + 8, y: 1140, width: width - 16, height: 50, size: 36, colour: INK });
     labels.push({ text: String(place), x: middle(i) + 24, y: 1086, width: 48, height: 48, size: 32, colour: WHITE });
   });
-  const flags = Math.min(7, Math.max(1, streak ?? 1));
+  const stars = Math.min(7, Math.max(1, streak ?? 1));
   if (streak !== null) {
     labels.push({ text: streak === 1 ? t('Streak: 1 day') : t('Streak: {n} days', { n: streak }), x: 90, y: 1108, width: 900, height: 64, size: 50, colour: INK });
   }
@@ -213,7 +196,7 @@ export function footer(places: Place[], streak: number | null, link: string): { 
             <circle cx={middle(i) + 48} cy="1110" r="29" fill={WHITE} /><circle cx={middle(i) + 48} cy="1110" r="24" fill={place === 1 ? ACTION : INK} />
           </g>
         ))}
-        {streak !== null && Array.from({ length: flags }, (_, i) => <Flag key={i} x={540 + (i - (flags - 1) / 2) * 88 - 20} y={1084} seat={2} h={84} />)}
+        {streak !== null && Array.from({ length: stars }, (_, i) => <Star key={i} x={540 + (i - (stars - 1) / 2) * 88} y={1042} />)}
         <Solid fill={ACTION} deep={ACTION_DEEP} edge={8} d={box(436, 1238, 588, 76, 28)} />
       </>
     ),

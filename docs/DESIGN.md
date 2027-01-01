@@ -27,8 +27,8 @@ Simple geometric heads, large expressive eyes, few details, no outline or a thin
 - Springy but quick: UI 140-240 ms, tokens hop about 110 ms per cell with a small squash on landing. Characters blink or react only when something happens. Respect `prefers-reduced-motion`.
 
 ## Board
-Light and easy to read in 5 seconds. Order of attention: movable token, other tokens, flags, slides, cells. One ladder and one snake per side, never crossing. Unused sides stay blank.
-Flags look the same whether real or fake; only the owner sees teeth on the real one.
+Light and easy to read in 5 seconds. Order of attention: movable token, other tokens, slides, cells. One ladder and one snake per side, never crossing. Unused sides stay blank.
+A trap is never drawn on the board, not even for its owner. Only the cell being chosen is marked while hiding, and the trap scene shows it when it fires. One die, which rolls by itself; a forced move plays itself. Up to 4 tokens stand in a 2x2 yard, and all stay readable at 360 px.
 The trap scene is the hero moment: the board dims, jaws snap open, the trap's owner pops up giggling, the token flies home. 1.6 s, skippable.
 
 **Mobile first:** 360x640 portrait without scrolling during play, then landscape and desktop. Touch targets at least 44 px, safe-area insets, `dvh`.
@@ -54,7 +54,7 @@ The same toy table with the evening lamp on: deep blue, calm, never pure black, 
 
 - `--ink` stays the dark ink used inside art and on bright colours in both themes; text uses `--text`.
 - In the dark, surfaces show depth by being lighter, plus a darker solid lower edge. Soft wide shadows nearly vanish.
-- Yards are dark tints of the seat colours. Characters keep their colours and get a thin light rim where they would melt into the background, such as the frog, the bunny and dark noses, flag poles and outlines.
+- Yards are dark tints of the seat colours. Characters keep their colours and get a thin light rim where they would melt into the background, such as the frog, the bunny and dark noses, trap jaws and outlines.
 - White dice stay white, slightly dimmed. Home column and start cells stay clearly coloured.
 - The share picture always uses the light look.
 - Contrast in both themes: text 4.5:1, icons, borders of fields and board marks that carry meaning 3:1.

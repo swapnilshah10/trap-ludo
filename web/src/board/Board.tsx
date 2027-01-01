@@ -13,7 +13,7 @@ import {
 } from './geometry';
 import { type LinkRef, Links, linkId, linksOf } from './LinkArt';
 import { linkPath } from './links';
-import { type Marker, Markers, TokenArt } from './Pieces';
+import { TokenArt, TrapMark } from './Pieces';
 import type { Cue } from './plan';
 import { FrozenSign, Scene } from './Scene';
 import { playSound } from './sound';
@@ -78,16 +78,15 @@ function moveLabel(token: number, from: string, to: string, slide: 'snake' | 'la
   return t('Move token {token} from {from} to {to}', values);
 }
 
-function spotLabel(cell: number, chosen: boolean, real: boolean): string {
+function spotLabel(cell: number, chosen: boolean): string {
   const place = spot(cell);
-  if (!chosen) return place;
-  return real ? t('{place}, real trap', { place }) : t('{place}, fake trap', { place });
+  return chosen ? t('{place}, your trap', { place }) : place;
 }
 
 const TRAP_SOUND = { home: 'laugh', freeze: 'ice', swap: 'swap', steal: 'steal' } as const;
 
 const activeOf = (cue: Cue | null) =>
-  cue && (cue.kind === 'hop' || cue.kind === 'slide' || cue.kind === 'trap' || cue.kind === 'bluff')
+  cue && (cue.kind === 'hop' || cue.kind === 'slide' || cue.kind === 'trap')
     ? tokenKey(cue.seat, cue.token) : null;
 
 export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, moving, placing }) => {
@@ -110,7 +109,6 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
     if (cue.kind === 'plant') playSound('plant');
     if (cue.kind === 'hop') playSound('step');
     if (cue.kind === 'slide') playSound(cue.slide);
-    if (cue.kind === 'bluff' && !cue.quick) playSound('bluff');
     if (cue.kind === 'trap' && cue.phase === 'open') playSound('snap');
     if (cue.kind === 'trap' && cue.phase === 'laugh') playSound(TRAP_SOUND[cue.type]);
     if (cue.kind === 'swap') playSound('pass');
@@ -126,7 +124,8 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
     if (!el || typeof el.animate !== 'function') return;
     const go = (frames: Keyframe[], easing = 'linear') =>
       running.current.push(el.animate(frames, { duration: ms, easing, fill: 'both' }));
-    const at = (progress: number) => progressPose(cue.seat, cue.token, progress, me);
+    const pieces = view.options.pieces;
+    const at = (progress: number) => progressPose(cue.seat, cue.token, progress, me, pieces);
     const pit = (cell: number): Pose => ({ ...cellPoint(cell, me), s: 1 });
 
     switch (cue.kind) {
@@ -148,15 +147,6 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
         })), cue.slide === 'snake' ? 'cubic-bezier(.45,.05,.6,1)' : 'linear');
         break;
       }
-      case 'bluff': {
-        const p = pit(cue.cell);
-        go(cue.quick
-          ? [{ transform: place(p) }, { transform: place({ ...p, s: 1.12 }) }, { transform: place(p) }]
-          : [0, -7, 7, -5, 5, 0, 0].map((x, i) => ({
-            transform: place({ ...p, x: p.x + x / 100, y: p.y - (i === 5 ? 0.3 : 0), s: i === 5 ? 1.15 : 1 }),
-          })));
-        break;
-      }
       case 'trap': {
         const p = pit(cue.cell);
         if (cue.phase === 'open') {
@@ -175,7 +165,7 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
       case 'swap': {
         go(bowFrames(at(cue.from), at(cue.to)), 'cubic-bezier(.4,.1,.5,1)');
         const other = tokenEls.current.get(tokenKey(cue.owner, cue.ownerToken));
-        const pose = (progress: number) => progressPose(cue.owner, cue.ownerToken, progress, me);
+        const pose = (progress: number) => progressPose(cue.owner, cue.ownerToken, progress, me, pieces);
         if (other) running.current.push(other.animate(bowFrames(pose(cue.ownerFrom), pose(cue.ownerTo)), { duration: ms, easing: 'cubic-bezier(.4,.1,.5,1)', fill: 'both' }));
         break;
       }
@@ -188,7 +178,7 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
         break;
       }
     }
-  }, [me]);
+  }, [me, view.options.pieces]);
 
   const { shown, cue, busy, skipScene } = useBatch(view, batch, onBatchDone, animate);
 
@@ -214,6 +204,7 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
   const current = batch ? batch.view : view;
   const layout = current.layout;
   const layoutKey = JSON.stringify([layout.ladders, layout.snakes, layout.safe]);
+  const { pieces } = current.options;
   const seatsKey = Object.keys(shown.tokens).join(',');
   const nameKey = SEATS.map((s) => (names[s] ?? '').replace(/\n/g, ' ')).join('\n');
 
@@ -228,15 +219,14 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
   const active = activeOf(cue);
   const poses = useMemo(() => tokenPoses(shown.tokens, me, active), [shown.tokens, me, active]);
 
-  // Movable tokens for the selected die.
+  // The tokens that may move with this roll.
   const targets = useMemo(() => {
-    const die = moving?.die ?? null;
-    if (busy || !moving || die === null || !view.dice) return [];
+    const pips = view.die;
+    if (busy || !moving || pips === null) return [];
     const seat = view.turn;
-    const pips = view.dice[die];
-    return view.legal.filter((m) => m.die === die).map((move) => {
+    return view.legal.map((move) => {
       const progress = shown.tokens[seat]?.[move.token] ?? YARD;
-      const pose = poses.get(tokenKey(seat, move.token)) ?? progressPose(seat, move.token, progress, me);
+      const pose = poses.get(tokenKey(seat, move.token)) ?? progressPose(seat, move.token, progress, me, pieces);
       return { x: pose.x, y: pose.y, move, seat, progress, pose, dest: destination(seat, progress, pips, view.layout) };
     });
   }, [busy, moving, view, shown.tokens, poses, me]);
@@ -246,22 +236,8 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
     [placing !== null, busy, layoutKey, me],
   );
 
-  // `real` may be a cell or an index into `cells`. Cells below 3 are never placeable.
-  const realCell = placing && placing.real !== null
-    ? (placing.cells.includes(placing.real) ? placing.real : placing.cells[placing.real] ?? null) : null;
-
-  const placingKey = placing ? `${placing.seat}:${placing.cells.join()}:${realCell}:${placing.trap}` : '';
+  // Slides that a move would use.
   const { teams } = current.options;
-  const badges = teams || current.options.traps === 'mixed';
-  const markers = useMemo<Marker[]>(() => {
-    const placed = shown.markers.map((m) => ({ key: String(m.id), owner: m.owner, cell: m.cell, real: m.real, kind: m.kind }));
-    if (!placing) return placed;
-    const mine = placing.cells.map((cell) => ({ key: `p${cell}`, owner: placing.seat, cell, real: cell === realCell, kind: placing.trap }));
-    // A partner's flags are no secret, so the team can plan together.
-    return teams ? [...mine, ...placed.filter((m) => m.owner !== placing.seat)] : mine;
-  }, [placingKey, shown.markers, teams]);
-
-  // Slides that a move with the selected die would use.
   const onOffer: LinkRef[] = targets.filter((t) => t.dest.slide !== null).map((t) => ({
     kind: t.dest.slide!, from: (13 * t.seat + t.dest.land) % 52, to: (13 * t.seat + t.dest.final) % 52,
   }));
@@ -273,7 +249,6 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
   const linkAt = (p: Pt): LinkRef | null => {
     const near = (q: Pt, r: number) => Math.hypot(q.x - p.x, q.y - p.y) < r;
     if ([...poses.values()].some((q) => near(q, 0.6))) return null;
-    if (markers.some((m) => near(cellPoint(m.cell, me), 0.6))) return null;
     let best: LinkRef | null = null;
     let reach = 0.75;
     for (const l of linksOf(layout)) {
@@ -361,7 +336,7 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
       onPointerCancel={() => setAim(null)}
       onKeyDown={onKeyDown}
     >
-      <BoardArt layoutKey={layoutKey} layout={layout} me={me} seats={seatsKey} names={nameKey} teams={teams} />
+      <BoardArt layoutKey={layoutKey} layout={layout} me={me} seats={seatsKey} names={nameKey} teams={teams} pieces={pieces} />
       <Links layoutKey={layoutKey} layout={layout} me={me} strength={strength} lit={lit} viewBox={VIEWBOX} />
       <div className="tl-inner" ref={inner}>
         <svg className="tl-layer" viewBox={`0 0 ${GRID} ${GRID}`} aria-hidden="true">
@@ -378,7 +353,7 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
               <path d="M-.17 0H.17M0-.17V.17" stroke="var(--tl-hint)" strokeWidth=".11" strokeLinecap="round" />
             </g>
           ))}
-          <Markers markers={markers} me={me} vanishing={cue?.kind === 'vanish' ? cue.ids.join() : ''} badges={badges} />
+          {placing && !busy && placing.cell !== null && <TrapMark cell={placing.cell} me={me} kind={placing.trap} />}
           {picked && [picked.from, picked.to].map((c) => {
             const p = cellPoint(c, me);
             return (
@@ -389,7 +364,7 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
             );
           })}
           {targets.map((t) => (
-            <Preview key={t.move.token} target={t} me={me} strong={focus === t.move.token || targets.length === 1} />
+            <Preview key={t.move.token} target={t} me={me} pieces={pieces} strong={focus === t.move.token || targets.length === 1} />
           ))}
           {aim !== null && (() => {
             const p = cellPoint(aim, me);
@@ -425,11 +400,11 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
         {shown.frozen.map((seat) => <FrozenSign key={seat} seat={seat} me={me} name={names[seat] ?? ''} />)}
         <Scene cue={cue} me={me} />
         {spots.map((s) => {
-          const chosen = placing!.cells.includes(s.cell);
+          const chosen = placing!.cell === s.cell;
           return (
             <button
               key={s.cell} type="button" className="tl-hit" data-key={s.cell} aria-pressed={chosen}
-              aria-label={spotLabel(s.cell, chosen, s.cell === realCell)}
+              aria-label={spotLabel(s.cell, chosen)}
               style={{ left: `${(s.x / GRID) * 100}%`, top: `${(s.y / GRID) * 100}%` }}
             />
           );
@@ -453,13 +428,13 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
 interface Target { seat: Seat; progress: number; pose: Pose; move: { token: number }; dest: ReturnType<typeof destination> }
 
 /** Dots along the way and a ghost ring where the token will stop. */
-function Preview({ target, me, strong }: { target: Target; me: Seat | null; strong: boolean }) {
+function Preview({ target, me, pieces, strong }: { target: Target; me: Seat | null; pieces: number; strong: boolean }) {
   const { seat, progress, dest, move } = target;
   const dots: Pt[] = [];
-  for (let p = Math.max(progress, YARD) + 1; p < dest.land; p++) dots.push(progressPose(seat, move.token, p, me));
+  for (let p = Math.max(progress, YARD) + 1; p < dest.land; p++) dots.push(progressPose(seat, move.token, p, me, pieces));
   if (progress <= YARD) dots.length = 0;
-  const entry = dest.slide ? progressPose(seat, move.token, dest.land, me) : null;
-  const end = progressPose(seat, move.token, dest.final, me);
+  const entry = dest.slide ? progressPose(seat, move.token, dest.land, me, pieces) : null;
+  const end = progressPose(seat, move.token, dest.final, me, pieces);
   const colour = `var(--tl-mark-${seat % 4})`;
   return (
     <g opacity={strong ? 1 : 0.92}>

@@ -31,7 +31,7 @@ function TeamBadge({ seat, x, y }: { seat: Seat; x: number; y: number }) {
   );
 }
 
-function Yard({ seat, me, name, teams }: { seat: Seat; me: Seat | null; name: string; teams: boolean }) {
+function Yard({ seat, me, name, teams, pieces }: { seat: Seat; me: Seat | null; name: string; teams: boolean; pieces: number }) {
   const mid = turn({ x: 3, y: 12 }, quarterOf(seat, me));
   const p = platePoint(seat, me);
   const h = PLATE / 2;
@@ -41,10 +41,10 @@ function Yard({ seat, me, name, teams }: { seat: Seat; me: Seat | null; name: st
       <rect x={mid.x - 2.94} y={mid.y - 2.94} width="5.88" height="5.88" rx=".85" fill={`var(--tint-${seat})`} />
       <rect x={p.x - h} y={p.y - h + 0.14} width={PLATE} height={PLATE} rx=".75" fill={seatColour(seat)} opacity=".35" />
       <rect x={p.x - h} y={p.y - h} width={PLATE} height={PLATE} rx=".75" fill="var(--tl-card)" />
-      {[0, 1].map((t) => {
-        const s = progressPose(seat, t, -1, me);
+      {Array.from({ length: pieces }, (_, t) => {
+        const s = progressPose(seat, t, -1, me, pieces);
         return (
-          <g key={t} transform={`translate(${s.x} ${s.y}) scale(.066)`} opacity="var(--tl-ghost)"><Glyph seat={seat} fill={seatColour(seat)} /></g>
+          <g key={t} transform={`translate(${s.x} ${s.y}) scale(${(0.0635 * s.s).toFixed(4)})`} opacity="var(--tl-ghost)"><Glyph seat={seat} fill={seatColour(seat)} /></g>
         );
       })}
       {teams && <TeamBadge seat={seat} x={p.x} y={p.y + 1.24} />}
@@ -90,18 +90,18 @@ function Centre({ me, playing }: { me: Seat | null; playing: Seat[] }) {
   );
 }
 
-interface Props { layoutKey: string; layout: Layout; me: Seat | null; seats: string; names: string; teams: boolean }
+interface Props { layoutKey: string; layout: Layout; me: Seat | null; seats: string; names: string; teams: boolean; pieces: number }
 
 /** `layoutKey`, `seats` and `names` are strings so that memo sees equal boards as equal. */
-export const BoardArt = memo(({ me, seats, names, teams }: Props) => {
+export const BoardArt = memo(({ me, seats, names, teams, pieces }: Props) => {
   const labels = names.split('\n');
   const playing = seats.split(',').map(Number);
   return (
     <svg className="tl-art" viewBox={VIEWBOX} role="img" aria-label={text('Trap Ludo board')}>
       <rect x={-MARGIN} y={-MARGIN} width={GRID + 2 * MARGIN} height={GRID + 2 * MARGIN} rx="1.1" fill={BOARD} />
-      {playing.map((s) => <Yard key={s} seat={s} me={me} name={labels[s] ?? ''} teams={teams} />)}
+      {playing.map((s) => <Yard key={s} seat={s} me={me} name={labels[s] ?? ''} teams={teams} pieces={pieces} />)}
       <Cells me={me} playing={playing} />
       <Centre me={me} playing={playing} />
     </svg>
   );
-}, (a, b) => a.layoutKey === b.layoutKey && a.me === b.me && a.seats === b.seats && a.names === b.names && a.teams === b.teams);
+}, (a, b) => a.layoutKey === b.layoutKey && a.me === b.me && a.seats === b.seats && a.names === b.names && a.teams === b.teams && a.pieces === b.pieces);

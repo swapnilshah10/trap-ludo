@@ -11,7 +11,6 @@ const NEAR = 15; // steps from home that make a trap hurt
 
 export type Moment =
   | { kind: 'trap'; owner: Seat; victim: Seat; trap: TrapKind; toGo: number | null } // toGo: steps the victim had left
-  | { kind: 'bluff'; caller: Seat; owner: Seat; times: number }
   | { kind: 'comeback'; winner: Seat; behind: number }
   | { kind: 'team'; winners: Seat[] }
   | { kind: 'win'; winner: Seat };
@@ -25,7 +24,6 @@ export function winnersOf(view: GameView): Seat[] {
   return view.winners.length > 0 ? view.winners : view.ranking.slice(0, 1);
 }
 
-const partner = (view: GameView, a: Seat, b: Seat) => view.options.teams && a !== b && (a + b) % 2 === 0;
 const progress = (view: GameView, seat: Seat) =>
   (view.seats.find((s) => s.seat === seat)?.tokens ?? []).reduce<number>((sum, t) => sum + Math.max(0, t), 0);
 
@@ -47,7 +45,6 @@ export function momentsOf({ view, log, you, humans }: Game): Moment[] {
   const iWon = you !== null && winners.includes(you);
   const mine = (seat: Seat) => you === null || seat === you;
 
-  const calls = new Map<Seat, { owner: Seat; times: number; brave: boolean }>();
   for (const { events } of log) {
     let at: number | null = null; // where the moving token has just landed
     for (const e of events) {
@@ -58,15 +55,7 @@ export function momentsOf({ view, log, you, humans }: Game): Moment[] {
           + (isNear(toGo) ? 12 : 0) + (humans.includes(e.seat) && humans.includes(e.owner) ? 3 : 0);
         found.push([score, { kind: 'trap', owner: e.owner, victim: e.seat, trap: e.kind, toGo }]);
       }
-      if (e.type === 'bluffed' && mine(e.seat) && !partner(view, e.seat, e.owner)) {
-        const before = calls.get(e.seat);
-        const brave = at !== null && at >= 35;
-        calls.set(e.seat, { owner: e.owner, times: (before?.times ?? 0) + 1, brave: brave || (before?.brave ?? false) });
-      }
     }
-  }
-  for (const [caller, { owner, times, brave }] of calls) {
-    found.push([(you === null ? 50 : 60) + 4 * (times - 1) + (brave ? 9 : 0), { kind: 'bluff', caller, owner, times }]);
   }
   if (view.options.teams) {
     found.push([iWon || you === null ? 78 : 30, { kind: 'team', winners }]);

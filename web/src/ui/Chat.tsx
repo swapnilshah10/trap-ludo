@@ -9,7 +9,7 @@ import { unreadIn } from '../net/store';
 import { ChatIcon, CloseIcon, FaceIcon } from './art/icons';
 import { Button, IconButton } from './controls';
 
-const PHRASES = [t('Good luck!'), t('Nice trap!'), t('It’s a bluff!'), t('Hurry up!'), t('Oh no!'), t('So close!'), t('Well played!'), t('One more game?')];
+const PHRASES = [t('Good luck!'), t('Nice trap!'), t('Hurry up!'), t('Oh no!'), t('So close!'), t('Well played!'), t('One more game?')];
 const EMOJI = [...'😀😂🤣😅😊😍😎🤔😏😱😭😡🥳🤯😴🙈👍👎👏🙏💪🤞🤝👀🔥🎉💯💀🐍🎲'];
 const PAUSE_MS = 1000; // the server takes one message a second
 
@@ -131,7 +131,7 @@ function Panel({ room, you, yourTurn }: { room: RoomInfo; you: Seat | null; your
         ))}
       </ul>}
       <ul className="lines" role="log" aria-label={t('Messages')} tabIndex={0} ref={list}>
-        {lines.length === 0 && <li className="none">{t('No messages yet. Say hello, or start bluffing.')}</li>}
+        {lines.length === 0 && <li className="none">{t('No messages yet. Say hello, or wish each other luck.')}</li>}
         {lines.map((l) => (
           <li key={l.id} className={l.seat === you ? 'own' : ''}>
             <Emblem seat={l.seat} size={26} />

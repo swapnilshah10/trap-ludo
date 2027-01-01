@@ -14,7 +14,7 @@ import { useMyName } from './useMyName';
 const MODES: { mode: NewMode; art: ReactNode; title: string; text: string }[] = [
   { mode: 'friends', art: <FriendsArt />, title: t('Play with friends'), text: t('Send a link, 2 to 4 players') },
   { mode: 'local', art: <PassArt />, title: t('Pass and play'), text: t('One phone for everyone') },
-  { mode: 'bot', art: <BotArt />, title: t('Play a bot'), text: t('It bluffs too') },
+  { mode: 'bot', art: <BotArt />, title: t('Play a bot'), text: t('It sets traps too') },
 ];
 
 function DailyEntry() {

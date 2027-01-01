@@ -19,14 +19,14 @@ class FakeSocket implements SocketLike {
   get(msg: ServerMsg) { this.onmessage?.({ data: JSON.stringify(msg) }); }
 }
 
-const CLASSIC: Options = { length: 'normal', teams: false, traps: 'classic' };
+const CLASSIC: Options = { length: 'normal', teams: false, traps: 'classic', pieces: 2 };
 const room: RoomInfo = { code: 'MANGO', mode: 'online', host: 0, started: true, options: CLASSIC, daily: null, players: [] };
 const view = (over: Partial<GameView> = {}): GameView => ({
   phase: 'rolling', layout: { ladders: [], snakes: [], safe: [], placeable: [] },
-  seats: [], markers: [], turn: 0, dice: null, legal: [], rolls_used: 0, ranking: [],
+  seats: [], turn: 0, die: null, legal: [], rolls_used: 0, ranking: [],
   options: CLASSIC, winners: [], frozen: [], rolls_total: 0, ...over,
 });
-const roll = (seat: number): GameEvent[] => [{ type: 'rolled', seat, dice: [1, 2] }];
+const roll = (seat: number): GameEvent[] => [{ type: 'rolled', seat, die: 2 }];
 const update = (seq: number, events = roll(0), over: Partial<GameView> = {}, ms_left: number | null = null, clock_ms: number | null = null): ServerMsg =>
   ({ type: 'update', seq, events, view: view({ rolls_used: seq, ...over }), ms_left, clock_ms });
 
@@ -92,13 +92,13 @@ describe('queue of updates', () => {
 
 it('keeps the last roll on the table after the view has dropped it', () => {
   const { now } = started();
-  FakeSocket.last.get(update(2, [{ type: 'rolled', seat: 1, dice: [2, 3] }, { type: 'no_move', seat: 1 }, { type: 'turn', seat: 2 }]));
-  FakeSocket.last.get(update(3, [{ type: 'rolled', seat: 2, dice: [5, 5] }]));
-  expect(now().roll).toEqual({ seat: 1, dice: [2, 3] });
+  FakeSocket.last.get(update(2, [{ type: 'rolled', seat: 1, die: 3 }, { type: 'no_move', seat: 1 }, { type: 'turn', seat: 2 }]));
+  FakeSocket.last.get(update(3, [{ type: 'rolled', seat: 2, die: 5 }]));
+  expect(now().roll).toEqual({ seat: 1, die: 3, id: 2 });
   now().batchDone(2);
-  expect(now().roll).toEqual({ seat: 2, dice: [5, 5] });
+  expect(now().roll).toEqual({ seat: 2, die: 5, id: 3 });
   now().batchDone(3);
-  expect(now().roll).toEqual({ seat: 2, dice: [5, 5] });
+  expect(now().roll).toEqual({ seat: 2, die: 5, id: 3 });
 });
 
 describe('lost connection', () => {

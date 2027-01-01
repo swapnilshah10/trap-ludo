@@ -23,25 +23,22 @@ async function playToEnd() {
   for (let i = 0; !screen.queryByRole('heading', { name: 'You know the game!' }); i++) {
     if (i > 150) throw new Error(`stuck at: ${says()}`);
     const cells = document.querySelectorAll<HTMLElement>('.tl-hit[aria-pressed]');
-    const planted = [...cells].filter((c) => c.getAttribute('aria-pressed') === 'true');
     const next = document.querySelector('[data-next]');
     if (next) fireEvent.click(next);
-    else if (cells.length > 0) fireEvent.click(planted.length < 3 ? [...cells].find((c) => !planted.includes(c))! : planted[0]!);
-    else if (document.activeElement instanceof HTMLButtonElement) fireEvent.click(document.activeElement);
+    else if (cells.length > 0) fireEvent.click(cells[0]!);
+    else if (document.activeElement instanceof HTMLButtonElement && document.activeElement.closest('.tl-board')) fireEvent.click(document.activeElement);
     await wait(700);
   }
 }
 
 describe('Tutorial', () => {
-  it('plays the first move and lands on the next control', async () => {
+  it('rolls by itself, and the learner taps a token', async () => {
     setup();
     click('Start');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Roll' }));
-    click('Roll');
-    await wait(1200);
-    expect(says()).toContain('Tap the 2');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Die 1: 2' }));
-    click('Die 1: 2');
+    await wait(1300);
+    await wait(1500);
+    expect(says()).toContain('Tap the token near the ladder');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Move token 1/ }));
     click(/Move token 1/);
     await wait(2500);
     expect(says()).toContain('Up you go');
@@ -56,7 +53,7 @@ describe('Tutorial', () => {
     click('Start');
     expect(onStep.mock.calls).toEqual([[1], [2]]);
     await playToEnd();
-    const all = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n]);
+    const all = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n]);
     expect(onStep.mock.calls).toEqual(all);
     expect(screen.getByText('Now try it for real, against an Easy bot.')).toBeTruthy();
     click('Repeat the lesson');
@@ -99,8 +96,7 @@ describe('Tutorial', () => {
     const { unmount } = setup();
     const error = vi.spyOn(console, 'error');
     click('Start');
-    click('Roll');
-    await wait(200);
+    await wait(1300);
     unmount();
     await wait(0);
     expect(vi.getTimerCount()).toBe(0);

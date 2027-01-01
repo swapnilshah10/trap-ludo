@@ -1,7 +1,7 @@
 import './account.css';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { BackIcon, ThreePitsArt } from '../ui/art/icons';
+import { BackIcon, HiddenPitArt } from '../ui/art/icons';
 import { Button, Dialog, IconButton, NameField } from '../ui/controls';
 import { go } from '../ui/router';
 import { type FailCode, failCode } from './api';
@@ -103,7 +103,7 @@ function Record({ onPlay }: { onPlay: () => void }) {
   if (stats.total.games === 0 && games.length === 0) {
     return (
       <div className="acc-state">
-        <ThreePitsArt />
+        <HiddenPitArt />
         <h2>{t('A clean sheet')}</h2>
         <p>{t('Finish one game and your wins, traps and tumbles show up here. Pass-and-play games do not count, because everyone shares one screen.')}</p>
         <Button fill="gold" className="big" onClick={onPlay}>{t('Play a game')}</Button>

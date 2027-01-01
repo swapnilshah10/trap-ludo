@@ -74,9 +74,9 @@ export const stampText = (stamp: Stamp): string => ({ lead: t('You lead'), even:
 
 export function cheek(s: Stats): string {
   if (s.total.games === 0) return t('Nothing counted yet. The board is waiting.');
-  if (s.total.wins === 0) return t('No win yet. The dice owe you one.');
+  if (s.total.wins === 0) return t('No win yet. The die owes you one.');
   if (s.current_streak >= 3) return t('You are on a roll. The others are getting nervous.');
-  if (s.traps_landed > s.times_trapped) return t('Nobody should trust your flags.');
-  if (s.times_trapped > s.traps_landed) return t('You do like stepping on flags.');
+  if (s.traps_landed > s.times_trapped) return t('Nobody is safe from your traps.');
+  if (s.times_trapped > s.traps_landed) return t('You do like finding traps with your feet.');
   return t('Neat and tidy. Suspiciously tidy.');
 }

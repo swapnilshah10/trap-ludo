@@ -1,12 +1,10 @@
 import { type ReactNode, useState } from 'react';
 import { Emblem } from '../board';
 import { t } from '../i18n';
-import { ThreePitsArt } from '../ui/art/icons';
 import { GUIDE_ART } from '../ui/art/guide';
-import { GOLD } from '../ui/art/ink';
 import { Button } from '../ui/controls';
 import type { Level, Rival, Stats } from './api-types';
-import { BotFace, ClockArt, DodgeArt, KnockedArt, LadderArt, MedalArt, PeopleFace, PitArt, SnakeArt, StreakFlag } from './art';
+import { BotFace, ClockArt, KnockedArt, LadderArt, MedalArt, PeopleFace, PitArt, SnakeArt, StreakStar } from './art';
 import { Avatar } from './Avatar';
 import { cheek, duelText, duration, exactDuration, type Stamp, stampFor, stampText } from './format';
 
@@ -14,14 +12,14 @@ const FLAGS = 10;
 
 export function Headline({ stats }: { stats: Stats }) {
   const { total, current_streak: now, best_streak: best } = stats;
-  const flags = Math.min(FLAGS, Math.max(best, 5));
+  const stars = Math.min(FLAGS, Math.max(best, 5));
   return (
     <section className="acc-headline" aria-label={t('Wins and streaks')}>
       <p className="acc-wins"><b>{total.wins}</b> <span>{total.wins === 1 ? t('win') : t('wins')}</span></p>
       <p>{total.games === 1 ? t('1 game played') : t('{n} games played', { n: total.games })}</p>
       <div className="acc-streak">
         <div className="acc-flags" aria-hidden="true">
-          {Array.from({ length: flags }, (_, i) => <StreakFlag key={i} up={i < now} />)}
+          {Array.from({ length: stars }, (_, i) => <StreakStar key={i} up={i < now} />)}
         </div>
         <p>
           {now === 0 ? t('No streak right now') : now === 1 ? t('1 win in a row') : t('{n} wins in a row', { n: now })}
@@ -35,8 +33,7 @@ export function Headline({ stats }: { stats: Stats }) {
 
 export function Tricks({ stats: s }: { stats: Stats }) {
   const tiles: [art: ReactNode, n: number, label: string][] = [
-    [<PitArt victim={0} flag={GOLD} />, s.times_trapped, s.times_trapped === 1 ? t('time trapped') : t('times trapped')],
-    [<ThreePitsArt />, s.bluffs_called, s.bluffs_called === 1 ? t('fake stepped on') : t('fakes stepped on')],
+    [<PitArt victim={0} />, s.times_trapped, s.times_trapped === 1 ? t('time trapped') : t('times trapped')],
     [GUIDE_ART.knock, s.captures, s.captures === 1 ? t('token knocked out') : t('tokens knocked out')],
     [<KnockedArt />, s.times_captured, s.times_captured === 1 ? t('time knocked out') : t('times knocked out')],
     [<SnakeArt />, s.snakes, s.snakes === 1 ? t('snake slid down') : t('snakes slid down')],
@@ -49,10 +46,6 @@ export function Tricks({ stats: s }: { stats: Stats }) {
         <li className="acc-hero">
           <div className="acc-pit"><PitArt victim={1} /><Emblem seat={0} size={52} mood="laugh" /></div>
           <p><b>{s.traps_landed}</b> {s.traps_landed === 1 ? t('player fell into your trap') : t('players fell into your traps')}</p>
-        </li>
-        <li className="acc-wide">
-          <DodgeArt />
-          <p><b>{s.fakes_believed}</b> {s.fakes_believed === 1 ? t('time a rival steered clear of your fake') : t('times a rival steered clear of your fakes')}</p>
         </li>
         {tiles.map(([art, n, label], i) => <li key={i}>{art}<p><b>{n}</b> {label}</p></li>)}
         <li><ClockArt /><p><b className="acc-time">{duration(s.play_seconds)}</b> {t('at the board')}</p></li>

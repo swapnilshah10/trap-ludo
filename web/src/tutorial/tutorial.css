@@ -60,12 +60,6 @@ html:not([lang='en']) .tut { --tut-coach: 100px; }
 html:not([lang='en']) .tut-coach h2 { line-height: 1.3; }
 html:not([lang='en']) .tut-coach p { line-height: 1.35; }
 
-@media (orientation: portrait) and (max-height: 700px) {
-  /* The arrow under the dice still needs its place below them. */
-  .tut-dock { align-items: start; padding-top: 26px; }
-  html:not([lang='en']) .tut-dock { padding-top: 10px; }
-}
-
 /* ---- pointers ---- */
 
 .tut-ring { transform-box: fill-box; transform-origin: center; animation: tut-ring 800ms ease-in-out infinite alternate; }
@@ -77,28 +71,7 @@ html:not([lang='en']) .tut-coach p { line-height: 1.35; }
 @keyframes tut-ring-strong { from { transform: scale(0.95); } to { transform: scale(1.6); } }
 .tut[data-strong] .tut-arrow { animation-duration: 300ms; }
 
-/* Dice and Roll: the same arrow, under the button. */
-.tut-dock[data-point~='die0'] [role='group'] > button:nth-of-type(1)::before,
-.tut-dock[data-point~='die1'] [role='group'] > button:nth-of-type(2)::before,
-.tut-dock[data-point~='roll'] [role='group'] > button:nth-of-type(3)::before {
-  content: '';
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  top: calc(100% + 2px);
-  width: 34px;
-  height: 39px;
-  margin-left: -17px;
-  background: var(--link); /* the file is only the shape */
-  mask: url('./pointer.svg') center / contain no-repeat;
-  pointer-events: none;
-  animation: tut-bob 600ms ease-in-out infinite alternate;
-}
-@keyframes tut-bob { from { transform: translateY(7px); } to { transform: none; } }
-.tut[data-strong] .tut-dock [role='group'] > button::before { animation-duration: 300ms; }
-.tut[data-strong] .tut-dock[data-point~='die0'] [role='group'] > button:nth-of-type(1),
-.tut[data-strong] .tut-dock[data-point~='die1'] [role='group'] > button:nth-of-type(2),
-.tut[data-strong] .tut-dock[data-point~='roll'] [role='group'] > button:nth-of-type(3),
+/* A gentle nudge for the button to tap. */
 .tut[data-strong] .tut-dock[data-point~='next'] .btn { animation: tut-nudge 420ms ease-in-out infinite alternate; }
 @keyframes tut-nudge { from { transform: none; } to { transform: scale(1.07); } }
 

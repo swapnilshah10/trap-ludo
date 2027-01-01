@@ -34,15 +34,8 @@ export function funnyLine(tally: Tally, { names, you }: Cast): string {
   if (victim && victim.n >= 2) {
     const values = { name: called(victim.seat), times: times(victim.n) };
     lines.push(victim.seat === you
-      ? t('You went back to the yard {times} and still blame the dice.', values)
-      : t('{name} went back to the yard {times} and still blames the dice.', values));
-  }
-  const nervous = top(tally.fakesHit);
-  if (nervous) {
-    const values = { name: called(nervous.seat), times: times(nervous.n) };
-    lines.push(nervous.seat === you
-      ? t('You stepped on a fake {times} and lived to tell it.', values)
-      : t('{name} stepped on a fake {times} and lived to tell it.', values));
+      ? t('You went back to the yard {times} and still blame the die.', values)
+      : t('{name} went back to the yard {times} and still blames the die.', values));
   }
   const snack = top(tally.snakes);
   if (snack) {

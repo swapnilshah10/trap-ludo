@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Art, BLUE, box, circle, Dot, Flag, GOLD, Head, INK, Line, OUTLINE, PAPER, PIT, Pit, RED, RIM, SLATE, TEAL, Toy, WOOD, WOOD_DEEP } from './ink';
+import { Art, BLUE, box, circle, Dot, GOLD, Head, INK, Line, OUTLINE, PAPER, PIT, Pit, RED, RIM, SLATE, TEAL, Toy, WOOD, WOOD_DEEP } from './ink';
 
 // Icons take the colour of the text around them.
 const Stroke = ({ d, w }: { d: string; w?: number }) => <Line d={d} w={w} color="currentColor" />;
@@ -64,10 +64,9 @@ export const Die = ({ x, y, size = 28, pips, off }: { x: number; y: number; size
   );
 };
 
-export const TwoDiceArt = () => (
+export const OneDieArt = () => (
   <Art box="0 0 76 60">
-    <g transform="rotate(8 56 34)" opacity=".5"><Die x={45} y={24} size={25} pips={2} off /></g>
-    <g transform="rotate(-7 20 30)"><Die x={4} y={11} size={34} pips={6} /></g>
+    <g transform="rotate(-7 38 30)"><Die x={19} y={11} size={38} pips={6} /></g>
   </Art>
 );
 
@@ -84,11 +83,11 @@ export const SnakeLadderArt = () => (
   </Art>
 );
 
-export const ThreePitsArt = () => (
+export const HiddenPitArt = () => (
   <Art box="0 0 76 60">
-    {[12, 36, 60].map((x) => <path key={x} d={circle(x, 48, 11, 5.5)} fill={PIT} />)}
-    <path d="M27 47l3 6l3-6l3 6l3-6l3 6l3-6Q45 55 36 55T27 47Z" fill={PAPER} />
-    {[10, 34, 58].map((x) => <Flag key={x} x={x} y={47} fill={RED} h={30} />)}
+    <path d={circle(38, 40, 24, 11)} fill={PIT} />
+    <path d="M22 40l4 9l4-9l4 9l4-9l4 9l4-9l4 9l4-9Q52 53 38 53T22 40Z" fill={PAPER} />
+    <Line w={5} color={SLATE} d="M38 6V22M30 14H46" />
   </Art>
 );
 

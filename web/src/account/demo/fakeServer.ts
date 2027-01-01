@@ -9,13 +9,13 @@ export const STATS: Stats = {
   total: { games: 42, wins: 23 },
   vs_people: { games: 12, wins: 5 },
   vs_bots: { easy: { games: 15, wins: 13 }, medium: { games: 8, wins: 4 }, hard: { games: 7, wins: 1 } },
-  current_streak: 3, best_streak: 6, traps_landed: 31, bluffs_called: 18, times_trapped: 14,
-  captures: 57, times_captured: 49, snakes: 38, ladders: 44, fakes_believed: 26, play_seconds: 30360, fastest_win_seconds: 372,
+  current_streak: 3, best_streak: 6, traps_landed: 31, times_trapped: 14,
+  captures: 57, times_captured: 49, snakes: 38, ladders: 44, play_seconds: 30360, fastest_win_seconds: 372,
 };
 const none = { games: 0, wins: 0 };
 const NO_STATS: Stats = {
   total: none, vs_people: none, vs_bots: { easy: none, medium: none, hard: none }, current_streak: 0, best_streak: 0,
-  traps_landed: 0, bluffs_called: 0, times_trapped: 0, captures: 0, times_captured: 0, snakes: 0, ladders: 0, fakes_believed: 0,
+  traps_landed: 0, times_trapped: 0, captures: 0, times_captured: 0, snakes: 0, ladders: 0,
   play_seconds: 0, fastest_win_seconds: null,
 };
 

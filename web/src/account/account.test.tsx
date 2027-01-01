@@ -7,8 +7,8 @@ import type { HistoryGame, Me, Stats } from './api-types';
 const none = { games: 0, wins: 0 };
 const STATS: Stats = {
   total: { games: 9, wins: 4 }, vs_people: none, vs_bots: { easy: { games: 9, wins: 4 }, medium: none, hard: none },
-  current_streak: 1, best_streak: 2, traps_landed: 7, bluffs_called: 1, times_trapped: 1, captures: 1, times_captured: 1,
-  snakes: 1, ladders: 1, fakes_believed: 5, play_seconds: 3700, fastest_win_seconds: null,
+  current_streak: 1, best_streak: 2, traps_landed: 7, times_trapped: 1, captures: 1, times_captured: 1,
+  snakes: 1, ladders: 1, play_seconds: 3700, fastest_win_seconds: null,
 };
 const game = (id: string): HistoryGame => ({
   id, ended_at: '2026-12-20T10:00:00Z', seconds: 300, finished: true, won: false, traps_landed: 0, times_trapped: 0, captures: 0,

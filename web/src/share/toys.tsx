@@ -58,15 +58,14 @@ export function Character({ seat, mood, x, y, size, arms = 'down', tilt = 0, chi
   );
 }
 
-export const Flag = ({ x, y, seat, h = 190, turn = 0 }: { x: number; y: number; seat: Seat; h?: number; turn?: number }) => {
-  const cloth = `M${h * 0.08} ${-h * 0.95}L${h * 0.62} ${-h * 0.7}L${h * 0.08} ${-h * 0.45}Z`;
-  return (
-    <g transform={`translate(${x} ${y}) rotate(${turn})`} strokeLinejoin="round" strokeLinecap="round">
-      <path d={`M0 0V${-h}`} stroke={INK} strokeWidth={h * 0.075} />
-      <path d={cloth} fill={seatDeep(seat)} stroke={seatDeep(seat)} strokeWidth={h * 0.07} transform={`translate(0 ${h * 0.05})`} />
-      <path d={cloth} fill={seatColour(seat)} stroke={seatColour(seat)} strokeWidth={h * 0.07} />
-    </g>
-  );
+/** One star for every day of a streak. */
+export const Star = ({ x, y, r = 38 }: { x: number; y: number; r?: number }) => {
+  const points = Array.from({ length: 10 }, (_, i) => {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const d = i % 2 ? r * 0.5 : r;
+    return `${(x + Math.cos(a) * d).toFixed(1)} ${(y + Math.sin(a) * d).toFixed(1)}`;
+  });
+  return <path d={`M${points.join('L')}Z`} fill={SEATS[2]} stroke={INK} strokeWidth={r * 0.16} strokeLinejoin="round" />;
 };
 
 const teeth = (n: number, w: number, h: number, up: number) => {

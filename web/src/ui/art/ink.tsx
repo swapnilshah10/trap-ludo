@@ -75,14 +75,6 @@ export const Head = ({ seat, x, y, size, mood, turn = 0 }: { seat: Seat; x: numb
   <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size / 48})`}><EmblemArt seat={seat} mood={mood} /></g>
 );
 
-// A flag, with its foot at x, y.
-export const Flag = ({ x, y, fill, h = 34 }: { x: number; y: number; fill: string; h?: number }) => (
-  <g transform={`translate(${x} ${y})`}>
-    <Line w={3.2} color={OUTLINE} d={`M0 0V${-h}`} />
-    <Toy fill={fill} edge={2} d={`M1.5 ${-h}L${h * 0.55} ${-h * 0.76}L1.5 ${-h * 0.52}Z`} />
-  </g>
-);
-
 const TEETH = 'l3.4 8l3.4-8l3.4 8l3.4-8l3.4 8l3.4-8';
 // The open mouth of a real trap, 48 wide, centre at x, y.
 export const Pit = ({ x, y, children }: { x: number; y: number; children?: ReactNode }) => (
