@@ -62,7 +62,7 @@ Everything above is the classic game, which is the default. The room options bel
 ## Blitz
 - When the time is up, the round in progress is played to its end. A round starts with the seat that moved first in the game. A missed turn counts as a turn, and a stolen turn is extra.
 - Then the highest total progress wins, with -1 for a token in the yard. Ties: more tokens home, then the furthest token, then who moved later in the round.
-- Both tokens home still wins at once.
+- All tokens home still wins at once.
 
 ## Teams
 - Seats 0 and 2 play against 1 and 3. It needs 4 players.
