@@ -26,11 +26,18 @@ const CSP: &str = "default-src 'self'; \
     worker-src 'self'; manifest-src 'self'; \
     object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
+/// What the page never uses, so that a script that got in cannot ask for it.
+const PERMISSIONS: &str = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), \
+    serial=(), bluetooth=(), midi=(), display-capture=()";
+
 pub async fn security_headers(mut res: Response) -> Response {
     let headers = [
         (header::CONTENT_SECURITY_POLICY, CSP),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::REFERRER_POLICY, "strict-origin-when-cross-origin"),
+        // Browsers ignore this one without HTTPS, so it does no harm on localhost.
+        (header::STRICT_TRANSPORT_SECURITY, "max-age=31536000"),
+        (HeaderName::from_static("permissions-policy"), PERMISSIONS),
         // The Google popup talks to the page that opened it.
         (
             HeaderName::from_static("cross-origin-opener-policy"),

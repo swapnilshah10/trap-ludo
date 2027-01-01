@@ -151,6 +151,8 @@ async fn security_headers() {
             "x-content-type-options: nosniff",
             "referrer-policy: strict-origin-when-cross-origin",
             "cross-origin-opener-policy: same-origin-allow-popups",
+            "strict-transport-security: max-age=31536000",
+            "permissions-policy: camera=(), microphone=(), ",
         ] {
             assert!(format!("{head}\r").contains(line), "{path}: {line}\n{head}");
         }
