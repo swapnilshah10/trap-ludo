@@ -1,13 +1,13 @@
 # GEO analysis: Trap Ludo in AI search
 
-1 January 2027. "Live" is what the site serves today (`5a6802d`). "Ready" is the built version in this repository, which is not deployed yet.
+1 January 2027. "Before" is the site as it was until 19:41 IST (`5a6802d`). "Now" is the live site.
 
 Google's position is that AI search is still SEO: pages must be indexed, useful and original. It says that `llms.txt`, cutting text into chunks and bought mentions do not help. Source: developers.google.com/search/docs/fundamentals/ai-optimization-guide
 
 ## Score
 A checklist judged by hand, not a forecast of citations.
 
-| Part | Weight | Live | Ready |
+| Part | Weight | Before | Now |
 |---|---|---|---|
 | Citability | 25 | 0 | 24 |
 | Structure | 20 | 0 | 20 |
@@ -24,8 +24,8 @@ Not measured; there is no tool for it here. Readiness only.
 | Platform | State |
 |---|---|
 | Google AI Overviews and AI Mode | Needs the deploy and indexing first |
-| ChatGPT, Claude, Perplexity search | Live pages look empty to robots that run no scripts. Ready pages have all their text in the HTML |
-| Bing Copilot | The IndexNow key is ready, nothing sent yet |
+| ChatGPT, Claude, Perplexity search | All text is in the HTML, so robots that run no scripts can read it |
+| Bing Copilot | All 23 addresses sent with IndexNow on 1 January 2027 |
 
 ## Robots
 Each name was tried on the live site on 1 January 2027, as a user agent from an ordinary address. All got 200. Cloudflare could still treat the real robots differently, which only its own logs show. `robots.txt` blocks nobody.
@@ -64,7 +64,7 @@ Ready. It costs nothing, but no large provider has confirmed using it, and Googl
 A search for "Trap Ludo" found no page about it. Nothing on Reddit, YouTube or Wikipedia showed up in that search.
 
 ## What matters most now
-1. Deploy, then submit the sitemap and IndexNow.
+1. Done on 1 January 2027: deployed, sitemap and IndexNow sent.
 2. Link to the game from silentkillerop.me, Atom Reaction, Dice Chess and Ultimate Tic Tac Toe.
 3. A short YouTube video of a game with a trap going off. In a study by Ahrefs (December 2025) YouTube mentions went along with AI visibility more than links did. That is a correlation.
 4. Post the numbers of `/ludo-odds` where people discuss board games, openly as the maker.
