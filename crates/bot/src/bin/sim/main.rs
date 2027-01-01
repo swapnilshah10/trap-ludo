@@ -535,6 +535,21 @@ mod tests {
         assert!((0.86..0.905).contains(&rate), "Casual wins {rate:.3}");
     }
 
+    /// A single human against bots gets an Easy partner.
+    #[test]
+    fn casual_with_easy_partner_beats_easy_team() {
+        let args = "--players 4 --teams on --levels casual,easy,easy,easy --games 4000";
+        let opts = parse(args.split(' ').map(String::from)).expect("valid options");
+        let records = run(&opts, &Layout::standard(), 4);
+        let wins = records.iter().filter(|r| {
+            r.winners
+                .iter()
+                .any(|&w| level_of(&opts, w, r.shift) == Player::Casual)
+        });
+        let rate = wins.count() as f64 / 4_000.0; // Standard error 0.6 points.
+        assert!((0.825..0.875).contains(&rate), "Casual wins {rate:.3}");
+    }
+
     #[test]
     fn medium_beats_the_first_medium() {
         let rate = win_rate("medium,old-medium", 1_000);

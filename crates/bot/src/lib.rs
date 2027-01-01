@@ -24,6 +24,11 @@ pub enum Level {
 /// it plays ordinary casual moves.
 const EASY_CLUMSY: f64 = 0.2;
 
+/// In teams, how often Easy plays a clumsy move while it is ahead of its
+/// partner. A new player's Easy partner is mostly behind the player, so this
+/// slows the opponents more than it slows the partner.
+const EASY_TEAM_CLUMSY: f64 = 0.6;
+
 /// Prepares the Hard bot for a layout: about 15 s of one core and 35 MB that
 /// stay in memory. Blocks until it is done. Calling it is optional. Without it,
 /// the first Hard `choose_markers` starts the work on another thread, and Hard
@@ -152,7 +157,8 @@ pub fn choose_move<R: Rng + ?Sized>(
 
     let picked = match level {
         Level::Easy => {
-            if model.is_leader() && rng.random_bool(EASY_CLUMSY) {
+            let eases_off = ahead_of_partner(view, seat) && rng.random_bool(EASY_TEAM_CLUMSY);
+            if eases_off || (model.is_leader() && rng.random_bool(EASY_CLUMSY)) {
                 best(steps.iter().map(|(mv, s)| {
                     let noise = rng.random_range(-2.0..2.0);
                     (*mv, clumsy_score(s) + noise)
@@ -193,6 +199,19 @@ fn medium_move(model: &Model, view: &GameView, steps: &[(Move, Step)]) -> Option
 
 fn best(scored: impl Iterator<Item = (Move, f32)>) -> Option<Move> {
     scored.max_by(|a, b| a.1.total_cmp(&b.1)).map(|(mv, _)| mv)
+}
+
+/// Whether `seat` has walked further than its partner. Always false without
+/// teams.
+fn ahead_of_partner(view: &GameView, seat: Seat) -> bool {
+    let total = |seat: Seat| -> i16 {
+        view.seats
+            .iter()
+            .filter(|s| s.seat == seat)
+            .flat_map(|s| s.tokens.map(i16::from))
+            .sum()
+    };
+    view.options.teams && total(seat) > total((seat + 2) % 4)
 }
 
 /// Mostly random, with a light preference for progress.

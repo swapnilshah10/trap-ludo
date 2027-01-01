@@ -41,11 +41,14 @@ Each row is 20,000 games (10,000 for the Hard bot), with seats and first turn ro
 | Casual against Easy | **88.6%** | 50% | 5.7 | 69.4% |
 | Casual against 2 Easy bots | 78.8% | 33% | 9.4 | 95.7% |
 | Casual against 3 Easy bots | 71.5% | 25% | 13.7 | 99.6% |
+| Casual with an Easy partner against 2 Easy bots (teams) | **84.8%** | 50% | 14.9 | 99.7% |
 | Random against Easy | 36.6% | 50% | 7.4 | 81.2% |
 | Casual against Medium | 24.0% | 50% | 5.1 | 60.4% |
 | Casual against Hard | 16.9% | 50% | 5.3 | 68.2% |
 
 Easy reaches this only through its own choices. The dice and the rules are the same for everybody. It mostly plays random moves with a light preference for progress. While it is in the lead, one move in five is clumsy: a short step, a missed capture or ladder, or a walk onto a snake or a marker. So it eases off when it is ahead, which also helps weak players to catch up. A clumsy move never skips a home move.
+
+A single person who plays teams against bots gets a bot partner of the chosen level. So in teams, Easy has one more habit: while it is ahead of its partner, six moves in ten are clumsy (`EASY_TEAM_CLUMSY`). A new player is usually ahead of an Easy partner, so this mostly slows the opponents. Before this change, Casual with an Easy partner won 73.0%. With blitz it wins 75.6% (before: 67.6%), which is still below the goal. With mixed traps it wins 85.4% (before: 73.1%). Making Easy clumsier in every position does not work, because the weaker partner hurts more than the weaker opponents help.
 
 Check this goal again with real games. If new players win less than 80%, raise `EASY_CLUMSY` in `crates/bot/src/lib.rs`. At 0.4, Casual wins 91.2% and Random 43.9%.
 
@@ -88,10 +91,11 @@ Every type stays within 2 points of a fair share, so all four are worth choosing
 | Casual against Easy, blitz | Casual wins 79.8% |
 | Casual against Easy, mixed traps | Casual wins 88.0% |
 | Casual against Easy, blitz and mixed traps | Casual wins 81.3% |
-| Casual team against Easy team | Casual wins 95.3% |
+| Casual team against Easy team | Casual wins 99.1% |
+| Casual and an Easy partner against an Easy team, teams | Casual wins 84.8% |
 | Medium against Easy, blitz | Medium wins 93.5% |
 | Medium against Easy, mixed traps | Medium wins 95.6% |
-| Medium team against Easy team | Medium wins 99.5% |
+| Medium team against Easy team | Medium wins 99.9% |
 | Medium team against Medium that ignores its partner | Medium wins 72% |
 
 In rooms with any option, Hard thinks like Medium, because its tables describe the classic game only. An evaluation made for blitz gained at most 1.7 points with two players and lost a little with four, so we left it out.
