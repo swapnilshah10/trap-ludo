@@ -1,39 +1,38 @@
-# Trap Ludo rules (v1)
+# Trap Ludo rules (v2: one die, hidden traps)
 
-2-4 players, 2 tokens each. "Ludo with snakes you can see and traps you can't."
+2-4 players, 1 to 4 tokens each (the room option `pieces`, normally 2). "Ludo with snakes you can see and traps you can't."
 
 ## Board
 - 52 track cells, numbered 0-51 clockwise. Seat `s` starts at cell `13*s`.
 - Token progress: `-1` yard, `0..=50` track, `51..=55` home column, `56` home.
 - Track cell of a token: `(13*seat + progress) % 52`. A seat never visits the cell just before its own start.
-- Safe cells: offsets 0 (start) and 8 (star) of each 13-cell side. No captures and no markers there.
+- Safe cells: offsets 0 (start) and 8 (star) of each 13-cell side. No captures and no traps there.
 - Every side has the same layout, as offsets from that side's start:
   - One ladder: 2 to 9.
   - One snake: 12 to 5.
   - No snake or ladder crosses a side boundary, so progress never goes below 0 or into a home column.
-- Marker cells: offsets 5, 7, 9, 11 of each side (16 cells). The snake tail (5) and the ladder top (9) are allowed on purpose. Snake heads, ladder bottoms and safe cells are not.
+- Trap cells: offsets 5, 7, 9, 11 of each side (16 cells). The snake tail (5) and the ladder top (9) are allowed on purpose. Snake heads, ladder bottoms and safe cells are not.
 
 ## Setup
 - 2 players use seats 0 and 2. 3 players use 0, 1, 2. 4 players use all.
-- Each player starts with token 0 on its start cell (progress 0) and token 1 in the yard.
-- All players place markers at the same time, in secret: 3 different marker cells, exactly 1 real trap and 2 fakes.
-- Players may choose the same cell as another player. Markers then share the cell.
-- When everyone has placed, all marker cells and owners become public. Which one is real stays secret to its owner.
+- Each player starts with token 0 on its start cell (progress 0) and the other tokens in the yard.
+- All players hide their trap at the same time, in secret: one trap cell each. There are no fakes.
+- Players may choose the same cell as another player. Nobody is told.
+- After that a trap is never shown on any screen, not even to its owner or a partner, and not after the game. It becomes visible only at the moment it fires. Everybody may know which players still have a trap.
 - The lowest seat moves first in the first game. A rematch starts with the next seat.
 
 ## Turn
-1. Roll two dice.
-2. Pick one die and one token. The other die is discarded.
+1. Roll one die.
+2. Move one token by that number.
 3. A token leaves the yard with a 1 or a 6, and lands on progress 0 (it does not also move the pips).
 4. Home needs an exact count. A move past 56 is illegal.
 5. No legal move: the turn passes.
 
+The app rolls by itself for every player. It also moves by itself when there is only one legal move, or when all legal moves are the same (tokens that stand on the same place). The engine knows nothing of this: the client sends the roll and the move.
+
 ## Landing, in this order
 1. Snake head or ladder bottom: the token is carried to the other end. Nothing happens on the first cell.
-2. Opponent markers on the final cell: all of them are revealed and removed.
-   - Any real one: the token goes to its yard. No capture happens. All remaining markers of that trap's owner are removed too, because they can no longer bluff.
-   - Only fakes: the bluff is called and the token stays.
-   - Your own markers never affect you.
+2. An opponent's trap on the final cell fires and is used up: the token goes to its yard. No capture happens. Your own trap and your partner's never affect you, and nothing tells you that you stand on one.
 3. Not trapped and not on a safe cell: every opponent token on that cell goes to its yard.
 
 ## Bonus roll
@@ -41,7 +40,7 @@
 - Reasons do not stack. A turn never has more than 3 rolls.
 
 ## End
-- First player with both tokens home wins and the game ends.
+- First player with all tokens home wins and the game ends.
 - Others are ranked by total progress.
 - No money, coins or stakes of any kind.
 
@@ -53,10 +52,10 @@ Everything above is the classic game, which is the default. The room options bel
   - `freeze`: the token stays, and its player misses the next turn.
   - `swap`: the token changes places with a track token of the owner. The owner must move forward and the victim back, and both must stay on cells that they can visit. Of the possible tokens, the owner's furthest behind is used. A swap starts no slide, trap or capture.
   - `steal`: the token stays, and the owner plays a full turn at once. Then play goes on after the victim, and the owner keeps their own turn as well.
-- Every kind removes the owner's other markers, and no kind lets the token capture. So rivals can share a cell after a freeze, swap or steal.
+- No kind lets the token capture. So rivals can share a cell after a freeze, swap or steal.
 - Only `home` gives a bonus roll. The other kinds end the turn, even after a 6.
-- A swap without a possible token acts as `home`. So does a steal or swap whose owner has both tokens home.
-- Several real traps on one cell act as one: the owner who comes first in turn order after the victim decides what happens. All of their owners lose their other markers.
+- A swap without a possible token acts as `home`. So does a steal or swap whose owner has all tokens home.
+- Several real traps on one cell act as one: the owner who comes first in turn order after the victim decides what happens. All of these traps are used up.
 - If the owner of a steal is frozen, the stolen turn is the turn that they miss.
 - If a stolen turn is stolen again, play still goes on after the first victim.
 
@@ -67,18 +66,18 @@ Everything above is the classic game, which is the default. The room options bel
 
 ## Teams
 - Seats 0 and 2 play against 1 and 3. It needs 4 players.
-- Partners never capture each other or spring each other's markers. They see each other's real trap and its kind, during placement too.
-- The first team with 3 tokens home wins. A player with both tokens home gets no more turns, and no bonus roll for the last one.
+- Partners never capture each other or spring each other's traps. They do not see each other's trap.
+- The first team with all but one of its tokens home wins (3 of 4 with 2 pieces, 7 of 8 with 4 pieces, 1 of 2 with 1 piece). A player with all tokens home gets no more turns, and no bonus roll for the last one.
 - In blitz the team totals count, with the same ties for the team as a whole.
 - Ranking: the winning team first, and inside a team the player with more progress.
 
 ## Daily board
-- One player with both tokens against 6 flags on different marker cells, of which 2 are real `home` traps. A sprung flag removes only itself.
-- The dice are a fixed list. Every roll counts and is a turn of its own, so there are no bonus rolls.
-- The run ends with both tokens home. The score is the number of rolls.
+- One player with 2 tokens against 2 hidden `home` traps of Milo on different trap cells. A trap that fires is used up.
+- The die is a fixed list. Every roll counts and is a turn of its own, so there are no bonus rolls.
+- The run ends with all tokens home. The score is the number of rolls.
 - The 6 boards take turns, one per day. As offsets from each side's start:
 
-| Day number modulo 6 | Ladder | Snake | Marker cells |
+| Day number modulo 6 | Ladder | Snake | Trap cells |
 |---|---|---|---|
 | 0 (the standard board) | 2 to 9 | 12 to 5 | 5, 7, 9, 11 |
 | 1 | 3 to 7 | 10 to 1 | 1, 5, 7, 11 |

@@ -6,27 +6,26 @@ export type Phase = 'placing' | 'rolling' | 'moving' | 'over';
 export type BotLevel = 'easy' | 'medium' | 'hard';
 
 export type TrapKind = 'home' | 'freeze' | 'swap' | 'steal';
-export interface Options { length: 'normal' | 'blitz'; teams: boolean; traps: 'classic' | 'mixed' }
+export interface Options { length: 'normal' | 'blitz'; teams: boolean; traps: 'classic' | 'mixed'; pieces: 1 | 2 | 3 | 4 } // pieces = tokens per player, default 2
 
-export interface Move { token: number; die: number } // die = index 0|1, not pips
+export interface Move { token: number }
 
 export interface Layout {
   ladders: [number, number][]; // [bottom, top]
   snakes: [number, number][]; // [head, tail]
   safe: number[];
-  placeable: number[];
+  placeable: number[]; // cells where a trap may be hidden
 }
 
-export interface SeatView { seat: Seat; placed: boolean; tokens: [number, number] }
-export interface MarkerView { id: number; owner: Seat; cell: number; real: boolean | null; kind: TrapKind | null } // kind: only on a real flag that the viewer may know
+// Traps are never in a view, not even your own. A cell becomes known only in a `trapped` event.
+export interface SeatView { seat: Seat; placed: boolean; armed: boolean; tokens: number[] } // armed = their trap has not fired yet; tokens has options.pieces entries
 
 export interface GameView {
   phase: Phase;
   layout: Layout;
   seats: SeatView[];
-  markers: MarkerView[];
   turn: Seat;
-  dice: [number, number] | null;
+  die: number | null; // 1..6
   legal: Move[];
   rolls_used: number;
   ranking: Seat[];
@@ -40,17 +39,15 @@ export type GameEvent =
   | { type: 'placed'; seat: Seat }
   | { type: 'placement_done' }
   | { type: 'turn'; seat: Seat }
-  | { type: 'rolled'; seat: Seat; dice: [number, number] }
+  | { type: 'rolled'; seat: Seat; die: number }
   | { type: 'no_move'; seat: Seat }
-  | { type: 'moved'; seat: Seat; token: number; die: number; from: number; to: number }
+  | { type: 'moved'; seat: Seat; token: number; from: number; to: number }
   | { type: 'slid'; seat: Seat; token: number; kind: 'snake' | 'ladder'; from: number; to: number }
-  | { type: 'bluffed'; seat: Seat; token: number; cell: number; owner: Seat }
   | { type: 'trapped'; seat: Seat; token: number; cell: number; owner: Seat; kind: TrapKind } // kind = what really happens; a swap that is not possible is 'home'
   | { type: 'swapped'; seat: Seat; token: number; from: number; to: number; owner: Seat; owner_token: number; owner_from: number; owner_to: number }
   | { type: 'skipped'; seat: Seat } // a frozen player misses this turn
   | { type: 'stolen'; seat: Seat; by: Seat } // the turn of `seat` goes to `by`
   | { type: 'time_up' } // blitz: the last round begins
-  | { type: 'markers_removed'; ids: number[] }
   | { type: 'captured'; by: Seat; seat: Seat; token: number; cell: number }
   | { type: 'reached_home'; seat: Seat; token: number }
   | { type: 'bonus'; seat: Seat; reason: 'six' | 'capture' | 'home' | 'trapped' }
@@ -106,9 +103,9 @@ export type ClientMsg =
   | { type: 'start' } // host only; open seats become medium bots
   // `seat` is needed in local mode, where one screen plays every human seat.
   // Online, the server ignores it and uses the sender's seat.
-  | { type: 'place'; seat?: Seat; cells: [number, number, number]; real: number; trap?: TrapKind } // trap: only with mixed traps, default 'home'
+  | { type: 'place'; seat?: Seat; cell: number; trap?: TrapKind } // trap: only with mixed traps, default 'home'
   | { type: 'roll'; seat?: Seat }
-  | { type: 'move'; seat?: Seat; token: number; die: number }
+  | { type: 'move'; seat?: Seat; token: number }
   | { type: 'react'; reaction: Reaction }
   // Online rooms only, in the lobby, the game and the results. Plain text, emoji allowed.
   | { type: 'chat'; text: string }
@@ -118,7 +115,7 @@ export type ClientMsg =
 export type ErrorCode =
   | 'bad_message' | 'room_not_found' | 'room_full' | 'already_started' | 'not_host'
   | 'not_in_room' | 'rate_limited' | 'server_full' | 'bad_key'
-  | 'wrong_phase' | 'not_your_turn' | 'already_placed' | 'bad_markers' | 'bad_dice'
+  | 'wrong_phase' | 'not_your_turn' | 'already_placed' | 'bad_trap' | 'bad_dice'
   | 'illegal_move' | 'unknown_seat' | 'bad_options' | 'already_played' | 'daily_off';
 
 export type ServerMsg =
