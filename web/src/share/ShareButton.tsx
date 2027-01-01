@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { t } from '../i18n';
+import { FULL_GAME } from '../itch';
 import type { GameView, RoomInfo, Seat } from '../net/protocol';
 import { Button } from '../ui/controls';
 import { type Card, dailyCard, gameCard } from './draw';
@@ -28,9 +29,9 @@ function GamePictures({ room, view, you, log, onClose }: Omit<Props, 'className'
   const [cards] = useState(() => {
     const game = gameOf(room, view, you, log);
     const names = Object.fromEntries(room.players.map((p) => [p.seat, p.name]));
-    return momentsOf(game).slice(0, MOST).map((m) => () => gameCard(m, game, names, location.host));
+    return momentsOf(game).slice(0, MOST).map((m) => () => gameCard(m, game, names, 'ludo.silentkillerop.me'));
   });
-  return <ShareDialog cards={cards} url={`${location.origin}/`} text={sentence} onClose={onClose} />;
+  return <ShareDialog cards={cards} url={`${FULL_GAME}/`} text={sentence} onClose={onClose} />;
 }
 
 export function DailyShareButton({ run, fill, className }: { run: DailyRun; fill?: 'gold' | 'paper'; className?: string }) {
@@ -41,8 +42,8 @@ export function DailyShareButton({ run, fill, className }: { run: DailyRun; fill
     : t('Trap Ludo daily board {number}: {rolls} rolls. Can you beat that?', { number: run.number, rolls: run.rolls });
   return (
     <>
-      <Button fill={fill} className={className} onClick={() => setCards([() => dailyCard(run, location.host)])}>{t('Share my result')}</Button>
-      {cards && <ShareDialog cards={cards} url={`${location.origin}/daily`} text={() => text} onClose={() => setCards(null)} />}
+      <Button fill={fill} className={className} onClick={() => setCards([() => dailyCard(run, 'ludo.silentkillerop.me')])}>{t('Share my result')}</Button>
+      {cards && <ShareDialog cards={cards} url={`${FULL_GAME}/daily`} text={() => text} onClose={() => setCards(null)} />}
     </>
   );
 }

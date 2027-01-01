@@ -12,7 +12,6 @@ import { go, type NewMode } from './router';
 import { Seats } from './Seats';
 import { NeedsConnection } from './States';
 import { useMyName } from './useMyName';
-import { useOnline } from './useOnline';
 
 const TITLES: Record<NewMode, string> = { friends: t('Play with friends'), local: t('Pass and play'), bot: t('Play a bot') };
 const LEVELS = [
@@ -27,7 +26,7 @@ const kept: Partial<Record<NewMode, Draft>> = {};
 export function Setup({ mode }: { mode: NewMode }) {
   const [draft, setDraft] = useState(() => kept[mode] ?? firstDraft(mode));
   const [myName, setMyName] = useMyName();
-  const online = useOnline();
+  const online = false; // on itch.io every game runs in the page
   const change = (part: Partial<Draft>) => {
     const next = changeDraft(mode, draft, part);
     kept[mode] = next;
@@ -65,7 +64,6 @@ export function Setup({ mode }: { mode: NewMode }) {
         </header>
 
         <div className="setup-options">
-          {!online && <p className="offline-note">{t('You are offline. The game runs on this device and is not saved in your history.')}</p>}
           <Choice
             legend={t('Players')}
             value={players}

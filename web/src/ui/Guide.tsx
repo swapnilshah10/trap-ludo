@@ -2,9 +2,7 @@
 import { useEffect } from 'react';
 import { track } from '../account';
 import { TrapIcon } from '../board';
-import { language, t } from '../i18n';
-import { PageLinks } from '../seo/More';
-import { GUIDE } from '../seo/site';
+import { t } from '../i18n';
 import { GUIDE_ART } from './art/guide';
 import { BackIcon } from './art/icons';
 import { Button, Dialog, IconButton } from './controls';
@@ -84,7 +82,6 @@ export function GuidePage({ onLearn }: { onLearn: () => void }) {
           <Button onClick={() => go('/new/bot')}>{t('Play a bot')}</Button>
         </div>
       </div>
-      {language() === 'en' && <div className="more"><PageLinks not={GUIDE} /></div>}
     </main>
   );
 }

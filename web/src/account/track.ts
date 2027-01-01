@@ -44,6 +44,7 @@ async function send(events: TrackEvent[]): Promise<void> {
 const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
 
 export function track(name: TrackEvent['name'], value?: string): void {
+  if (name) return; // no usage events from itch.io
   try {
     if (fails >= MAX_FAILS || queue.length >= KEEP || !TRACK_NAMES.includes(name)) return;
     if (!listening) {

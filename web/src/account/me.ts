@@ -8,30 +8,15 @@ interface MeState { me: Me | null; loading: boolean }
 
 // Loading from the start: the first screen that asks also starts the request.
 const useStore = create<MeState>(() => ({ me: null, loading: true }));
-let inFlight: Promise<void> | null = null;
-let changes = 0; // an answer that was asked for before a sign-in must not undo it
 
 function put(me: Me): void {
-  changes++;
   useStore.setState({ me });
 }
 
-// Never rejects. After a failure `me` stays as it was.
+// There are no accounts on itch.io, so nobody is asked.
 export function loadMe(): Promise<void> {
-  inFlight ??= (async () => {
-    const before = changes;
-    useStore.setState({ loading: true });
-    try {
-      const me = await api<Me>('/me');
-      if (changes === before) useStore.setState({ me });
-    } catch {
-      // The game works without it.
-    } finally {
-      inFlight = null;
-      useStore.setState({ loading: false });
-    }
-  })();
-  return inFlight;
+  useStore.setState({ loading: false });
+  return Promise.resolve();
 }
 
 export function useMe(): MeState {

@@ -73,7 +73,7 @@ export function App() {
     track('tutorial_start');
     setHelp(false);
     setLearning(finish);
-    history.pushState(null, ''); // so that the back button leaves the tutorial, not the site
+    history.pushState({ path }, ''); // so that the back button leaves the tutorial, not the site
   };
   const review = () => learn(room ? BACK_TO_LOBBY : BACK_TO_PAGE);
   // Every way out goes through the history entry of learn(), so none is left

@@ -6,10 +6,13 @@ export type Route = { page: 'home' } | { page: 'new'; mode: NewMode } | { page: 
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((f) => f());
-window.addEventListener('popstate', notify);
+// The address belongs to itch.io, so the screen is kept in the history entry.
+let current: string = history.state?.path ?? '/';
+window.addEventListener('popstate', (e) => { current = (e.state as { path?: string } | null)?.path ?? '/'; notify(); });
 
 export function go(path: string, replace = false): void {
-  history[replace ? 'replaceState' : 'pushState'](null, '', path);
+  history[replace ? 'replaceState' : 'pushState']({ path }, '');
+  current = path;
   window.scrollTo(0, 0);
   notify();
 }
@@ -26,6 +29,6 @@ export function parseRoute(path: string): Route {
 export function usePath(): string {
   return useSyncExternalStore(
     (f) => { listeners.add(f); return () => listeners.delete(f); },
-    () => location.pathname,
+    () => current,
   );
 }

@@ -1,6 +1,5 @@
 // The one store of the app: on the server, or on the game in this browser when
 // there is no connection.
-import { loadMe } from '../account';
 import type { Hello, SocketLike } from './client';
 import { createGameStore } from './store';
 
@@ -39,15 +38,10 @@ function offlineSocket(): SocketLike {
 }
 
 function makeSocket(hello: Hello | null, failedTries: number): SocketLike {
-  const here = canPlayHere(hello) && (hello?.type === 'resume' || !navigator.onLine || failedTries > 0);
-  return here ? offlineSocket() : realSocket();
+  void failedTries;
+  return canPlayHere(hello) || hello === null ? offlineSocket() : realSocket();
 }
 
-// Asking who we are also sets the cookie that links games to this browser, so
-// the first connection waits for it, but never longer than a second.
-const ready = Promise.race([
-  loadMe().catch(() => undefined),
-  new Promise((done) => setTimeout(done, 1000)),
-]);
+const ready = Promise.resolve();
 
 export const useGame = createGameStore({ makeSocket, ready });
