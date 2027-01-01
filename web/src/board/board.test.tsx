@@ -247,6 +247,14 @@ describe('plan', () => {
     expect(steps[0].shown.tokens[0][0]).toBe(17);
   });
 
+  it('celebrates a place while the others play on', () => {
+    expect(kinds([
+      { type: 'reached_home', seat: 1, token: 0 },
+      { type: 'finished', seat: 1, place: 2 },
+      { type: 'turn', seat: 2 },
+    ], shownOf(base), base)).toEqual(['home', 'win']);
+  });
+
   it('covers slides, captures, home and win', () => {
     expect(kinds([
       { type: 'moved', seat: 0, token: 0, from: 14, to: 15 },

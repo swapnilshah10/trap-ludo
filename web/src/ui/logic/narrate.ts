@@ -48,6 +48,7 @@ function sentence(e: GameEvent, cast: Cast, view: GameView): [number, string] | 
     // The trap that caused these two has said it already.
     case 'swapped': case 'stolen': return null;
     case 'time_up': return [6, t('Time is up. Last round!')];
+    case 'finished': return [5, you(e.seat) ? t('You finish #{n}!', { n: e.place }) : t('{name} finishes #{n}!', { name, n: e.place })];
     case 'won': return [6, winText(e.seats, cast)];
     case 'bonus': return [0, you(e.seat) ? t('Roll again.') : t('{name} rolls again.', { name })];
     case 'turn': return [0, you(e.seat) ? t('Your turn.') : t('{name}’s turn.', { name })];

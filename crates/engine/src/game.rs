@@ -49,6 +49,7 @@ pub struct Game {
     pub(crate) turn: Seat,
     pub(crate) die: Option<u8>,
     pub(crate) rolls_used: u8,
+    /// Until the game is over: the seats that have finished, best first.
     pub(crate) ranking: Vec<Seat>,
     pub(crate) winners: Vec<Seat>,
     pub(crate) options: Options,
@@ -261,8 +262,13 @@ impl Game {
         let reached_home = to == HOME;
         if reached_home {
             events.push(Event::ReachedHome { seat, token });
-            if self.has_won(seat) {
-                self.finish(Some(seat), &mut events);
+            if self.options.teams {
+                if self.team_has_won(seat) {
+                    self.finish(Some(seat), &mut events);
+                    return Ok(events);
+                }
+            } else if self.players[player].home() == self.pieces() {
+                self.take_place(seat, &mut events);
                 return Ok(events);
             }
         }
@@ -332,6 +338,22 @@ impl Game {
     /// The other seat of the team. `None` without teams.
     pub fn partner(&self, seat: Seat) -> Option<Seat> {
         (self.options.teams && seat < 4).then(|| (seat + 2) % 4)
+    }
+
+    /// Whether the place of `seat` is decided. Always `false` in teams until
+    /// the game is over.
+    pub fn has_finished(&self, seat: Seat) -> bool {
+        self.ranking.contains(&seat)
+    }
+
+    /// All seats, best first, as if the game ended now: who has finished, then
+    /// the others by total progress.
+    pub fn standings(&self) -> Vec<Seat> {
+        if self.phase == Phase::Over {
+            self.ranking.clone()
+        } else {
+            self.order(None)
+        }
     }
 
     /// `false` for a seat that is not in the game.
@@ -517,7 +539,7 @@ impl Game {
 
     fn roll_again_or_pass(&mut self, reason: Option<BonusReason>, events: &mut Vec<Event>) {
         let seat = self.turn;
-        // In teams a player can finish before the game does.
+        // In teams a player can have all tokens home before the team has won.
         let can_play = self.player(seat).is_some_and(|p| p.home() < self.pieces());
         match reason {
             Some(reason) if can_play && !self.daily && self.rolls_used < MAX_ROLLS_PER_TURN => {
@@ -587,18 +609,49 @@ impl Game {
         usize::from(self.options.pieces)
     }
 
-    /// All tokens home, or all but one of a team.
-    fn has_won(&self, seat: Seat) -> bool {
-        let home = |seat| self.player(seat).map_or(0, Player::home);
-        match self.partner(seat) {
-            Some(partner) => home(seat) + home(partner) >= 2 * self.pieces() - 1,
-            None => home(seat) == self.pieces(),
-        }
+    /// All tokens of the team home but one.
+    fn team_has_won(&self, seat: Seat) -> bool {
+        let team = self.players.iter().filter(|p| self.same_side(seat, p.seat));
+        team.map(Player::home).sum::<usize>() >= 2 * self.pieces() - 1
     }
 
-    /// Ends the game. `winner` brought the last token home. Without it the
-    /// time is up and the highest total wins.
+    /// `seat` has all tokens home. The others play on while there is a place
+    /// to play for, so the game ends when only one of them is left.
+    fn take_place(&mut self, seat: Seat, events: &mut Vec<Event>) {
+        self.ranking.push(seat);
+        if self.ranking.len() + 1 >= self.players.len() {
+            self.finish(None, events);
+            return;
+        }
+        events.push(Event::Finished {
+            seat,
+            place: self.ranking.len() as u8,
+        });
+        self.pass_turn(events);
+    }
+
+    /// Ends the game. `winner` is a seat of the team that has won. Without it,
+    /// see [`Game::order`].
     fn finish(&mut self, winner: Option<Seat>, events: &mut Vec<Event>) {
+        let ranking = self.order(winner);
+        let best = ranking[0];
+        self.winners = ranking
+            .iter()
+            .copied()
+            .filter(|&s| self.same_side(best, s))
+            .collect();
+        self.ranking = ranking;
+        self.phase = Phase::Over;
+        self.die = None;
+        events.push(Event::Won {
+            seat: best,
+            seats: self.winners.clone(),
+        });
+    }
+
+    /// All seats, best first: the team of `winner`, then who has finished, in
+    /// that order, then the highest total.
+    fn order(&self, winner: Option<Seat>) -> Vec<Seat> {
         // Total, tokens home, furthest token, and in a blitz who moved later
         // in the round. A game without a clock keeps equal totals in seat
         // order, as the sort below is stable.
@@ -627,22 +680,12 @@ impl Game {
         let mut order: Vec<&Player> = self.players.iter().collect();
         order.sort_by_key(|p| {
             let won = winner.is_some_and(|w| self.same_side(w, p.seat));
-            std::cmp::Reverse((won, score(&team(p.seat)), score(&[p])))
+            let place = self.ranking.iter().position(|&s| s == p.seat);
+            // Larger is better: 0 for who has not finished.
+            let finished = place.map_or(0, |i| self.players.len() - i);
+            std::cmp::Reverse((won, finished, score(&team(p.seat)), score(&[p])))
         });
-        let ranking: Vec<Seat> = order.into_iter().map(|p| p.seat).collect();
-        let best = ranking[0];
-        self.winners = ranking
-            .iter()
-            .copied()
-            .filter(|&s| self.same_side(best, s))
-            .collect();
-        self.ranking = ranking;
-        self.phase = Phase::Over;
-        self.die = None;
-        events.push(Event::Won {
-            seat: best,
-            seats: self.winners.clone(),
-        });
+        order.into_iter().map(|p| p.seat).collect()
     }
 }
 

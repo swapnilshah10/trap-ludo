@@ -73,7 +73,13 @@ fn check_views(g: &Game) {
         let over = g.phase == Phase::Over;
         assert_eq!(v.die.is_some(), g.phase == Phase::Moving);
         assert_eq!(v.legal.is_empty(), g.phase != Phase::Moving);
-        assert_eq!(v.ranking.is_empty(), !over);
+        if !over {
+            let home = |s: &&SeatView| s.tokens.iter().all(|&t| t == HOME);
+            let done = v.seats.iter().filter(home).count();
+            assert_eq!(v.ranking.len(), if g.options.teams { 0 } else { done });
+            assert_eq!(g.standings()[..v.ranking.len()], v.ranking);
+            assert!(g.options.teams || done + 1 < v.seats.len(), "no place left");
+        }
         assert_eq!(v.winners.is_empty(), !over);
         assert_eq!(v.options, g.options);
     }
@@ -113,6 +119,7 @@ struct Replay {
     /// Turns that each seat had or missed, without the stolen ones.
     turns: [u32; 4],
     stolen: bool,
+    finished: Vec<Seat>,
 }
 
 impl Replay {
@@ -163,6 +170,11 @@ impl Replay {
                     self.set(owner, owner_token, Some(owner_from), owner_to);
                 }
                 Event::Stolen { .. } => self.stolen = true,
+                Event::Finished { seat, place } => {
+                    self.finished.push(seat);
+                    assert_eq!(usize::from(place), self.finished.len());
+                    assert!(self.tokens[usize::from(seat)].iter().all(|&t| t == HOME));
+                }
                 Event::Turn { seat } | Event::Skipped { seat }
                     if !std::mem::take(&mut self.stolen) =>
                 {
@@ -223,10 +235,16 @@ fn check_end(g: &Game, replay: &Replay) {
         let players = g.players.iter().filter(|p| mates(o, p.seat, seat));
         players.flat_map(|p| p.tokens.clone()).collect()
     };
+    if !o.teams {
+        // Who finished is ranked in that order, whatever happened after it.
+        assert_eq!(v.ranking[..replay.finished.len()], replay.finished);
+    }
     let best = side(v.winners[0]);
     let pieces = usize::from(o.pieces);
     let needed = if o.teams { 2 * pieces - 1 } else { pieces };
-    if best.iter().filter(|&&t| t == HOME).count() >= needed {
+    let home = |seat| side(seat).iter().filter(|&&t| t == HOME).count();
+    let playing = g.players.iter().filter(|p| home(p.seat) < needed).count();
+    if best.iter().filter(|&&t| t == HOME).count() >= needed && (o.teams || playing <= 1) {
         return;
     }
     // Only the clock can end a game earlier. Then everyone had equal turns,
@@ -261,6 +279,7 @@ fn play_game(players: u8, options: Options, seed: u64) -> Vec<Event> {
         }),
         turns: [0; 4],
         stolen: false,
+        finished: Vec::new(),
     };
 
     // The twin differs only in the trap of `secret` and its kind. Everyone,

@@ -93,7 +93,7 @@ pub struct GameRecord {
     pub game_no: u32,
     pub started_at: SystemTime,
     pub ended_at: SystemTime,
-    /// False when every human left before the end.
+    /// False when every human left before the first place was decided.
     pub finished: bool,
     pub players: Vec<PlayerRecord>,
     pub options: Options,

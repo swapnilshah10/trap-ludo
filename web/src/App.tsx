@@ -31,6 +31,7 @@ export function App() {
   const room = useGame((s) => s.room);
   const you = useGame((s) => s.you);
   const shown = useGame((s) => s.shown);
+  const finished = useGame((s) => s.you !== null && (s.latest?.ranking.includes(s.you) ?? false));
   const status = useGame((s) => s.status);
   const blocked = useGame((s) => s.blocked);
   const [help, setHelp] = useState(false);
@@ -182,6 +183,7 @@ export function App() {
             {room.mode === 'daily' ? t('Your run is kept. You can go on until the next board comes.')
               : !room.started ? t('Your seat opens up for someone else.')
               : room.mode === 'local' ? t('The game ends for everyone on this phone.')
+              : finished ? t('Your place is safe, but you cannot come back to this game.')
               : room.players.some((p) => p.kind === 'human' && p.seat !== you) ? t('A bot takes your seat, and you cannot come back to it.')
               : t('The game ends here, and you cannot come back to it.')}
           </p>

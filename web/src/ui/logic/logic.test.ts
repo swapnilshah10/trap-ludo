@@ -54,6 +54,11 @@ const viewWith = (over: Partial<GameView>): GameView => ({
 
 describe('ticker', () => {
   const tell = (events: GameEvent[], who = cast, view = viewWith({})) => narrate(events, view, who);
+  it('tells who took which place', () => {
+    const place = (seat: number): GameEvent[] => [{ type: 'reached_home', seat, token: 1 }, { type: 'finished', seat, place: 2 }, { type: 'turn', seat: 1 }];
+    expect(tell(place(0))).toMatchObject({ headline: 'You finish #2!', verdict: true });
+    expect(tell(place(2))).toMatchObject({ headline: 'Rob finishes #2!', verdict: false });
+  });
   it('says what happened to the player, and why', () => {
     expect(tell([
       { type: 'moved', seat: 0, token: 0, from: 0, to: 4 },
