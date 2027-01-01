@@ -28,7 +28,7 @@ Simple geometric heads, large expressive eyes, few details, no outline or a thin
 
 ## Board
 Light and easy to read in 5 seconds. Order of attention: movable token, other tokens, slides, cells. One ladder and one snake per side, never crossing. Unused sides stay blank.
-A trap is never drawn on the board, not even for its owner. Only the cell being chosen is marked while hiding, and the trap scene shows it when it fires. One die, which rolls by itself; a forced move plays itself. Up to 4 tokens stand in a 2x2 yard, and all stay readable at 360 px.
+A trap is never drawn on the board, not even for its owner. Only the cell being chosen is marked while hiding, and the trap scene shows it when it fires. One die with a Roll button and an Auto roll switch next to it; a forced move plays itself. Up to 4 tokens stand in a 2x2 yard, and all stay readable at 360 px.
 The trap scene is the hero moment: the board dims, jaws snap open, the trap's owner pops up giggling, the token flies home. 1.6 s, skippable.
 
 **Mobile first:** 360x640 portrait without scrolling during play, then landscape and desktop. Touch targets at least 44 px, safe-area insets, `dvh`.

@@ -14,7 +14,7 @@ import { autoMoveOf, begin, finished, lineOf, markOf, pointsOf, reduce, stepNow,
 const FIT = [1, 0.95, 0.9, 0.85, 0.8];
 const IDLE_MS = 6000; // no tap for this long: point harder
 const WATCH_MS = { roll: 1900, move: 900 }; // time to read before Milo acts
-const AUTO_MS = { roll: 1200, move: 900 }; // the same for the learner's own die and forced moves
+const AUTO_MS = 900; // before a forced move of the learner
 
 const ReplayIcon = () => (
   <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -57,11 +57,11 @@ export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWo
     return () => clearTimeout(timer);
   }, [stage, view]);
 
-  // The die rolls by itself, and a move without a choice plays itself.
+  // A move without a choice plays itself.
   useEffect(() => {
     const move = autoMoveOf(s);
-    if (stage !== 'roll' && !move) return;
-    const timer = setTimeout(() => send(move ? { type: 'move', move } : { type: 'roll' }), move ? AUTO_MS.move : AUTO_MS.roll);
+    if (!move) return;
+    const timer = setTimeout(() => send({ type: 'move', move }), AUTO_MS);
     return () => clearTimeout(timer);
   }, [stage, view]);
 
@@ -185,13 +185,16 @@ export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWo
               {t('Hide it')}
             </Button>
           ) : step.kind !== 'place' && (
-            <Dice
-              die={face}
-              id={s.seq}
-              seat={step.kind === 'watch' ? RIVAL : YOU}
-              canRoll={stage === 'roll'}
-              onRoll={take(() => send({ type: 'roll' }))}
-            />
+            <div className="tut-roll">
+              <Dice
+                die={face}
+                id={s.seq}
+                seat={step.kind === 'watch' ? RIVAL : YOU}
+                canRoll={stage === 'roll'}
+                onRoll={take(() => send({ type: 'roll' }))}
+              />
+              {stage === 'roll' && <Button data-next fill="gold" className="big" onClick={take(() => send({ type: 'roll' }))}>{t('Roll')}</Button>}
+            </div>
           )}
         </div>
       </div>

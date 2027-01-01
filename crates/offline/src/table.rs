@@ -30,6 +30,9 @@ const BOT_NAMES: [&str; 4] = ["Rocky", "Coco", "Ziggy", "Momo"];
 const BOT_ROLL_DELAY: u64 = 900;
 const BOT_MOVE_DELAY: u64 = 1100;
 const BOT_PLACE_DELAY: u64 = 1500;
+/// For a roll and its move together.
+const TURN: u64 = 30_000;
+const BLITZ_TURN: u64 = 8000;
 const BLITZ_CLOCK: u64 = 120_000;
 const BLITZ_BOT_PERCENT: u64 = 50;
 const REACT_EVERY: u64 = 1000;
@@ -112,6 +115,8 @@ pub struct Table {
     room: Option<Room>,
     game: Option<Game>,
     bot_at: Option<u64>,
+    /// When the turn of a person ends.
+    deadline: Option<u64>,
     last_reaction: Option<u64>,
     out: Vec<ServerMsg>,
 }
@@ -124,6 +129,7 @@ impl Table {
             room: None,
             game: None,
             bot_at: None,
+            deadline: None,
             last_reaction: None,
             out: Vec::new(),
         }
@@ -144,7 +150,8 @@ impl Table {
         self.reply()
     }
 
-    /// Does what is due at `now`: a bot step and the end of the blitz clock.
+    /// Does what is due at `now`: a bot step, the end of a turn and the end of the
+    /// blitz clock.
     /// Answers like `send`.
     pub fn tick(&mut self, now: u64) -> String {
         self.now = self.now.max(now);
@@ -152,10 +159,11 @@ impl Table {
         self.reply()
     }
 
-    /// Stops the clock and the bots until `wake` or the message `resume`.
+    /// Stops the clocks and the bots until `wake` or the message `resume`.
     pub fn pause(&mut self, now: u64) {
         self.now = self.now.max(now);
         self.bot_at = None;
+        self.deadline = None;
         if let Some(room) = &mut self.room
             && let Clock::Running(end) = room.clock
         {
@@ -168,8 +176,8 @@ impl Table {
         self.now = self.now.max(now);
         let paused = matches!(self.room.as_ref().map(|r| r.clock), Some(Clock::Paused(_)));
         self.schedule(0);
-        if paused {
-            self.push_update(Vec::new()); // the client's clock ran on
+        if paused || self.deadline.is_some() {
+            self.push_update(Vec::new()); // the client's clocks ran on
         }
         self.reply()
     }
@@ -186,7 +194,10 @@ impl Table {
         };
         let reply = Reply {
             messages: std::mem::take(&mut self.out),
-            wake: self.bot_at.into_iter().chain(clock_end).min(),
+            wake: [self.bot_at, self.deadline, clock_end]
+                .into_iter()
+                .flatten()
+                .min(),
         };
         serde_json::to_string(&reply).unwrap_or_default()
     }
@@ -219,6 +230,7 @@ impl Table {
         self.room = None;
         self.game = None;
         self.bot_at = None;
+        self.deadline = None;
     }
 
     // ---- messages ----
@@ -451,7 +463,7 @@ impl Table {
         Ok(())
     }
 
-    /// Sets the time of the next bot step, and starts a paused clock again.
+    /// Sets the time of the next bot step or the end of the turn, and starts a paused clock again.
     fn schedule(&mut self, animation: u64) {
         let (Some(room), Some(game)) = (&mut self.room, &self.game) else {
             return;
@@ -485,6 +497,18 @@ impl Table {
             }
             Phase::Over => None,
         };
+        let turn = match room.options.length {
+            Length::Blitz => BLITZ_TURN,
+            Length::Normal => TURN,
+        };
+        self.deadline = match game.phase() {
+            Phase::Rolling if !bot_has_turn => Some(self.now + turn + animation),
+            // A move has what its roll left over.
+            Phase::Moving if !bot_has_turn => {
+                Some(self.deadline.unwrap_or(self.now + turn) + animation)
+            }
+            _ => None,
+        };
     }
 
     fn run_due(&mut self) {
@@ -503,6 +527,12 @@ impl Table {
                 self.place_for_bots();
             } else {
                 self.play_for_bot();
+            }
+        } else if self.deadline.is_some_and(|at| at <= self.now) {
+            // The move follows its roll soon.
+            self.deadline = Some(self.now + BOT_MOVE_DELAY);
+            if let Some(seat) = self.game.as_ref().map(Game::turn) {
+                self.play_for(seat, STAND_IN);
             }
         }
     }
@@ -536,9 +566,14 @@ impl Table {
     fn play_for_bot(&mut self) {
         let Some(game) = &self.game else { return };
         let turn = game.turn();
-        let Some((seat, level)) = self.bots().into_iter().find(|b| b.0 == turn) else {
-            return;
-        };
+        if let Some((seat, level)) = self.bots().into_iter().find(|b| b.0 == turn) {
+            self.play_for(seat, level);
+        }
+    }
+
+    /// One step of the seat whose turn it is.
+    fn play_for(&mut self, seat: Seat, level: Level) {
+        let Some(game) = &self.game else { return };
         let rng = &mut *self.rng;
         let act = match game.phase() {
             Phase::Rolling => Act::Roll(seat, die(rng)),
@@ -607,7 +642,7 @@ impl Table {
             seq: room.seq,
             events,
             view: game.view(viewer),
-            ms_left: None,
+            ms_left: self.deadline.map(|end| end.saturating_sub(self.now)),
             clock_ms: match room.clock {
                 Clock::Off => None,
                 Clock::Running(end) => Some(end.saturating_sub(self.now)),

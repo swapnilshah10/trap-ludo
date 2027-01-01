@@ -6,7 +6,7 @@ import { forcedMove } from '../ui/logic/turn';
 import { type Game, type Outcome, plant, play, roll } from './referee';
 import { type Line, STEPS, type Step, YOU } from './steps';
 
-// pick, place: the learner acts. roll: the die is about to roll. watch: Milo is about to act.
+// roll, pick, place: the learner acts. watch: Milo is about to act.
 // busy: the board is animating. done: the step is explained, Next goes on.
 export type Stage = 'roll' | 'pick' | 'place' | 'watch' | 'busy' | 'done';
 
@@ -101,7 +101,7 @@ export function reduce(s: Tutor, a: Action): Tutor {
 export const autoMoveOf = (s: Tutor) => (s.stage === 'pick' ? forcedMove(s.game.view) : null);
 
 function wrongTapHint(s: Tutor): string | null {
-  if (s.stage === 'roll') return t('Wait a moment. The die rolls by itself.');
+  if (s.stage === 'roll') return t('Tap Roll first.');
   if (s.stage === 'place') return s.cell === null ? t('Traps go on cells with a plus.') : t('Tap Hide it when you are ready.');
   if (s.stage === 'pick' && !autoMoveOf(s)) return t('Tap your token, right above the arrow.');
   return null;
@@ -129,7 +129,7 @@ export type Point = 'next' | { token: number } | { cell: number };
 /** What the learner should tap now. */
 export function pointsOf(s: Tutor): Point[] {
   const step = stepNow(s);
-  if (s.stage === 'done') return ['next'];
+  if (s.stage === 'done' || s.stage === 'roll') return ['next'];
   if (s.stage === 'place') return s.cell === null ? [] : ['next'];
   if (s.stage === 'pick' && step.kind === 'play' && !autoMoveOf(s)) return [{ token: step.token }];
   return [];

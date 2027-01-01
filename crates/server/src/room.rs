@@ -365,8 +365,8 @@ impl Room {
     }
 
     /// The only human of an online room, if everybody else is a bot. Nobody
-    /// waits for this player, so there are no timers and no autopilot. A human
-    /// who is only disconnected still counts.
+    /// waits for this player, so the game stops while they are offline, and
+    /// there is no autopilot. A human who is only disconnected still counts.
     fn solo_human(&self) -> Option<usize> {
         let mut humans = (0..self.slots.len()).filter(|&i| self.slots[i].is_human());
         let only = humans.next().filter(|_| humans.next().is_none());
@@ -569,9 +569,6 @@ impl Room {
             self.hand_back(i);
         }
         self.attach(i, conn);
-        if self.owner().is_some() {
-            self.schedule(Duration::ZERO); // goes on after a pause
-        }
         Ok(())
     }
 
@@ -582,6 +579,9 @@ impl Room {
         slot.gone_since = None;
         slot.absent = false;
         self.empty_since = None;
+        if self.owner().is_some() {
+            self.schedule(Duration::ZERO); // goes on after a pause
+        }
         self.greet(i);
         self.broadcast_room(Some(id));
     }
@@ -979,6 +979,8 @@ impl Room {
         let solo = self.solo_human();
         let paused = self.owner().is_some_and(|i| self.slots[i].conn.is_none());
         let timed = self.mode == RoomMode::Online && solo.is_none();
+        // The daily board has one try and nobody who waits.
+        let turn_timed = self.mode != RoomMode::Daily && !paused;
         let Some(game) = &self.game else { return };
         let now = Instant::now();
         self.clock = match self.clock {
@@ -1015,9 +1017,14 @@ impl Room {
                 } else {
                     self.cfg().bot_move_delay
                 };
+                // A move has what its roll left over.
+                let end = match self.deadline {
+                    Some(end) if phase == Phase::Moving => end,
+                    _ => now + self.turn_time(),
+                };
                 (
                     by_bot.then_some(now + anim + self.bot_delay(delay)),
-                    (timed && !by_bot).then_some(now + anim + self.turn_time()),
+                    (turn_timed && !by_bot).then_some(end + anim),
                 )
             }
             Phase::Over => (None, None),
@@ -1036,10 +1043,14 @@ impl Room {
             .filter(|s| s.is_human() && !s.absent && self.mode == RoomMode::Online)
             .filter_map(|s| Some(s.gone_since? + cfg.disconnect_grace))
             .min();
+        let offline = (0..self.slots.len())
+            .filter_map(|i| self.bot_takes_over_at(i))
+            .min();
         [
             self.bot_at,
             self.deadline,
             grace,
+            offline,
             self.empty_since.map(|t| t + self.idle_time()),
             match self.clock {
                 Clock::Running(end) => Some(end),
@@ -1072,6 +1083,7 @@ impl Room {
             self.time_up();
         }
         self.mark_absent(now);
+        self.play_for_offline(now);
         if due(self.bot_at) {
             self.bot_at = None;
             self.play_for_bots();
@@ -1103,6 +1115,30 @@ impl Room {
         }
     }
 
+    /// When a bot begins to play for a human who is offline in a running game.
+    fn bot_takes_over_at(&self, i: usize) -> Option<Instant> {
+        let slot = &self.slots[i];
+        let playing = matches!(self.phase(), Some(Phase::Rolling | Phase::Moving));
+        let waiting = slot.is_human() && !slot.autopilot && self.has_autopilot();
+        let gone = slot.gone_since.filter(|_| playing && waiting)?;
+        Some(gone + self.cfg().offline_bot)
+    }
+
+    fn play_for_offline(&mut self, now: Instant) {
+        for i in 0..self.slots.len() {
+            if self.bot_takes_over_at(i).is_some_and(|at| at <= now) {
+                self.slots[i].autopilot = true;
+                self.broadcast_room(None);
+                self.hand_back(i);
+            }
+        }
+    }
+
+    /// Only where other people wait.
+    fn has_autopilot(&self) -> bool {
+        self.mode == RoomMode::Online && self.solo_human().is_none()
+    }
+
     fn play_for_bots(&mut self) {
         match self.phase() {
             Some(Phase::Placing) => {
@@ -1131,11 +1167,16 @@ impl Room {
             })
             .collect();
         let mut autopilot_changed = false;
+        let has_autopilot = self.has_autopilot();
         for &i in &late {
             let slot = &mut self.slots[i];
             slot.timeouts = slot.timeouts.saturating_add(1);
             slot.covered = !placing;
-            if slot.is_human() && !slot.autopilot && slot.timeouts >= TIMEOUTS_BEFORE_AUTOPILOT {
+            if has_autopilot
+                && slot.is_human()
+                && !slot.autopilot
+                && slot.timeouts >= TIMEOUTS_BEFORE_AUTOPILOT
+            {
                 slot.autopilot = true;
                 autopilot_changed = true;
             }

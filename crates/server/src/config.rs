@@ -27,6 +27,7 @@ pub struct Config {
     pub allowed_origins: Option<Vec<String>>,
 
     /// Time for one step (a roll or a move) of a human.
+    /// For a roll and its move together.
     pub turn: Duration,
     pub place: Duration,
     pub bot_roll_delay: Duration,
@@ -40,7 +41,11 @@ pub struct Config {
     pub blitz_place: Duration,
     /// Bot delays in blitz, in percent of the normal ones.
     pub blitz_bot_percent: u32,
-    /// How long a player may be disconnected before a bot plays for them.
+    /// How long a player may be offline in a running game before a bot plays
+    /// for them. It stops as soon as they are back.
+    pub offline_bot: Duration,
+    /// How long a player may be disconnected before they count as gone: someone
+    /// else becomes host, and a bot hides their trap.
     pub disconnect_grace: Duration,
     /// A room without connected humans is closed after this time.
     pub idle_room: Duration,
@@ -80,7 +85,7 @@ impl Default for Config {
             port: 5090,
             web_dir: PathBuf::from("web/dist"),
             allowed_origins: None,
-            turn: Duration::from_secs(20),
+            turn: Duration::from_secs(30),
             place: Duration::from_secs(45),
             bot_roll_delay: Duration::from_millis(900),
             bot_move_delay: Duration::from_millis(1100),
@@ -90,6 +95,7 @@ impl Default for Config {
             blitz_turn: Duration::from_secs(8),
             blitz_place: Duration::from_secs(25),
             blitz_bot_percent: 50,
+            offline_bot: Duration::from_secs(5),
             disconnect_grace: Duration::from_secs(45),
             idle_room: Duration::from_secs(600),
             finished_room: Duration::from_secs(900),
@@ -166,6 +172,7 @@ impl Config {
         millis("BOT_MOVE_DELAY_MS", &mut c.bot_move_delay)?;
         millis("BOT_PLACE_DELAY_MS", &mut c.bot_place_delay)?;
         set(&get, "ANIM_PERCENT", &mut c.anim_percent)?;
+        secs("OFFLINE_BOT_SECS", &mut c.offline_bot)?;
         secs("DISCONNECT_SECS", &mut c.disconnect_grace)?;
         secs("IDLE_ROOM_SECS", &mut c.idle_room)?;
         secs("FINISHED_ROOM_SECS", &mut c.finished_room)?;

@@ -75,7 +75,7 @@ export const STEPS: Step[] = [
   {
     kind: 'play', name: t('Roll and climb'), start: practice([0, 16], [-1, -1]),
     die: 2, token: 0, mark: 2,
-    roll: { title: t('One die'), text: t('It rolls by itself.') },
+    roll: { title: t('One die'), text: t('Tap Roll.') },
     pick: { title: t('Tap the token near the ladder'), text: t('A 2 takes it to the foot.') },
     otherToken: t('Try the one near the ladder.'),
     done: { title: t('Up you go!'), text: t('Stop at the foot and you climb.'), mood: 'laugh' },

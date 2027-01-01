@@ -53,8 +53,8 @@ function Bubble({ seat }: { seat: Seat }) {
 
 // Only what matters now. Tokens are on the board.
 function stateOf(p: Player, view: GameView, you: Seat | null): string {
-  if (p.kind === 'human' && !p.connected) return t('Offline');
   if (p.autopilot) return t('Bot plays');
+  if (p.kind === 'human' && !p.connected) return t('Offline');
   if (view.phase === 'placing') return view.seats.find((s) => s.seat === p.seat)?.placed ? t('Ready') : t('Hiding');
   if (view.frozen.includes(p.seat)) return t('Frozen');
   if (view.seats.find((s) => s.seat === p.seat)?.armed === false) return t('Trap used');

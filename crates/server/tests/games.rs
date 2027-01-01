@@ -87,7 +87,6 @@ async fn no_client_ever_sees_a_foreign_secret() {
 #[tokio::test]
 async fn local_game_with_a_bot() {
     let s = start(Config {
-        turn: ms(1),
         place: ms(1),
         ..fast()
     })
@@ -121,7 +120,9 @@ async fn local_game_with_a_bot() {
     loop {
         match c.recv().await {
             ServerMsg::Update { view, ms_left, .. } => {
-                assert_eq!(ms_left, None, "a shared screen has no timers");
+                // Only the turns of people have a limit, not hiding a trap.
+                let playing = matches!(view.phase, Phase::Rolling | Phase::Moving);
+                assert_eq!(ms_left.is_some(), playing && view.turn != bot);
                 updates += 1;
                 if view.phase == Phase::Over {
                     break;

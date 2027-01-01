@@ -214,7 +214,7 @@ async fn steps_have_a_time_limit_in_the_update() {
             let limit = if view.phase == Phase::Placing {
                 45_000
             } else {
-                20_000
+                30_000
             };
             let left = ms_left.unwrap();
             assert!(left <= limit && left > limit - 5_000, "{left}");

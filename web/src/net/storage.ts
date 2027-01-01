@@ -62,10 +62,11 @@ export const tipsKept = {
 
 export interface Settings {
   vibrate: boolean; // on your turn and in a trap
+  autoRoll: boolean; // the die rolls by itself on your turn
   pops: boolean; // stickers and chat bubbles on the table
 }
 export const savedSettings = {
-  get: (): Settings => ({ vibrate: true, pops: true, ...read<Partial<Settings>>('settings', {}) }),
+  get: (): Settings => ({ vibrate: true, autoRoll: false, pops: true, ...read<Partial<Settings>>('settings', {}) }),
   save: (s: Settings): void => write('settings', s),
 };
 

@@ -22,8 +22,8 @@ export function forcedMove(view: GameView): Move | null {
 export interface AutoStep { msg: Extract<ClientMsg, { type: 'roll' | 'move' }>; ms: number }
 
 // What the app does for the player, and after how long.
-export function autoStep(view: GameView): AutoStep | null {
-  if (view.phase === 'rolling') return { msg: { type: 'roll' }, ms: ROLL_MS };
+export function autoStep(view: GameView, autoRoll: boolean): AutoStep | null {
+  if (view.phase === 'rolling') return !autoRoll ? null : { msg: { type: 'roll' }, ms: ROLL_MS };
   const move = forcedMove(view);
   return move ? { msg: { type: 'move', token: move.token }, ms: MOVE_MS } : null;
 }

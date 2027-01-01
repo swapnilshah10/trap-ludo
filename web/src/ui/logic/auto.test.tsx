@@ -15,14 +15,17 @@ const moving = (...tokens: number[]) => view({ phase: 'moving', die: 6, legal: t
 
 describe('what plays by itself', () => {
   it('rolls, and moves when there is no choice', () => {
-    expect(autoStep(view())).toEqual({ msg: { type: 'roll' }, ms: ROLL_MS });
-    expect(autoStep(moving(1))).toEqual({ msg: { type: 'move', token: 1 }, ms: MOVE_MS });
+    expect(autoStep(view(), true)).toEqual({ msg: { type: 'roll' }, ms: ROLL_MS });
+    expect(autoStep(moving(1), false)).toEqual({ msg: { type: 'move', token: 1 }, ms: MOVE_MS });
     expect(forcedMove(moving(2, 3))).toEqual({ token: 2 }); // both in the yard
   });
+  it('does not roll unless asked to', () => {
+    expect(autoStep(view(), false)).toBeNull();
+  });
   it('leaves a real choice to the player, and does nothing when the game is not running', () => {
-    expect(autoStep(moving(0, 1))).toBeNull();
-    expect(autoStep(moving(0, 2, 3))).toBeNull();
-    for (const phase of ['placing', 'over'] as const) expect(autoStep(view({ phase }))).toBeNull();
+    expect(autoStep(moving(0, 1), true)).toBeNull();
+    expect(autoStep(moving(0, 2, 3), true)).toBeNull();
+    for (const phase of ['placing', 'over'] as const) expect(autoStep(view({ phase }), true)).toBeNull();
   });
 });
 
@@ -30,9 +33,9 @@ describe('useAutoPlay', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-  const start = (v: GameView, ready = true, seat: number | null = null) => {
+  const start = (v: GameView, ready = true, seat: number | null = null, autoRoll = true) => {
     const send = vi.fn();
-    const hook = renderHook((p) => useAutoPlay(p.v, p.ready, seat, send), { initialProps: { v, ready } });
+    const hook = renderHook((p) => useAutoPlay(p.v, p.ready, p.autoRoll ?? autoRoll, seat, send), { initialProps: { v, ready } as { v: GameView; ready: boolean; autoRoll?: boolean } });
     return { send, ...hook };
   };
 
@@ -61,6 +64,16 @@ describe('useAutoPlay', () => {
     rerender({ v: view(), ready: true }); // after a reconnect: a new view
     vi.advanceTimersByTime(ROLL_MS);
     expect(send.mock.calls).toEqual([[{ type: 'roll', seat: 2 }], [{ type: 'move', token: 1, seat: 2 }], [{ type: 'roll', seat: 2 }]]);
+  });
+
+  it('rolls at once when auto roll is turned on during the turn', () => {
+    const v = view();
+    const { send, rerender } = start(v, true, null, false);
+    vi.advanceTimersByTime(10_000);
+    expect(send).not.toHaveBeenCalled();
+    rerender({ v, ready: true, autoRoll: true });
+    vi.advanceTimersByTime(ROLL_MS);
+    expect(send).toHaveBeenCalledWith({ type: 'roll' });
   });
 
   it('drops the plan when the connection goes', () => {

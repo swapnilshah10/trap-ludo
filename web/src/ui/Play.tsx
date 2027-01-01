@@ -103,17 +103,21 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
   const online = useGame((s) => s.status) === 'open';
   const ready = actor !== null && !acting && online;
   const autopilot = room.players.some((p) => p.seat === you && p.autopilot);
-  useAutoPlay(view, ready && cover === null && !autopilot, actorSeat, act);
+  const autoRoll = useGame((s) => s.settings.autoRoll);
+  useAutoPlay(view, ready && cover === null && !autopilot, autoRoll, actorSeat, act);
   useTableManners(actor !== null, you, batch);
   const { tip, dismiss } = useTip(view, ready && cover === null, gameNo);
   const seatPart = actorSeat === null ? {} : { seat: actorSeat };
 
   const myStep = latest.phase === view.phase && latest.turn === view.turn && (actor !== null || placer !== null);
+  const placing = view.phase === 'placing';
+  // While playing, everyone sees the clock of the player whose turn it is. Blitz has its own.
+  const timed = placing ? myStep : !blitz && latest.turn === view.turn && latest.phase !== 'over';
 
   return (
     <main className="table">
       <div className="table-in" inert={cover !== null}>
-        <Bar view={view} cast={cast} timed={myStep && !(blitz && view.phase !== 'placing')} blitz={blitz} chat={hasChat(room, you)} onLeave={onLeave} onSettings={onSettings} />
+        <Bar view={view} cast={cast} timed={timed} blitz={blitz} chat={hasChat(room, you)} onLeave={onLeave} onSettings={onSettings} />
         {room.mode === 'daily' ? <RunSoFar view={view} rolls={latest.rolls_total} /> : <Players players={room.players} view={view} you={you} />}
         <div className="board-box">
           <Board
@@ -166,14 +170,16 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
 
 interface BarProps { view: GameView; cast: Cast; timed: boolean; blitz: boolean; chat: boolean; onLeave: () => void; onSettings: () => void }
 
-const CLOCK_FROM = 10; // seconds left; before that a clock only makes people nervous
+const CLOCK_FROM = 10; // seconds left to hide a trap; before that a clock only makes people nervous
+const TURN = 30; // seconds; the server adds the time of the animations, which is not shown
 
-// `timed`: the clock runs for this player, and the board has caught up with it.
+// `timed`: the clock belongs to the step on the board.
 function Bar({ view, cast, timed, blitz, chat, onLeave, onSettings }: BarProps) {
   const deadline = useGame((s) => s.deadline);
   const seconds = useCountdown(deadline);
-  const lastRound = useGame((s) => s.lastRound) && view.phase !== 'placing';
-  const title = view.phase === 'placing' ? t('Hide your trap')
+  const placing = view.phase === 'placing';
+  const lastRound = useGame((s) => s.lastRound) && !placing;
+  const title = placing ? t('Hide your trap')
     : lastRound ? t('Last round!')
     : view.turn === cast.you ? t('Your turn')
     : t('{name}’s turn', { name: cast.names[view.turn] ?? t('Someone') });
@@ -181,9 +187,9 @@ function Bar({ view, cast, timed, blitz, chat, onLeave, onSettings }: BarProps) 
     <header className="bar">
       <IconButton label={t('Leave the game')} onClick={onLeave}><LeaveIcon /></IconButton>
       <h1 className={lastRound ? 'last-round' : ''}>{title}</h1>
-      {blitz && view.phase !== 'placing' && !lastRound && <BlitzClock />}
-      {timed && seconds !== null && seconds <= CLOCK_FROM && (
-        <span className={`clock${seconds <= 5 ? ' late' : ''}`} role="timer" aria-label={t('{n} seconds left', { n: seconds })}>{seconds}</span>
+      {blitz && !placing && !lastRound && <BlitzClock />}
+      {timed && seconds !== null && (!placing || seconds <= CLOCK_FROM) && (
+        <span className={`clock${seconds <= 5 ? ' late' : ''}`} role="timer" aria-label={t('{n} seconds left', { n: Math.min(seconds, TURN) })}>{Math.min(seconds, TURN)}</span>
       )}
       {chat && <ChatButton />}
       <IconButton label={t('Settings and help')} onClick={onSettings}><SettingsIcon /></IconButton>
@@ -289,13 +295,15 @@ function GameDock({ view, cast, canRoll, mine, onRoll, stickers, hurry, tip, onD
   const lastDone = useGame((s) => s.lastDone);
   const batch = useGame((s) => s.batch);
   const roll = useGame((s) => s.roll);
+  const { autoRoll } = useGame((s) => s.settings);
+  const change = useGame((s) => s.change);
   const story = useMemo(() => narrate(lastDone?.events ?? [], lastDone?.view ?? view, cast), [lastDone, cast]);
   const news = useNews(story);
   const isBonus = mine && view.phase === 'rolling' && view.rolls_used > 0;
   const hint =
     !mine ? ''
     : isBonus ? t('Bonus roll!')
-    : view.phase === 'rolling' ? t('Rolling…')
+    : view.phase === 'rolling' ? (autoRoll ? t('Rolling…') : t('Tap Roll'))
     : forcedMove(view) || view.phase !== 'moving' ? t('Moving…')
     : t('Tap a token to move it');
 
@@ -320,6 +328,10 @@ function GameDock({ view, cast, canRoll, mine, onRoll, stickers, hurry, tip, onD
       <div className="dock-row">
         {stickers && <Reactions />}
         <Dice die={face} id={roll?.id ?? 0} seat={canRoll ? view.turn : roll?.seat ?? view.turn} canRoll={canRoll} onRoll={onRoll} />
+        <div className="roll-buttons">
+          <Button fill="gold" disabled={!canRoll} onClick={onRoll}>{t('Roll')}</Button>
+          <button type="button" className="auto-roll" aria-pressed={autoRoll} onClick={() => { sound.tap(); change({ autoRoll: !autoRoll }); }}>{t('Auto roll')}</button>
+        </div>
       </div>
       <p className="sr-only" aria-live="polite">{story.full} {mine ? hint : ''} {tip?.text}</p>
     </section>

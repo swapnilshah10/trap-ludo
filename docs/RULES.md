@@ -28,7 +28,11 @@
 4. Home needs an exact count. A move past 56 is illegal.
 5. No legal move: the turn passes.
 
-The app rolls by itself for every player. It also moves by itself when there is only one legal move, or when all legal moves are the same (tokens that stand on the same place). The engine knows nothing of this: the client sends the roll and the move.
+A player rolls with the Roll button or the die. With Auto roll on, a setting of each device that starts off, the app rolls. The app also moves by itself when there is only one legal move, or when all legal moves are the same (tokens that stand on the same place). The engine knows nothing of this: the client sends the roll and the move.
+
+A roll and its move have 30 seconds together (blitz: 8), and a bonus roll starts again. Then the server rolls and moves for the player. After two turns missed in a row a bot plays on until the player is back, but only where other people wait. This holds for every game except the daily board.
+
+A player who is offline for 5 seconds in a game with other people is played by a bot until they are back. Alone against bots the game waits.
 
 ## Landing, in this order
 1. Snake head or ladder bottom: the token is carried to the other end. Nothing happens on the first cell.

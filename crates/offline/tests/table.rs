@@ -59,7 +59,7 @@ impl Client {
             let view = update["view"].clone();
             let turn = view["turn"].clone();
             let more = match view["phase"].as_str().unwrap() {
-                _ if self.wake.is_some_and(|w| w < self.now + 10_000) => self.wait(),
+                _ if self.wake.is_some_and(|w| w < self.now + 5_000) => self.wait(),
                 "placing" => {
                     let waits = |s: &&Value| s["placed"] == false;
                     let seat = view["seats"].as_array().unwrap().iter().find(waits);
@@ -137,6 +137,60 @@ fn solo_game_with_rematch() {
         next.last().unwrap()["view"]["turn"],
         hello[0]["room"]["players"][1]["seat"]
     );
+}
+
+/// A person who does nothing has 30 seconds for a roll and its move together.
+#[test]
+fn a_late_turn_is_played() {
+    for (mode, bots) in [("online", &["easy"][..]), ("local", &[])] {
+        let mut c = Client::new(7);
+        let mut start = c.send(create(mode, 2, bots, Value::Null));
+        if mode == "online" {
+            start = c.send(json!({"type": "start"}));
+        }
+        let all = c.play(start.last().unwrap().clone(), |u| {
+            u["view"]["phase"] == "rolling" && u["view"]["turn"] == 0
+        });
+        let left = |m: &Value| m["ms_left"].as_u64().unwrap();
+        assert!(left(all.last().unwrap()) >= 30_000);
+        // A pause gives the turn its whole time back.
+        c.table.pause(c.now);
+        c.now += 500_000;
+        let reply = c.table.wake(c.now);
+        assert_eq!(left(c.read(&reply).last().unwrap()), 30_000);
+        assert_eq!(c.wake, Some(c.now + 30_000));
+        let rolled = c.wait();
+        assert_eq!(rolled[0]["events"][0]["type"], "rolled", "{mode}");
+        // It goes on without anybody, and comes to an end.
+        let mut steps = 0;
+        while c.wake.is_some() {
+            c.wait();
+            steps += 1;
+            assert!(steps < 20_000, "the game did not end");
+        }
+    }
+}
+
+#[test]
+fn a_move_has_what_its_roll_left() {
+    let mut c = Client::new(8);
+    let start = c.send(create("local", 2, &[], Value::Null));
+    let all = c.play(start[1].clone(), |u| u["view"]["phase"] == "rolling");
+    let mut view = all.last().unwrap()["view"].clone();
+    for _ in 0..200 {
+        let end = c.wake.unwrap();
+        c.now += 10_000;
+        let update = c
+            .send(json!({"type": "roll", "seat": view["turn"]}))
+            .remove(0);
+        view = update["view"].clone();
+        if view["phase"] == "moving" {
+            let now = c.wake.unwrap();
+            assert!(now >= end && now < end + 3_000, "{now} {end}");
+            return;
+        }
+    }
+    panic!("no move");
 }
 
 #[test]

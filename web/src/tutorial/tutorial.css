@@ -52,7 +52,7 @@
   min-height: 0;
   padding: 0 12px;
 }
-.tut-dock .tl-dice { width: 100%; max-width: 340px; justify-content: center; }
+.tut-roll { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; max-width: 340px; }
 .tut-dock .btn { width: 100%; max-width: 340px; }
 
 /* Hindi, Marathi and Gujarati need more room: taller letters and longer words. */

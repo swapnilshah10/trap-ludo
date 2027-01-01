@@ -433,6 +433,10 @@ svg { display: block; }
 .tip { display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%; max-width: 420px; min-height: 48px; padding-left: 12px; border-radius: var(--radius); background: var(--surface); font-size: 16px; font-weight: 550; line-height: 1.25; text-align: left; }
 .dock-row { display: flex; align-items: center; justify-content: center; gap: 11px; width: 100%; max-width: 420px; margin-top: 4px; }
 .dock .tl-dice { flex: none; justify-content: center; }
+.roll-buttons { display: flex; gap: 8px; }
+.roll-buttons .btn { min-width: 84px; padding-inline: 12px; white-space: nowrap; }
+.auto-roll { min-height: 48px; max-width: 84px; padding: 4px 10px; border: 2px solid var(--line-soft); border-radius: var(--radius); background: var(--surface); color: var(--text); font: 600 15px/1.1 var(--font-text); cursor: pointer; }
+.auto-roll[aria-pressed='true'] { background: var(--pop); border-color: var(--pop); color: var(--on-pop); }
 .dock.placing .btn { flex: 1 1 auto; padding-inline: 8px; white-space: nowrap; }
 
 .dock.placing:has(.kinds) { gap: 2px; }

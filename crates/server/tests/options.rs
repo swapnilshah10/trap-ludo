@@ -196,10 +196,10 @@ async fn blitz_has_a_clock_and_short_turns() {
 }
 
 #[tokio::test]
-async fn blitz_against_a_bot_has_only_the_game_clock() {
+async fn blitz_against_a_bot_waits_for_a_lost_player() {
     let s = start(Config {
         blitz_clock: ms(400),
-        blitz_turn: ms(20),
+        offline_bot: ms(20),
         disconnect_grace: ms(20),
         ..fast()
     })
@@ -219,12 +219,14 @@ async fn blitz_against_a_bot_has_only_the_game_clock() {
     let mut c = s.client().await;
     c.resume(&code, &key).await;
     let (_, _, ms_left, clock) = update(&mut c).await;
-    assert_eq!(ms_left, None);
+    // The turn has its whole time again.
+    assert!(ms_left.unwrap() > 7_500, "{ms_left:?}");
     assert!(clock.unwrap() > 100, "{clock:?}");
     // Back: it runs, although the player does nothing.
     let (events, view, ms_left, clock) = update(&mut c).await;
     assert_eq!(events, [Event::TimeUp]);
-    assert_eq!((ms_left, clock), (None, Some(0)));
+    assert!(ms_left.is_some());
+    assert_eq!(clock, Some(0));
     c.react_to(&view).await;
     c.play_out().await;
 }

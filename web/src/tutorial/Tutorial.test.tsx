@@ -32,10 +32,12 @@ async function playToEnd() {
 }
 
 describe('Tutorial', () => {
-  it('rolls by itself, and the learner taps a token', async () => {
+  it('waits for a tap on Roll, then on a token', async () => {
     setup();
     click('Start');
-    await wait(1300);
+    await wait(3000);
+    expect(says()).toContain('Tap Roll.');
+    click('Roll');
     await wait(1500);
     expect(says()).toContain('Tap the token near the ladder');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /Move token 1/ }));
@@ -96,7 +98,8 @@ describe('Tutorial', () => {
     const { unmount } = setup();
     const error = vi.spyOn(console, 'error');
     click('Start');
-    await wait(1300);
+    click('Roll');
+    await wait(100);
     unmount();
     await wait(0);
     expect(vi.getTimerCount()).toBe(0);

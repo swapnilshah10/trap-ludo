@@ -23,7 +23,7 @@ export interface DiceProps {
   die: number | null; // the face to show; null keeps the last one, resting
   id: number; // differs from roll to roll, so that a new roll tumbles
   seat: Seat; // colour of the roller
-  canRoll: boolean; // a tap rolls at once; it rolls by itself anyway
+  canRoll: boolean; // a tap rolls at once
   onRoll: () => void;
 }
 
