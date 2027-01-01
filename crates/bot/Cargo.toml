@@ -14,3 +14,7 @@ serde.workspace = true
 [[bin]]
 name = "sim"
 path = "src/bin/sim/main.rs"
+
+[[bin]]
+name = "classic"
+path = "src/bin/classic.rs"

@@ -43,11 +43,12 @@ const SITE = { '@type': 'WebSite', '@id': `${ORIGIN}/#site`, name: 'Trap Ludo', 
 
 function facts(page: PageInfo): object {
   const url = ORIGIN + page.path;
+  const isArticle = ARTICLES.includes(page);
   if (page === HOME) return { '@context': 'https://schema.org', '@graph': [SITE, GAME] };
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'WebPage', '@id': url, url, name: page.title, description: page.description, inLanguage: 'en', dateModified: page.changed, isPartOf: { '@id': SITE['@id'] }, about: { '@id': GAME['@id'] } },
+      { '@type': isArticle ? 'Article' : 'WebPage', '@id': url, url, [isArticle ? 'headline' : 'name']: page.title, ...(isArticle && { author: GAME.publisher, publisher: GAME.publisher, image: GAME.screenshot, datePublished: '2027-01-01' }), description: page.description, inLanguage: 'en', dateModified: page.changed, isPartOf: { '@id': SITE['@id'] }, about: { '@id': GAME['@id'] } },
       {
         '@type': 'BreadcrumbList',
         itemListElement: [

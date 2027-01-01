@@ -592,6 +592,7 @@ svg { display: block; }
 .doc { margin-inline: auto; padding-top: 12px; }
 .doc h1 { font-size: clamp(32px, 9vw, 46px); }
 .doc-lead { font-size: 19px; }
+.doc-date { font-size: 15px; color: var(--quiet); }
 .doc-play { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .doc-play span { color: var(--quiet); font-size: 15px; }
 .doc-top, .doc-foot { display: flex; flex-wrap: wrap; gap: 4px 20px; max-width: 720px; margin-inline: auto; padding: 10px 18px; }

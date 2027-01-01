@@ -74,7 +74,14 @@ export const RULES: PageInfo = {
   link: 'Classic Ludo rules',
   changed: '2027-01-01',
 };
+export const ODDS: PageInfo = {
+  path: '/ludo-odds',
+  title: 'Ludo Odds: Game Length, Going First, Luck and Skill',
+  description: 'How long is a Ludo game? Does going first help? Is it luck or skill? Answers from 200,000 simulated games for each case, with the method and its limits.',
+  link: 'Ludo odds and statistics',
+  changed: '2027-01-01',
+};
 
 /** Pages of plain HTML, which the app itself does not know. */
-export const ARTICLES = [SNAKES, FRIENDS, COMPUTER, PASS, RULES];
+export const ARTICLES = [SNAKES, FRIENDS, COMPUTER, PASS, RULES, ODDS];
 export const PAGES = [HOME, GUIDE, DAILY, ...ARTICLES, PRIVACY];

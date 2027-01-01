@@ -2,7 +2,7 @@
 // this file. The facts come from docs/RULES.md: change them together.
 import type { ReactNode } from 'react';
 import { PageLinks } from './More';
-import { COMPUTER, FRIENDS, HOME, PASS, RULES, SNAKES, type PageInfo } from './site';
+import { COMPUTER, FRIENDS, HOME, ODDS, PASS, RULES, SNAKES, type PageInfo } from './site';
 
 interface Article { page: PageInfo; h1: string; lead: string; play: { text: string; href: string }; body: ReactNode }
 
@@ -117,6 +117,10 @@ export const ARTICLE_PAGES: Article[] = [
           <p>With more than one bot, all of them play at the level you choose.</p>
         </section>
         <section>
+          <h2>How strong are they?</h2>
+          <p>We let the levels play 20,000 games against each other, two players with 3 pieces each. Medium beat Easy in 92% of the games, and Hard beat Medium in 54%. A program that moves like a beginner beat Easy in 86%. These are programs, not people, so your own result will differ.</p>
+        </section>
+        <section>
           <h2>Do the bots cheat?</h2>
           <p>No. A bot sees what you see: the board, the tokens and the die. It does not know where your trap is, and the die does not favour it. Ludo has a lot of luck, so even an Easy bot wins sometimes.</p>
         </section>
@@ -197,7 +201,7 @@ export const ARTICLE_PAGES: Article[] = [
             <li>Roll one die on your turn. You need a 6 to bring a token from the yard to your start square.</li>
             <li>Move one token clockwise by the number you rolled.</li>
             <li>Land on a rival’s token and it goes back to its yard, unless it stands on a safe square.</li>
-            <li>A 6 gives you another roll.</li>
+            <li>A 6 gives you another roll. <a href="/ludo-odds">How often does that happen?</a></li>
             <li>After a full round the token turns into your coloured home column. You need the exact number to get home.</li>
             <li>The first player with all four tokens home wins.</li>
           </ol>
@@ -240,7 +244,62 @@ export const ARTICLE_PAGES: Article[] = [
       </>
     ),
   },
+  {
+    page: ODDS,
+    h1: 'Ludo odds: how long, how lucky, who goes first',
+    lead: 'A two-player game of classic Ludo takes about 170 rolls of the die. Going first helps very little: the first player wins 50.7% of the games. Good moves matter more than most people think. We simulated 200,000 games for each case.',
+    play: { text: 'Play Trap Ludo', href: '/' },
+    body: (
+      <>
+        <section>
+          <h2>How long does a game of Ludo take?</h2>
+          <p>With two players it takes about 170 rolls in total, with three about 280, and with four about 430. At five seconds a roll that is roughly 14, 24 and 36 minutes.</p>
+          <div className="more-table">
+            <table>
+              <thead><tr><th scope="col">Players</th><th scope="col">Rolls in a game, average</th><th scope="col">Middle half of all games</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">2</th><td>170</td><td>151 to 186</td></tr>
+                <tr><th scope="row">3</th><td>282</td><td>244 to 315</td></tr>
+                <tr><th scope="row">4</th><td>429</td><td>363 to 488</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Captures make the difference. There are about 3 in a game of two, 10 with three players, and 22 with four. Each one sends a token back to the yard.</p>
+        </section>
+        <section>
+          <h2>Does going first help in Ludo?</h2>
+          <p>Hardly. With two players the one who starts wins 50.7% of the games. With four players the first wins 25.4% and the last 24.4%, where 25% would be equal. With three players we found no advantage.</p>
+        </section>
+        <section>
+          <h2>Is Ludo luck or skill?</h2>
+          <p>Both. Between two equal players the die decides. But a player with a simple plan wins 92% of the games against one who moves tokens at random, and 79% against three of them.</p>
+          <p>The plan is short: capture if you can, then bring a token home, then bring a token out, then get away from a rival who is 1 to 6 squares behind. Otherwise move the token in front.</p>
+        </section>
+        <section>
+          <h2>How long do you wait for a 6?</h2>
+          <p>Six rolls on average. The chance of at least one 6 is 52% in four rolls, 67% in six, and 84% in ten. About one time in six you are still waiting after ten rolls.</p>
+          <p>Trap Ludo lets a token out with a 1 or a 6, which cuts the average to three rolls.</p>
+        </section>
+        <section>
+          <h2>What are the odds of three sixes in a row?</h2>
+          <p>1 in 216, or about 0.5%, each time a turn begins.</p>
+        </section>
+        <section>
+          <h2>How we counted</h2>
+          <p>
+            All players in these numbers are programs that follow the plan above. The rules: four tokens each, all in the yard at the start, and a 6 to bring one out.
+            A 6, a capture and a token home each give another roll. A third 6 in a row is not played and ends the turn. Start squares and stars are safe, there are no blocks,
+            and the exact number is needed to get home. The game ends when one player has all four tokens home.
+          </p>
+          <p>The winning shares are exact to about 0.3 points. House rules change the results, and so do real people, who think longer than five seconds. A second program, written separately, gave the same results for random moves. The waiting times for a 6 are plain arithmetic.</p>
+          <p>Read <a href="/ludo-rules">the classic Ludo rules</a> for the details.</p>
+        </section>
+      </>
+    ),
+  },
 ];
+
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export const ArticlePage = ({ page, h1, lead, play, body }: Article) => (
   <>
@@ -249,6 +308,7 @@ export const ArticlePage = ({ page, h1, lead, play, body }: Article) => (
       <h1>{h1}</h1>
       <p className="doc-lead">{lead}</p>
       <p className="doc-play"><a className="btn btn-gold big" href={play.href}>{play.text}</a> <span>Free, in your browser, no login</span></p>
+      <p className="doc-date">By the maker of Trap Ludo. Updated <time dateTime={page.changed}>{DAY.format(new Date(page.changed))}</time></p>
       {body}
       <p className="doc-play"><a className="btn btn-gold big" href={play.href}>{play.text}</a></p>
       <PageLinks not={page} />
