@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { track } from '../account';
 import { Emblem, sound } from '../board';
 import { t } from '../i18n';
@@ -53,13 +53,19 @@ export function Setup({ mode }: { mode: NewMode }) {
     useGame.getState().createRoom(createMessage(mode, { ...draft, level, names }), mode !== 'friends');
   };
 
+  // Playgama's frame on Android and desktop has no `allow-forms`: Chrome then
+  // drops a form's submit without an event. So nothing here submits the form.
+  const onEnter = (e: KeyboardEvent) => {
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type === 'text') submit(e);
+  };
+
   if (mode === 'friends' && !online) {
     return <NeedsConnection text={t('Friends join over the internet, and this device is offline. These two work right now.')} />;
   }
 
   return (
     <main className="page">
-      <form className="label setup" onSubmit={submit}>
+      <form className="label setup" onSubmit={submit} onKeyDown={onEnter}>
         <header className="page-head">
           <IconButton label={t('Back')} onClick={() => go('/')}><BackIcon /></IconButton>
           <h1>{TITLES[mode]}</h1>
@@ -131,7 +137,7 @@ export function Setup({ mode }: { mode: NewMode }) {
         {/* Only where there is room for it without scrolling. */}
         {mode === 'local' && players === 2 && <p className="name-note">{t('Tap an animal to change it.')}</p>}
 
-        <Button type="submit" fill="gold" className="wide big">{mode === 'friends' ? t('Open the room') : t('Start')}</Button>
+        <Button fill="gold" className="wide big" onClick={submit}>{mode === 'friends' ? t('Open the room') : t('Start')}</Button>
       </form>
     </main>
   );
