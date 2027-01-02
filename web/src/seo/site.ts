@@ -1,7 +1,7 @@
 // Every page that search engines may list. The app takes its titles from here,
 // and the build writes the pages, sitemap.xml, robots.txt and llms.txt from it.
 // Each page answers one search of its own; do not add a second one for the same search.
-export const ORIGIN = 'https://ludo.silentkillerop.me';
+export const ORIGIN = 'https://trapludo.in';
 
 export interface PageInfo {
   path: string;

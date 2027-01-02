@@ -76,7 +76,7 @@ function searchPages(): Plugin {
     configResolved(config) { outDir = join(config.root, config.build.outDir); },
     async closeBundle() {
       // The screens read the address and the storage while they are loaded.
-      const { window } = new JSDOM('', { url: 'https://ludo.silentkillerop.me/' });
+      const { window } = new JSDOM('', { url: 'https://trapludo.in/' });
       for (const name of ['window', 'document', 'location', 'history', 'localStorage', 'sessionStorage', 'navigator'] as const) {
         Object.defineProperty(globalThis, name, { value: name === 'window' ? window : window[name], configurable: true });
       }

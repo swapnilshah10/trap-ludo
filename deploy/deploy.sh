@@ -27,3 +27,5 @@ rsync -az web/dist/assets/ "$HOST:trap-ludo/web/assets/"
 ssh "$HOST" 'find ~/trap-ludo/web/assets -type f -mtime +30 -delete'
 ssh "$HOST" 'cd ~/trap-ludo && docker compose up -d --build 2>&1 | tail -3 && for i in $(seq 20); do curl -fsS http://127.0.0.1:5092/healthz && exit 0; sleep 0.5; done; docker compose logs --tail 30; exit 1'
 echo
+# The new build is up: drop the old pages from Cloudflare's edge.
+deploy/purge-cache.sh || { echo "DEPLOYED, BUT THE CACHE PURGE FAILED. Run deploy/purge-cache.sh now." >&2; exit 1; }

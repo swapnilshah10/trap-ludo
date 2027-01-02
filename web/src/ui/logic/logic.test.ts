@@ -147,8 +147,8 @@ describe('options', () => {
 
 describe('room code', () => {
   it('is read from any way of writing it', () => {
-    for (const text of ['MANGE', 'mange', ' m a n g e ', 'https://ludo.silentkillerop.me/r/MANGE', 'ludo.silentkillerop.me/r/mange?x=1',
-      'Play Trap Ludo with me. Room MANGE: https://ludo.silentkillerop.me/r/MANGE']) expect(readCode(text)).toBe('MANGE');
+    for (const text of ['MANGE', 'mange', ' m a n g e ', 'https://trapludo.in/r/MANGE', 'trapludo.in/r/mange?x=1',
+      'Play Trap Ludo with me. Room MANGE: https://trapludo.in/r/MANGE']) expect(readCode(text)).toBe('MANGE');
     expect(readCode('man')).toBe('MAN');
     expect(readCode('https://example.com/other')).toBe('');
   });
