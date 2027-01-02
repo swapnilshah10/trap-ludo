@@ -2,8 +2,8 @@
    theme.js in web/public keeps data-theme on <html> up to date. */
 
 :root {
-  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', sans-serif;
-  --font-text: 'Figtree Variable', 'Figtree', sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Noto Sans Devanagari Variable', 'Noto Sans Gujarati Variable', sans-serif;
+  --font-text: 'Figtree Variable', 'Figtree', 'Noto Sans Devanagari Variable', 'Noto Sans Gujarati Variable', sans-serif;
   --line: 2px;
   --radius: 10px;
   --radius-s: 7px;
@@ -27,7 +27,7 @@
   --edge: #b9c3cb; /* solid lower edge of a surface */
   --line-soft: #d2d9de; /* dividers and rims without a meaning of their own */
   --line-strong: #74838e; /* border of a field: 3:1 */
-  --scrim: rgb(23 33 43 / 0.6); /* behind a dialog */
+  --scrim: rgb(23 33 43 / 0.72); /* behind a dialog */
   --shade: rgb(23 33 43 / 0.28); /* colour of small soft shadows */
   --shadow: 0 20px 48px -20px rgb(23 33 43 / 0.28);
   /* text */
@@ -76,7 +76,7 @@
   --edge: #090d11;
   --line-soft: #33414c;
   --line-strong: #7d8e9b;
-  --scrim: rgb(6 9 20 / 0.72);
+  --scrim: rgb(6 9 20 / 0.82);
   --shade: rgb(4 6 14 / 0.5);
   --shadow: 0 12px 28px -16px rgb(4 6 14 / 0.6);
   --text: #edf1f3;

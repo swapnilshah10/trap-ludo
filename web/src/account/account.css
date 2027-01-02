@@ -195,3 +195,5 @@
   .acc-daily .acc-guest { grid-template-columns: 1fr; }
   .acc-daily .acc-guest .btn { grid-area: auto; }
 }
+
+.waiting-me { visibility: hidden; display: inline-flex; align-items: center; }

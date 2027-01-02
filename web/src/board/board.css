@@ -25,6 +25,9 @@
 :root:not([data-theme='dark']) .tl-wood.is-dark, :root[data-theme='dark'] .tl-wood.is-light { display: none; }
 /* slides: ends first, bodies last */
 .tl-links { pointer-events: none; }
+/* Dark green on dark walnut needs help to be seen. */
+:root[data-theme='dark'] .tl-head { filter: brightness(1.45) saturate(1.15); }
+:root[data-theme='dark'] .tl-tongue { stroke: var(--tl-tongue); stroke-width: .07; }
 .tl-links.is-calm .tl-bodies { opacity: .5; }
 .tl-links.is-quiet .tl-bodies { opacity: .28; }
 .tl-links.is-quiet .tl-ends { opacity: .5; }

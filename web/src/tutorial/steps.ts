@@ -92,7 +92,7 @@ export const STEPS: Step[] = [
     kind: 'place', name: t('Hide your trap'), start: () => newGame([YOU, RIVAL]),
     pick: { title: t('Hide your trap'), text: t('Tap any cell with a plus.') },
     confirm: { title: t('Tap Hide it'), text: t('After that nobody can see it.') },
-    done: { title: t('Trap hidden!'), text: t('It is invisible now, even to you.') },
+    done: { title: t('Trap hidden!'), text: t('Nobody can see it. It never hurts you.') },
   },
   {
     kind: 'watch', name: t('Your trap works'),

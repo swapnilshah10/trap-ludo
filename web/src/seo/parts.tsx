@@ -4,16 +4,20 @@ import type { PageInfo } from './site';
 
 export interface Article { page: PageInfo; h1: string; lead: string; play: { text: string; href: string }; body: ReactNode }
 
-export const Board = ({ alt, text }: { alt?: string; text?: string }) => (
+// `lang`: the picture with the words of that language on the board.
+export const Board = ({ alt, text, lang }: { alt?: string; text?: string; lang?: 'hi' | 'mr' | 'gu' }) => {
+  const file = `/img/trap-ludo-board${lang ? `-${lang}` : ''}`;
+  return (
   <figure>
     <img
-      src="/img/trap-ludo-board.webp" srcSet="/img/trap-ludo-board-640.webp 640w, /img/trap-ludo-board.webp 1200w"
+      src={`${file}.webp`} srcSet={`${file}-640.webp 640w, ${file}.webp 1200w`}
       sizes="(min-width: 600px) 520px, 92vw" width="1200" height="1200" decoding="async"
       alt={alt ?? 'Trap Ludo board with four players: one snake and one ladder on each side, tokens shaped like a fox, a frog, a bear and a bunny'}
     />
     <figcaption>{text ?? 'A game of four. The snakes and ladders are easy to see. The traps are not.'}</figcaption>
   </figure>
-);
+  );
+};
 
 export const CLIP = { file: '/img/trap-ludo-trap.mp4', poster: '/img/trap-ludo-trapped.webp', seconds: 13 };
 export const Clip = () => (

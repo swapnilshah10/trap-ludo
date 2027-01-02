@@ -6,10 +6,10 @@ import { Button, IconButton } from '../ui/controls';
 import { BoardGuide, cellTarget, tokenTarget } from './BoardGuide';
 import { BonusCard } from './BonusCard';
 import { tokensOf } from './referee';
-import { markTutorialSeen } from './seen';
+import { keptLesson, markTutorialSeen } from './seen';
 import { NAMES, RIVAL, STEPS, YOU } from './steps';
 import './tutorial.css';
-import { autoMoveOf, begin, finished, lineOf, markOf, pointsOf, reduce, stepNow, suggestedCell } from './tutor';
+import { autoMoveOf, finished, type Kept, lineOf, markOf, pointsOf, reduce, resume, stepNow, suggestedCell } from './tutor';
 
 const FIT = [1, 0.95, 0.9, 0.85, 0.8];
 const IDLE_MS = 6000; // no tap for this long: point harder
@@ -34,13 +34,19 @@ export interface TutorialProps {
 const FIRST_GAME = { text: t('Now try it for real, against an Easy bot.'), button: t('Play my first game') };
 
 export const Tutorial: FC<TutorialProps> = ({ onFinish, onSkip, finish: finishWords = FIRST_GAME, onStep }) => {
-  const [s, send] = useReducer(reduce, null, begin);
+  const [s, send] = useReducer(reduce, null, () => resume(keptLesson.get<Kept>()?.at));
   const table = useRef<HTMLElement>(null);
   const step = stepNow(s);
   const line = lineOf(s);
   const points = pointsOf(s);
   const view = s.game.view;
   const { stage, index } = s;
+
+  // Kept for a reload, once per step.
+  useEffect(() => {
+    const lesson = keptLesson.get();
+    if (lesson) keptLesson.set({ ...lesson, at: { index: s.index, starts: s.starts } });
+  }, [s.index]);
 
   // The ref outlives StrictMode's second run of the effect, so no step is told twice.
   const furthest = useRef(0);

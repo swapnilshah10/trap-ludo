@@ -7,7 +7,7 @@ import { JSDOM } from 'jsdom';
 import { createServer, defineConfig, loadEnv, type Plugin } from 'vite';
 
 // Loaded only when used: other languages and other alphabets of the fonts.
-const ON_DEMAND = /^\/assets\/((hi|mr|gu)-.*\.js|.*-(cyrillic|cyrillic-ext|greek|greek-ext|hebrew|vietnamese|symbols|math)-.*\.woff2?)$/;
+const ON_DEMAND = /^\/assets\/((hi|mr|gu)-.*\.js|.*-(cyrillic|cyrillic-ext|greek|greek-ext|hebrew|vietnamese|symbols|math)-.*\.woff2?|noto-sans-(devanagari|gujarati)-.*\.woff2)$/;
 // Needed by browsers and other sites, but not to play.
 // theme.js is kept under its name with a hash, see below.
 const NOT_KEPT = /^\/(theme\.js|og|img|screens|icons\/icon-1024|[0-9a-f]{32}\.txt)/; // the last one is the public key for IndexNow

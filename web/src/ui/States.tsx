@@ -2,12 +2,14 @@
 import type { FormEvent, ReactNode } from 'react';
 import { track } from '../account';
 import { t } from '../i18n';
-import { useGame } from '../net/game';
-import { roomKeys } from '../net/storage';
+import { nextGameHere, useGame } from '../net/game';
+import { roomKeys, savedName } from '../net/storage';
 import type { Problem } from '../net/store';
 import { BackIcon, CaughtArt, FriendsArt, SnakeLadderArt } from './art/icons';
 import { Button, IconButton, NameField } from './controls';
+import { createMessage, firstDraft } from './logic/setup';
 import { go } from './router';
+import { useCountdown } from './useCountdown';
 import { useMyName } from './useMyName';
 import { useOnline } from './useOnline';
 
@@ -24,16 +26,37 @@ const Notice = ({ art, title, text, children }: { art: ReactNode; title: string;
   </main>
 );
 
+// Playing a bot needs no server: the rules and the bot run in this page.
+function botHere() {
+  const game = useGame.getState();
+  game.leave();
+  nextGameHere();
+  const draft = firstDraft('bot');
+  game.createRoom(createMessage('bot', { ...draft, names: [savedName.get()] }), true);
+  go('/', true);
+}
+
+function NextTry({ at }: { at: number }) {
+  const seconds = useCountdown(at) ?? 0;
+  return <small className="next-try">{seconds > 0 ? t('Next try in {n} s', { n: seconds }) : t('Trying now…')}</small>;
+}
+
 export function Connecting() {
   const failed = useGame((s) => s.failedTries) >= 2;
+  const trouble = useGame((s) => s.trouble);
   const online = useOnline();
+  const stuck = failed || !online;
   return (
     <Notice
       art={<SnakeLadderArt />}
-      title={failed || !online ? t('No answer yet') : t('One moment')}
-      text={!online ? t('You are offline. We go on as soon as you are back.') : failed ? t('We cannot reach the game server. Check your internet. We keep trying.') : t('Setting up the board.')}
+      title={stuck ? t('No answer yet') : t('One moment')}
+      text={!online ? t('You are offline. We go on as soon as you are back.') : failed ? t('We cannot reach the game server. Check your internet. We’ll keep trying.') : t('Setting up the board.')}
     >
+      {stuck && online && trouble && <NextTry at={trouble.retryAt} />}
+      {stuck && online && <Button fill="gold" onClick={() => useGame.getState().wake()}>{t('Retry now')}</Button>}
+      {stuck && <Button onClick={botHere}>{t('Play a bot offline')}</Button>}
       <Button onClick={() => { useGame.getState().leave(); go('/'); }}>{t('Back to the start')}</Button>
+      {stuck && <small className="fault">{t('Error code: {code}', { code: online ? trouble?.fault ?? 'timeout' : 'offline' })}</small>}
     </Notice>
   );
 }

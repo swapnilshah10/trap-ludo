@@ -1,6 +1,6 @@
 # Trap Ludo rules (v2: one die, hidden traps)
 
-2-4 players, 1 to 4 tokens each (the room option `pieces`, normally 2). "Ludo with snakes you can see and traps you can't."
+2-4 players, 1 to 4 tokens each (the room option `pieces`, normally 2; bot games start at 3). "Ludo with snakes and ladders you can see, and traps you can't."
 
 ## Board
 - 52 track cells, numbered 0-51 clockwise. Seat `s` starts at cell `13*s`.
@@ -32,7 +32,7 @@ A player rolls with the Roll button or the die. With Auto roll on, a setting of 
 
 A roll and its move have 30 seconds together (blitz: 8), and a bonus roll starts again. Then the server rolls and moves for the player. After two turns missed in a row a bot plays on until the player is back, but only where other people wait. This holds for every game except the daily board.
 
-A player who is offline for 5 seconds in a game with other people is played by a bot until they are back. Alone against bots the game waits.
+A player who is offline for 5 seconds in a game with other people is played by a bot until they are back. Alone against bots the game waits, also while the question whether to leave is open.
 
 ## Landing, in this order
 1. Snake head or ladder bottom: the token is carried to the other end. Nothing happens on the first cell.

@@ -48,6 +48,14 @@ const NOWHERE = null as unknown as Game; // the first step ignores what came bef
 
 export const begin = (): Tutor => enter({ starts: [], seq: 0, hints: 0 }, 0, STEPS[0]!.start(NOWHERE));
 
+/** What is kept over a reload: the start of every step reached. */
+export interface Kept { index: number; starts: Game[] }
+
+export function resume(kept?: Kept): Tutor {
+  const start = kept && STEPS[kept.index] ? kept.starts[kept.index] : undefined;
+  return start ? enter({ starts: kept!.starts, seq: 0, hints: 0 }, kept!.index, start) : begin();
+}
+
 export const stepNow = (s: Tutor): Step => STEPS[s.index]!;
 export const isLast = (s: Tutor): boolean => s.index === STEPS.length - 1;
 export const finished = (s: Tutor): boolean => isLast(s) && s.stage === 'done';

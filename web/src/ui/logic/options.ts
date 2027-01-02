@@ -10,7 +10,7 @@ export const piecesText = (n: number) => (n === 1 ? t('1 piece each') : t('{n} p
 export interface OptionInfo { key: keyof Options; on: boolean; name: string; about: string; needs?: string }
 
 export const optionList = (o: Options): OptionInfo[] => [
-  { key: 'length', on: o.length === 'blitz', name: t('Blitz'), about: t('2 minutes on the clock. Then the player who got furthest wins.') },
+  { key: 'length', on: o.length === 'blitz', name: t('Blitz'), about: o.teams ? t('2 minutes on the clock. Then the team that got furthest wins.') : t('2 minutes on the clock. Then whoever got furthest wins.') },
   { key: 'teams', on: o.teams, name: t('Teams'), about: t('2 against 2. Partners win together.'), needs: t('Needs 4 players.') },
   { key: 'traps', on: o.traps === 'mixed', name: t('Mixed traps'), about: t('Choose what your trap does: send home, freeze, swap places or steal a turn.') },
 ];

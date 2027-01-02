@@ -24,7 +24,7 @@ use crate::{
     limit::Bucket,
     proto::{
         CHAT_KEEP, ChatLine, ClientMsg, ErrorCode, Player, PlayerKind, RoomInfo, RoomMode,
-        ServerMsg,
+        ServerMsg, chosen_seats_are_fair,
     },
     runs::{Opening, Progress, RunId},
     text::{clean_chat, clean_name},
@@ -70,7 +70,7 @@ pub enum Cmd {
 /// A checked `create` message.
 pub struct NewRoom {
     mode: RoomMode,
-    seats: &'static [Seat],
+    seats: Vec<Seat>,
     humans: Vec<String>,
     bots: Vec<Level>,
     options: Options,
@@ -108,7 +108,7 @@ impl NewRoom {
         };
         Ok(Self {
             mode,
-            seats: seats_for(players),
+            seats: seats_for(players).to_vec(),
             humans,
             bots,
             options,
@@ -116,10 +116,20 @@ impl NewRoom {
         })
     }
 
+    /// The seats that the players of a local room picked.
+    pub fn with_seats(mut self, seats: Option<Vec<Seat>>) -> Result<Self, ErrorCode> {
+        let Some(seats) = seats else { return Ok(self) };
+        if self.mode != RoomMode::Local || !chosen_seats_are_fair(&seats, self.seats.len() as u8) {
+            return Err(ErrorCode::BadMessage);
+        }
+        self.seats = seats;
+        Ok(self)
+    }
+
     pub fn daily(board: Daily, run: Opening) -> Self {
         Self {
             mode: RoomMode::Daily,
-            seats: &[0],
+            seats: vec![0],
             humans: vec![run.name.clone()],
             bots: Vec::new(),
             options: Options::default(),
@@ -248,6 +258,8 @@ pub struct Room {
     bot_at: Option<Instant>,
     /// When the server acts for a human who did not.
     deadline: Option<Instant>,
+    /// The only person here is being asked something: nothing moves.
+    held: bool,
     empty_since: Option<Instant>,
     finished_at: Option<Instant>,
     closing: bool,
@@ -313,6 +325,7 @@ impl Room {
             clock: Clock::Off,
             bot_at: None,
             deadline: None,
+            held: false,
             empty_since: None,
             finished_at: None,
             closing: false,
@@ -455,6 +468,14 @@ impl Room {
                 Ok(())
             }
             ClientMsg::Chat { text } => self.say(i, &text),
+            ClientMsg::Hold { on } => {
+                if self.mode != RoomMode::Daily && self.owner().is_some() && self.held != on {
+                    self.held = on;
+                    self.schedule(Duration::ZERO);
+                    self.broadcast_update(Vec::new()); // the turn clock stopped or began again
+                }
+                Ok(())
+            }
             ClientMsg::Rematch if self.mode == RoomMode::Daily => Err(ErrorCode::AlreadyPlayed),
             ClientMsg::Rematch => {
                 if self.phase() != Some(Phase::Over) {
@@ -578,6 +599,7 @@ impl Room {
         slot.conn = Some(conn);
         slot.gone_since = None;
         slot.absent = false;
+        self.held = false; // a new page asks nothing
         self.empty_since = None;
         if self.owner().is_some() {
             self.schedule(Duration::ZERO); // goes on after a pause
@@ -979,7 +1001,9 @@ impl Room {
     /// Sets the timers for the step that begins now.
     fn schedule(&mut self, anim: Duration) {
         let solo = self.solo_human();
-        let paused = self.owner().is_some_and(|i| self.slots[i].conn.is_none());
+        let paused = self
+            .owner()
+            .is_some_and(|i| self.held || self.slots[i].conn.is_none());
         let timed = self.mode == RoomMode::Online && solo.is_none();
         // The daily board has one try and nobody who waits.
         let turn_timed = self.mode != RoomMode::Daily && !paused;

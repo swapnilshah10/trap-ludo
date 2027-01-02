@@ -93,7 +93,9 @@ export interface ChatLine {
 export type ClientMsg =
   // Creates a room and seats the sender as host in seat 0.
   // online: seats not covered by `bots` stay open. local: `names` fills the human seats.
-  | { type: 'create'; mode: RoomMode; players: 2 | 3 | 4; name: string; names?: string[]; bots: BotLevel[]; options?: Options }
+  | { type: 'create'; mode: RoomMode; players: 2 | 3 | 4; name: string; names?: string[]; bots: BotLevel[]; options?: Options; seats?: Seat[] } // seats: local only, one per player, bots last
+  // Stops the clocks and bots while the only person at the table is asked something.
+  | { type: 'hold'; on: boolean }
   | { type: 'daily'; name: string } // starts or continues today's run
   | { type: 'join'; code: string; name: string }
   | { type: 'resume'; code: string; key: string } // after a reload or lost connection

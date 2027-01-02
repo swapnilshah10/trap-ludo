@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { track } from '../account';
-import { Emblem } from '../board';
+import { Emblem, sound } from '../board';
 import { t } from '../i18n';
 import { useGame } from '../net/game';
 import { BackIcon } from './art/icons';
 import { Button, Choice, IconButton, NameField } from './controls';
 import { PIECES } from './logic/options';
-import { botRange, changeDraft, createMessage, firstDraft, hardHelps, SEATS, type Count, type Draft } from './logic/setup';
+import { BOT_NAMES, botRange, changeDraft, createMessage, firstDraft, hardHelps, nextSeat, SEATS, type Count, type Draft } from './logic/setup';
 import { OptionsRow } from './Options';
 import { go, type NewMode } from './router';
 import { Seats } from './Seats';
@@ -41,7 +41,7 @@ export function Setup({ mode }: { mode: NewMode }) {
   const level = levelInfo.value;
   const names = [myName, ...draft.names.slice(1)];
   const [minBots, maxBots] = botRange(mode, players);
-  const seats = SEATS[players];
+  const seats = (mode === 'local' && draft.seats) || SEATS[players];
   const people = players - bots;
 
   const submit = (e: FormEvent) => {
@@ -103,12 +103,16 @@ export function Setup({ mode }: { mode: NewMode }) {
             const player = t('Player {n}', { n: i + 1 });
             return (
               <li>
-                <Emblem seat={seat} size={40} />
+                {mode === 'local' ? (
+                  <button type="button" className="icon-btn pick-animal" aria-label={t('Change the animal of {name}', { name: names[i]?.trim() || player })} onClick={() => { sound.tap(); change({ seats: nextSeat(seats, i) }); }}>
+                    <Emblem seat={seat} size={40} />
+                  </button>
+                ) : <Emblem seat={seat} size={40} />}
                 {editable ? (
                   <NameField
                     label={mode === 'local' ? player : t('Your name')}
                     value={names[i] ?? ''}
-                    placeholder={mode === 'local' ? player : t('Type a name')}
+                    placeholder={mode === 'local' ? player : mode === 'bot' ? t('Name, or stay “You”') : t('Name, or “Player 1”')}
                     onChange={(v) => {
                       if (i === 0) return setMyName(v);
                       const next = Array.from({ length: 4 }, (_, k) => names[k] ?? '');
@@ -117,12 +121,15 @@ export function Setup({ mode }: { mode: NewMode }) {
                     }}
                   />
                 ) : (
-                  <span className="seat-note">{isBot ? levelInfo.bot : t('A friend with your link')}</span>
+                  <span className="seat-note">{isBot ? `${BOT_NAMES[i]} · ${levelInfo.bot}` : t('A friend with your link')}</span>
                 )}
               </li>
             );
           }}
         </Seats>
+
+        {/* Only where there is room for it without scrolling. */}
+        {mode === 'local' && players === 2 && <p className="name-note">{t('Tap an animal to change it.')}</p>}
 
         <Button type="submit" fill="gold" className="wide big">{mode === 'friends' ? t('Open the room') : t('Start')}</Button>
       </form>

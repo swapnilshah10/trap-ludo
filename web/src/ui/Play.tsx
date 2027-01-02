@@ -102,7 +102,8 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
   const actorSeat = actor === null || room.mode !== 'local' ? null : actor;
   const acting = useGame((s) => s.acting);
   const online = useGame((s) => s.status) === 'open';
-  const ready = actor !== null && !acting && online;
+  const held = useGame((s) => s.held);
+  const ready = actor !== null && !acting && online && !held;
   const autopilot = room.players.some((p) => p.seat === you && p.autopilot);
   const autoRoll = useGame((s) => s.settings.autoRoll);
   useAutoPlay(view, ready && cover === null && !autopilot, autoRoll, actorSeat, act);
@@ -144,6 +145,7 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
             onCell={setCell}
             placeable={view.layout.placeable}
             trap={mixed ? trap : null}
+            teams={view.options.teams}
             onTrap={setTrap}
             onConfirm={() => {
               if (placer === null || cell === null) return;
@@ -227,11 +229,12 @@ interface PlacingDockProps {
   onCell: (cell: number) => void;
   placeable: number[];
   trap: TrapKind | null; // null: a classic game, nothing to choose
+  teams: boolean;
   onTrap: (kind: TrapKind) => void;
   onConfirm: () => void;
 }
 
-function PlacingDock({ mine, waitingFor, cell, onCell, placeable, trap, onTrap, onConfirm }: PlacingDockProps) {
+function PlacingDock({ mine, waitingFor, cell, onCell, placeable, trap, teams, onTrap, onConfirm }: PlacingDockProps) {
   if (!mine) {
     return (
       <section className="dock placing" aria-label={t('Hide your trap')}>
@@ -245,6 +248,10 @@ function PlacingDock({ mine, waitingFor, cell, onCell, placeable, trap, onTrap, 
   return (
     <section className="dock placing" aria-label={t('Hide your trap')}>
       <p className="hint" role="status">{hint}</p>
+      <p className="trap-note">
+        {teams ? t('Your trap never hurts you or your partner.') : t('Your own trap never hurts you.')}{' '}
+        {t('Only cells with a plus take one: no stars, start cells, snake heads or ladder feet.')}
+      </p>
       {kind && chosen && (
         <fieldset className="kinds">
           <legend className="sr-only">{t('What does your trap do?')}</legend>

@@ -31,6 +31,7 @@
 :root[data-theme='dark'] {
   --tl-card: var(--raised);
   --tl-drop: rgb(0 0 0 / 0.5);
+  --tl-tongue: #ff7b66;
   --tl-groove: rgb(0 0 0 / 0.55);
   --tl-star: #c9a04e;
   --tl-hint: var(--link);

@@ -334,3 +334,43 @@ fn any_number_of_pieces_but_no_other() {
         c.play(hello[1].clone(), over);
     }
 }
+
+/// The leave question stops the bots, and answering it starts them again.
+#[test]
+fn a_held_table_waits() {
+    let mut c = Client::new(9);
+    c.send(create("online", 2, &["easy"], Value::Null));
+    let start = c.send(json!({"type": "start"}));
+    // Until the bot is about to act.
+    c.play(start[1].clone(), |u| {
+        u["view"]["phase"] == "rolling" && u["view"]["turn"] != 0
+    });
+    assert!(c.wake.is_some());
+    let held = c.send(json!({"type": "hold", "on": true}));
+    assert_eq!(held[0]["ms_left"], Value::Null);
+    assert_eq!(c.wake, None);
+    // Hiding and showing the page does not start it.
+    c.table.pause(c.now);
+    let reply = c.table.wake(c.now + 60_000);
+    c.read(&reply);
+    assert_eq!(c.wake, None);
+    c.now += 60_000;
+    c.send(json!({"type": "hold", "on": false}));
+    assert!(c.wake.is_some());
+    assert_eq!(c.wait()[0]["events"][0]["type"], "rolled");
+}
+
+#[test]
+fn a_shared_screen_picks_its_animals() {
+    let mut c = Client::new(10);
+    let with = |players: u8, seats: Value| json!({"type": "create", "mode": "local", "players": players, "name": "Ann", "names": ["Ann", "Bob"], "bots": [], "seats": seats});
+    let hello = c.send(with(2, json!([3, 1])));
+    let players = &hello[0]["room"]["players"];
+    assert_eq!([&players[0]["seat"], &players[1]["seat"]], [3, 1]);
+    assert_eq!(players[0]["name"], "Ann");
+    assert_eq!(hello[1]["view"]["turn"], 3);
+    // Neighbours, one seat twice, too few, no such seat.
+    for bad in [json!([0, 1]), json!([2, 2]), json!([0]), json!([2, 6])] {
+        assert_eq!(c.send(with(2, bad))[0]["code"], "bad_message");
+    }
+}

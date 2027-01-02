@@ -28,6 +28,7 @@ fn client_messages() {
             names: None,
             bots: vec![Level::Easy, Level::Hard],
             options: None,
+            seats: None,
         },
     );
     client(
@@ -45,6 +46,7 @@ fn client_messages() {
                 traps: Traps::Mixed,
                 pieces: 2,
             }),
+            seats: None,
         },
     );
     client(
@@ -75,7 +77,24 @@ fn client_messages() {
             names: Some(vec!["A".into(), "B".into()]),
             bots: vec![],
             options: None,
+            seats: None,
         },
+    );
+    client(
+        json!({"type": "create", "mode": "local", "players": 2, "name": "A", "bots": [], "seats": [1, 3]}),
+        ClientMsg::Create {
+            mode: RoomMode::Local,
+            players: 2,
+            name: "A".into(),
+            names: None,
+            bots: vec![],
+            options: None,
+            seats: Some(vec![1, 3]),
+        },
+    );
+    client(
+        json!({"type": "hold", "on": true}),
+        ClientMsg::Hold { on: true },
     );
     client(
         json!({"type": "join", "code": "ABCDE", "name": "B"}),

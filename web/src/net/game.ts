@@ -19,6 +19,10 @@ const canPlayHere = (hello: Hello | null): boolean => {
   return hello.mode === 'local' || hello.bots.length === hello.players - 1;
 };
 
+// Set for one connection, when the player gives up on the server.
+let onDevice = false;
+export const nextGameHere = (): void => { onDevice = true; };
+
 // The module is loaded when it is needed, so messages may have to wait for it.
 function offlineSocket(): SocketLike {
   let inner: SocketLike | null = null;
@@ -39,7 +43,8 @@ function offlineSocket(): SocketLike {
 }
 
 function makeSocket(hello: Hello | null, failedTries: number): SocketLike {
-  const here = canPlayHere(hello) && (hello?.type === 'resume' || !navigator.onLine || failedTries > 0);
+  const here = canPlayHere(hello) && (onDevice || hello?.type === 'resume' || !navigator.onLine || failedTries > 0);
+  onDevice = false;
   return here ? offlineSocket() : realSocket();
 }
 

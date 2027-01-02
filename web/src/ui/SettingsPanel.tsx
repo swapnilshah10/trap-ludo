@@ -11,7 +11,7 @@ import { chooseTheme, useTheme } from './theme';
 
 const LANGUAGE_CHOICES = (Object.keys(LANGUAGES) as Language[]).map((value) => ({ value, label: LANGUAGES[value], lang: value }));
 
-export function SettingsPanel({ onClose, onHelp }: { onClose: () => void; onHelp: () => void }) {
+export function SettingsPanel({ onClose, onHelp, onLearn }: { onClose: () => void; onHelp: () => void; onLearn?: () => void }) {
   const settings = useGame((s) => s.settings);
   const change = useGame((s) => s.change);
   const theme = useTheme((s) => s.choice);
@@ -39,10 +39,12 @@ export function SettingsPanel({ onClose, onHelp }: { onClose: () => void; onHelp
         )}
         <Switch label={t('Stickers and chat bubbles')} note={t('On the table during a game')} on={settings.pops} onChange={(pops) => change({ pops })} />
       </div>
-      <div className={installable ? 'dialog-actions' : 'dialog-single'}>
+      <div className={onLearn ? 'dialog-actions' : 'dialog-single'}>
         <Button onClick={onHelp}>{t('How to play')}</Button>
-        <InstallButton />
+        {/* Not during a game: the clock would run on. */}
+        {onLearn && <Button onClick={onLearn}>{t('Tutorial')}</Button>}
       </div>
+      {installable && <div className="dialog-single"><InstallButton /></div>}
     </Dialog>
   );
 }

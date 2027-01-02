@@ -7,9 +7,11 @@ import { YOU } from './steps';
 
 const at = (progress: number): Pt => progressPose(YOU, 0, progress, YOU);
 
-const ROUTE = Array.from({ length: HOME }, (_, p) => at(p))
+// It starts one cell ahead, so that it does not run over the token that waits.
+const ROUTE = Array.from({ length: HOME - 1 }, (_, p) => at(p + 1))
   .map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join('') + 'V8.9';
 
+const LOW = 12.5; // board units, of 15
 const ARROW = 'M0 1.2L.48 1.76H.2V2.3H-.2V1.76H-.48Z';
 
 const Route = () => (
@@ -33,16 +35,19 @@ export const BoardGuide = ({ route, mark, targets }: GuideProps) => (
     {route && <Route />}
     {mark !== null && (
       <g fill="none" transform={`translate(${cellPoint(mark, YOU).x} ${cellPoint(mark, YOU).y})`} className="tut-mark">
-        <circle r="1" stroke="var(--surface)" strokeWidth=".36" />
-        <circle r="1" stroke="var(--text)" strokeWidth=".16" />
+        <circle r=".84" stroke="var(--surface)" strokeWidth=".32" />
+        <circle r=".84" stroke="var(--text)" strokeWidth=".14" />
       </g>
     )}
     {targets.map((t) => (
       <g key={t.key} transform={`translate(${t.x} ${t.y})`}>
-        <circle className="tut-ring" r=".92" fill="none" stroke="var(--surface)" strokeWidth=".36" />
-        <circle className="tut-ring" r=".92" fill="none" stroke="var(--link)" strokeWidth=".2" />
-        {/* The way ahead always leads up or left, so the arrow comes from below. */}
-        <g className="tut-arrow" strokeLinejoin="round"><path d={ARROW} strokeWidth=".62" stroke="var(--surface)" /><path d={ARROW} strokeWidth=".28" stroke="var(--link)" fill="var(--link)" /></g>
+        <circle className="tut-ring" r=".8" fill="none" stroke="var(--surface)" strokeWidth=".32" />
+        <circle className="tut-ring" r=".8" fill="none" stroke="var(--link)" strokeWidth=".18" />
+        {/* The way ahead always leads up or left, so the arrow comes from below.
+            On the bottom rows there is no room below, and it comes from the left. */}
+        <g transform={t.y > LOW ? 'rotate(90)' : undefined}>
+          <g className="tut-arrow" strokeLinejoin="round"><path d={ARROW} strokeWidth=".62" stroke="var(--surface)" /><path d={ARROW} strokeWidth=".28" stroke="var(--link)" fill="var(--link)" /></g>
+        </g>
       </g>
     ))}
   </svg>

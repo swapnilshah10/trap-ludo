@@ -66,7 +66,7 @@ function stateOf(p: Player, view: GameView, you: Seat | null): string {
 
 export function Players({ players, view, you }: { players: Player[]; view: GameView; you: Seat | null }) {
   const { teams } = view.options;
-  const order = teams ? teamOrder(you) : players.map((p) => p.seat);
+  const order = teams ? teamOrder(you) : players.map((p) => p.seat).sort(); // the order of the turns
   const inOrder = order.flatMap((seat) => players.find((p) => p.seat === seat) ?? []);
   const playing = view.phase === 'rolling' || view.phase === 'moving';
   return (

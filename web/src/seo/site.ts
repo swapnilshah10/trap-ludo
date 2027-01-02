@@ -15,7 +15,7 @@ export interface PageInfo {
 export const HOME: PageInfo = {
   path: '/',
   title: 'Ludo Game Online: Play Free with Friends | Trap Ludo',
-  description: 'Free Ludo game with snakes you can see and traps you can’t. Play online with friends by link, on one phone or against a bot. No login, download or ads.',
+  description: 'Free Ludo with snakes, ladders and traps you can’t see. Play online with friends by link, on one phone or against a bot. No login, download or ads.',
   link: 'Play Trap Ludo',
   changed: '2027-01-01',
 };

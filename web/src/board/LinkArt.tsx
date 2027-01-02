@@ -62,8 +62,8 @@ const Snake = memo(({ from, to, me, part }: Props) => {
   return (
     <g transform={`translate(${n(path[0].x)} ${n(path[0].y)}) rotate(${n(angle(heading(path, 1)) + 180)})`} strokeLinecap="round" strokeLinejoin="round">
       <ellipse cx=".03" cy=".05" rx=".44" ry=".3" fill={DROP} />
-      <path d="M.4 0H.6M.6 0L.7-.08M.6 0L.7 .08" fill="none" stroke="#a3281b" strokeWidth=".045" />
-      <image href={SNAKE_SRC} transform="rotate(90)" x="-.51" y="-.54" width="1.02" height="1.02" />
+      <path d="M.4 0H.6M.6 0L.7-.08M.6 0L.7 .08" fill="none" className="tl-tongue" stroke="#a3281b" strokeWidth=".045" />
+      <image className="tl-head" href={SNAKE_SRC} transform="rotate(90)" x="-.51" y="-.54" width="1.02" height="1.02" />
     </g>
   );
 });

@@ -15,8 +15,11 @@ export interface SocketLike {
 
 export type Hello = Extract<ClientMsg, { type: 'create' | 'join' | 'resume' | 'daily' }>;
 
+/** Why the last try failed, and when the next one starts. For the screen that waits. */
+export interface Trouble { fault: string; retryAt: number }
+
 export interface ClientHandlers {
-  onStatus(status: ConnStatus, failedTries: number): void;
+  onStatus(status: ConnStatus, failedTries: number, trouble?: Trouble): void;
   onMessage(msg: ServerMsg): void;
   // How to get back into the current room. Null when we are in no room.
   resume(): Hello | null;
@@ -91,7 +94,7 @@ export class Client {
       this.send({ type: 'ping' });
       clearTimeout(this.probeTimer);
       this.probeTimer = setTimeout(() => {
-        if (this.lastHeard === before) this.dropped();
+        if (this.lastHeard === before) this.dropped('silent');
       }, PROBE_LIMIT);
     } else if (this.retryTimer !== undefined) {
       this.open();
@@ -104,7 +107,7 @@ export class Client {
     this.socket = socket;
     this.lastHeard = Date.now();
 
-    this.openTimer = setTimeout(() => this.dropped(), OPEN_LIMIT);
+    this.openTimer = setTimeout(() => this.dropped('timeout'), OPEN_LIMIT);
 
     socket.onopen = () => {
       clearTimeout(this.openTimer);
@@ -113,7 +116,7 @@ export class Client {
         this.awaitingReply = true;
       }
       this.pingTimer = setInterval(() => {
-        if (Date.now() - this.lastHeard > SILENT_LIMIT) this.dropped();
+        if (Date.now() - this.lastHeard > SILENT_LIMIT) this.dropped('silent');
         else socket.send(JSON.stringify({ type: 'ping' } satisfies ClientMsg));
       }, PING_EVERY);
     };
@@ -136,13 +139,13 @@ export class Client {
     };
 
     socket.onclose = (e) => {
-      if (e?.code !== CLOSE_REPLACED) return this.dropped();
+      if (e?.code !== CLOSE_REPLACED) return this.dropped(e?.code ? `ws_${e.code}` : 'closed');
       this.stop();
       this.handlers.onReplaced();
     };
   }
 
-  private dropped(): void {
+  private dropped(fault: string): void {
     this.detach();
     if (this.awaitingReply && this.hello?.type !== 'resume' && this.hello?.type !== 'daily') {
       this.stop();
@@ -157,9 +160,10 @@ export class Client {
     }
     const wait = BACKOFF[Math.min(this.failedTries, BACKOFF.length - 1)]!;
     this.failedTries += 1;
-    this.setStatus(this.status === 'connecting' ? 'connecting' : 'reconnecting');
     // Spread the retries so that a server restart is not hit by everyone at once.
-    this.retryTimer = setTimeout(() => this.open(), wait * (0.75 + Math.random() / 2));
+    const delay = wait * (0.75 + Math.random() / 2);
+    this.retryTimer = setTimeout(() => this.open(), delay);
+    this.setStatus(this.status === 'connecting' ? 'connecting' : 'reconnecting', { fault, retryAt: Date.now() + delay });
   }
 
   private detach(): void {
@@ -175,8 +179,8 @@ export class Client {
     socket.close();
   }
 
-  private setStatus(status: ConnStatus): void {
+  private setStatus(status: ConnStatus, trouble?: Trouble): void {
     this.status = status;
-    this.handlers.onStatus(status, this.failedTries);
+    this.handlers.onStatus(status, this.failedTries, trouble);
   }
 }

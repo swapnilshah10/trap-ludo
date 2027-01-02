@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::proto::{
     CHAT_KEEP, ChatLine, ClientMsg, ErrorCode, Player, PlayerKind, RoomInfo, RoomMode, ServerMsg,
+    chosen_seats_are_fair,
 };
 use crate::text::{clean_chat, clean_name};
 
@@ -118,6 +119,8 @@ pub struct Table {
     /// When the turn of a person ends.
     deadline: Option<u64>,
     last_reaction: Option<u64>,
+    /// The player is being asked something: nothing moves.
+    held: bool,
     out: Vec<ServerMsg>,
 }
 
@@ -131,6 +134,7 @@ impl Table {
             bot_at: None,
             deadline: None,
             last_reaction: None,
+            held: false,
             out: Vec::new(),
         }
     }
@@ -231,6 +235,7 @@ impl Table {
         self.game = None;
         self.bot_at = None;
         self.deadline = None;
+        self.held = false;
     }
 
     // ---- messages ----
@@ -244,10 +249,19 @@ impl Table {
                 names,
                 bots,
                 options,
+                seats,
             } => {
                 let names = names.unwrap_or_default();
                 let options = options.unwrap_or_default();
-                let room = new_room(mode, players, &name, &names, &bots, options)?;
+                let mut room = new_room(mode, players, &name, &names, &bots, options)?;
+                if let Some(seats) = seats {
+                    if mode != RoomMode::Local || !chosen_seats_are_fair(&seats, players) {
+                        return Err(ErrorCode::BadMessage);
+                    }
+                    for (slot, seat) in room.slots.iter_mut().zip(seats) {
+                        slot.seat = seat;
+                    }
+                }
                 self.close();
                 self.room = Some(room);
                 if mode == RoomMode::Local {
@@ -301,6 +315,22 @@ impl Table {
                 Ok(())
             }
             ClientMsg::Chat { text } => self.say(&text),
+            ClientMsg::Hold { on } => {
+                self.room()?;
+                if self.held != on {
+                    if on {
+                        self.pause(self.now);
+                        self.held = true;
+                    } else {
+                        self.held = false;
+                        self.schedule(0);
+                    }
+                    if self.game.is_some() {
+                        self.push_update(Vec::new()); // the turn clock stopped or began again
+                    }
+                }
+                Ok(())
+            }
             ClientMsg::Rematch => {
                 self.room()?;
                 if self.phase() != Some(Phase::Over) {
@@ -465,6 +495,9 @@ impl Table {
 
     /// Sets the time of the next bot step or the end of the turn, and starts a paused clock again.
     fn schedule(&mut self, animation: u64) {
+        if self.held {
+            return;
+        }
         let (Some(room), Some(game)) = (&mut self.room, &self.game) else {
             return;
         };

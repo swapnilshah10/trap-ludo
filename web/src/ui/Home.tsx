@@ -53,7 +53,7 @@ export function Home({ onLearn, onSettings }: { onLearn: () => void; onSettings:
         <div className="home-art">
           <Wordmark />
           <Hero />
-          <p className="pitch">{t('Ludo with snakes you can see and traps you can’t')}</p>
+          <p className="pitch">{t('Ludo with snakes and ladders you can see, and traps you can’t')}</p>
         </div>
         <div className="home-play">
           <NameField label={t('Your name')} value={name} placeholder={t('Type a name')} onChange={setName} />
@@ -75,6 +75,8 @@ export function Home({ onLearn, onSettings }: { onLearn: () => void; onSettings:
           </nav>
           <div className="home-foot">
             <button type="button" className="link small" onClick={() => setJoining(true)}>{t('Have a room code?')}</button>
+            {/* Newcomers have no daily button above. */}
+            {isNew && <button type="button" className="link small" onClick={() => go('/daily')}>{t('Today’s puzzle')}</button>}
             {update
               ? <button type="button" className="link small" onClick={() => void reloadFresh()}>{t('Get the new version')}</button>
               : <button type="button" className="link small" onClick={() => go('/privacy')}>{t('Privacy')}</button>}

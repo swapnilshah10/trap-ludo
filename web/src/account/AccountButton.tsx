@@ -10,7 +10,7 @@ export function AccountButton() {
   const { me, loading } = useMe();
   const [open, setOpen] = useState(false);
   // Keeps its place while we ask, so that nothing jumps.
-  if (!me && loading) return <span className="acc-button" aria-hidden="true" />;
+  if (!me && loading) return <span className="link acc-button waiting-me" aria-hidden="true">{t('Sign in')}</span>;
 
   const user = me?.user;
   const canSignIn = !user && !!me?.google_client_id;
