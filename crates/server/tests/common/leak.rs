@@ -17,7 +17,8 @@ fn check_keys(value: &Value, allowed: &str) {
     assert_eq!(keys, allowed, "{value}");
 }
 
-/// A cell of a trap may only be in the `trapped` event that fires it.
+/// A cell of a trap may only be in the `trapped` event that fires it, and in
+/// `unsprung` when the game is over.
 pub fn no_trap_in(message: &Value) {
     if message["type"] != "update" {
         return no_trap_field(message);
@@ -26,14 +27,19 @@ pub fn no_trap_in(message: &Value) {
     let view = &message["view"];
     check_keys(
         view,
-        "phase layout seats turn die legal rolls_used ranking options winners frozen rolls_total",
+        "phase layout seats turn die legal rolls_used ranking options winners frozen rolls_total traps_each unsprung",
     );
     // The layout is the board, the same whatever was hidden.
     check_keys(&view["layout"], "ladders snakes safe placeable");
     assert_eq!(view["layout"]["placeable"].as_array().unwrap().len(), 16);
     check_keys(&view["options"], "length teams traps pieces");
     for seat in view["seats"].as_array().unwrap() {
-        check_keys(seat, "seat placed armed tokens");
+        check_keys(seat, "seat placed armed traps tokens");
+    }
+    let unsprung = view["unsprung"].as_array().unwrap();
+    assert!(view["phase"] == "over" || unsprung.is_empty(), "{message}");
+    for trap in unsprung {
+        check_keys(trap, "owner cell kind near");
     }
     for mv in view["legal"].as_array().unwrap() {
         check_keys(mv, "token");

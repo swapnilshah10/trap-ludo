@@ -117,12 +117,15 @@ fn every_option_is_played_to_the_end() {
                 let mut game =
                     Game::with_options(seats, seats[0], Layout::standard(), options).unwrap();
                 for &s in seats {
-                    let view = game.view(Some(s));
-                    let cell = choose_trap_cell(&view, s, level, &mut rng);
-                    let kind = choose_trap(&view, s, level, &mut rng);
-                    assert!(traps == Traps::Mixed || kind == TrapKind::Home);
-                    kinds.insert(format!("{kind:?}"));
-                    game.place_trap(s, cell, kind).expect("valid trap");
+                    while !game.has_placed(s) {
+                        let mut view = game.view(Some(s));
+                        view.layout.placeable = game.open_cells(s);
+                        let cell = choose_trap_cell(&view, s, level, &mut rng);
+                        let kind = choose_trap(&view, s, level, &mut rng);
+                        assert!(traps == Traps::Mixed || kind == TrapKind::Home);
+                        kinds.insert(format!("{kind:?}"));
+                        game.place_trap(s, cell, kind).expect("valid trap");
+                    }
                 }
                 let mut steps = 0;
                 while game.phase() != Phase::Over {

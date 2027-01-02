@@ -6,7 +6,7 @@ pub mod leak;
 
 use std::{net::SocketAddr, time::Duration};
 
-use engine::{Event, GameView, Options, Phase, Seat, Traps};
+use engine::{Cell, Event, GameView, Options, Phase, Seat, Traps};
 use futures_util::{SinkExt, StreamExt};
 use rand::{Rng, seq::IndexedRandom};
 use serde_json::{Value, json};
@@ -148,7 +148,7 @@ pub struct Client {
     pub room: Option<RoomInfo>,
     seq: Option<u64>,
     /// Seats for which this client has hidden a trap in the current game.
-    placed: Vec<Seat>,
+    placed: Vec<(Seat, Cell)>,
     pub updates: usize,
     pub chat: Vec<ChatLine>,
 }
@@ -302,7 +302,8 @@ impl Client {
     }
 
     async fn place(&mut self, seat: Seat, view: &GameView) {
-        let cells = &view.layout.placeable;
+        let mut cells = view.layout.placeable.clone();
+        cells.retain(|&c| !self.placed.contains(&(seat, c)));
         let cell = cells[rand::rng().random_range(0..cells.len())];
         let mut msg = json!({"type": "place", "seat": seat, "cell": cell});
         if view.options.traps == Traps::Mixed {
@@ -310,7 +311,7 @@ impl Client {
             msg["trap"] = json!(kinds[rand::rng().random_range(0..4)]);
         }
         self.send(msg).await;
-        self.placed.push(seat);
+        self.placed.push((seat, cell));
     }
 
     /// Does what the view asks of the seats this client plays.
@@ -328,7 +329,9 @@ impl Client {
         };
         match view.phase {
             Phase::Placing => {
-                let next = mine.iter().copied().find(|s| !self.placed.contains(s));
+                let hidden = |s: &Seat| self.placed.iter().filter(|p| p.0 == *s).count();
+                let all = usize::from(view.traps_each);
+                let next = mine.iter().copied().find(|s| hidden(s) < all);
                 if let Some(seat) = next {
                     self.place(seat, view).await;
                 }

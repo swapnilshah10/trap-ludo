@@ -3,7 +3,7 @@
 import { INDIAN_PAGES } from './indian';
 import { Board, Clip, type Article } from './parts';
 import { POST_PAGES } from './posts';
-import { PageLinks } from './More';
+import { LanguageLinks, LanguageSwitch, PageLinks } from './More';
 import { COMPUTER, FRIENDS, HOME, ODDS, OFFLINE, PASS, RULES, SNAKES, TWO, type PageInfo } from './site';
 
 const PLAY_PAGES: Article[] = [
@@ -27,7 +27,7 @@ const PLAY_PAGES: Article[] = [
         </section>
         <section>
           <h2>And then there are the traps</h2>
-          <p>Before the first roll each player hides one trap on one of 16 cells. The top of a ladder and the tail of a snake are allowed too, so a lucky climb may end badly.</p>
+          <p>Before the first roll each player hides one trap on one of 16 cells, or two traps if everybody plays with one token. The top of a ladder and the tail of a snake are allowed too, so a lucky climb may end badly.</p>
           <Clip />
           <p>A trap sends a rival’s token back to the yard and is then used up. Your own trap never hurts you. The player who was caught gets a bonus roll as a comfort.</p>
         </section>
@@ -153,7 +153,7 @@ const PLAY_PAGES: Article[] = [
             <li>Pass the phone around once. Each player gets it alone and hides one trap.</li>
             <li>Put it on the table. Roll when it is your turn, and move a token.</li>
           </ol>
-          <p>No trap is shown again after that, so nobody has to look away during the game.</p>
+          <p>No trap is shown again before the game ends, so nobody has to look away while you play.</p>
         </section>
         <section>
           <h2>Ludo for two players</h2>
@@ -370,10 +370,10 @@ const ALL = [...PLAY_PAGES, ...POST_PAGES, ...INDIAN_PAGES];
 const DATES = { en: 'en-GB', hi: 'hi-IN', mr: 'mr-IN', gu: 'gu-IN' };
 const day = (page: PageInfo) => new Intl.DateTimeFormat(DATES[page.lang ?? 'en'], { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC', numberingSystem: 'latn' }).format(new Date(page.changed));
 const WORDS = {
-  en: { free: 'Free, in your browser, no login', by: 'By the maker of Trap Ludo. Updated', privacy: 'Privacy', games: 'More games by silentkillerop.me' },
-  hi: { free: 'फ्री, ब्राउज़र में, बिना लॉगिन', by: 'Trap Ludo बनाने वाले की ओर से। अपडेट:', privacy: 'प्राइवेसी', games: 'silentkillerop.me के और गेम' },
-  mr: { free: 'फ्री, ब्राउझरमध्ये, लॉगिनशिवाय', by: 'Trap Ludo बनवणाऱ्याकडून. अपडेट:', privacy: 'प्रायव्हसी', games: 'silentkillerop.me चे आणखी गेम' },
-  gu: { free: 'ફ્રી, બ્રાઉઝરમાં, લોગિન વગર', by: 'Trap Ludo બનાવનાર તરફથી. અપડેટ:', privacy: 'પ્રાઇવસી', games: 'silentkillerop.me ની બીજી ગેમ' },
+  en: { free: 'Free, in your browser, no login', by: 'By the maker of Trap Ludo. Updated', privacy: 'Privacy', games: 'More games by silentkillerop.me', blog: 'Blog' },
+  hi: { free: 'फ्री, ब्राउज़र में, बिना लॉगिन', by: 'Trap Ludo बनाने वाले की ओर से। अपडेट:', privacy: 'प्राइवेसी', games: 'silentkillerop.me के और गेम', blog: 'ब्लॉग (अंग्रेज़ी)' },
+  mr: { free: 'फ्री, ब्राउझरमध्ये, लॉगिनशिवाय', by: 'Trap Ludo बनवणाऱ्याकडून. अपडेट:', privacy: 'प्रायव्हसी', games: 'silentkillerop.me चे आणखी गेम', blog: 'ब्लॉग (इंग्रजी)' },
+  gu: { free: 'ફ્રી, બ્રાઉઝરમાં, લોગિન વગર', by: 'Trap Ludo બનાવનાર તરફથી. અપડેટ:', privacy: 'પ્રાઇવસી', games: 'silentkillerop.me ની બીજી ગેમ', blog: 'બ્લોગ (અંગ્રેજી)' },
 };
 
 export function articleOf(page: PageInfo): Article {
@@ -386,7 +386,10 @@ export const ArticlePage = ({ page, h1, lead, play, body }: Article) => {
   const words = WORDS[page.lang ?? 'en'];
   return (
     <>
-      <header className="doc-top"><a href={HOME.path}>Trap Ludo</a> <a className="doc-blog" href="/blog">Blog</a></header>
+      <header className="doc-top">
+        <a href={HOME.path}>Trap Ludo</a> <a className="doc-blog" href="/blog">{words.blog}</a>
+        {page.lang && <LanguageSwitch now={page.lang} />}
+      </header>
       <main className="more doc">
         <h1>{h1}</h1>
         <p className="doc-lead">{lead}</p>
@@ -394,7 +397,7 @@ export const ArticlePage = ({ page, h1, lead, play, body }: Article) => {
         <p className="doc-date">{words.by} <time dateTime={page.changed}>{day(page)}</time></p>
         {body}
         <p className="doc-play"><a className="btn btn-gold big" href={play.href}>{play.text}</a></p>
-        <PageLinks not={page} />
+        {page.lang ? <LanguageLinks not={page} /> : <PageLinks not={page} />}
       </main>
       <footer className="doc-foot"><a href="/privacy">{words.privacy}</a> <a href="https://silentkillerop.me">{words.games}</a></footer>
     </>

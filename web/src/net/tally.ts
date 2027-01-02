@@ -4,7 +4,7 @@ import type { GameEvent, Seat, TrapKind } from './protocol';
 export type Counts = Record<Seat, number>;
 
 export interface Tally {
-  traps: { owner: Seat; victim: Seat; kind: TrapKind }[]; // in order; each owner has one trap
+  traps: { owner: Seat; victim: Seat; kind: TrapKind }[]; // in order
   sentBack: Counts; // by victim: sent home by a trap, or knocked out
   snakes: Counts; // by victim
   partial: boolean; // some events were missed after a lost connection

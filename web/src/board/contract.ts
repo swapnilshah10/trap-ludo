@@ -1,5 +1,5 @@
 // Contract between the board (web/src/board) and the screens (web/src/ui).
-import type { GameEvent, GameView, Move, Seat, TrapKind } from '../net/protocol';
+import type { GameEvent, GameView, Move, Seat, TrapKind, Unsprung } from '../net/protocol';
 
 export interface EventBatch { seq: number; events: GameEvent[]; view: GameView }
 
@@ -16,7 +16,10 @@ export interface BoardProps {
   moving: { onMove: (m: Move) => void } | null;
   // Set while this screen hides its trap. Only the cell being chosen is marked.
   // `trap` is the chosen type, only with mixed traps.
-  placing: { cell: number | null; seat: Seat; trap?: TrapKind; onTapCell: (cell: number) => void } | null;
+  // `taken` is the cell of this player's first trap while they hide the second.
+  placing: { cell: number | null; taken?: number | null; seat: Seat; trap?: TrapKind; onTapCell: (cell: number) => void } | null;
+  // The results: traps that never went off, each with a ring in the owner's colour.
+  reveal?: Unsprung[];
 }
 
 export interface DiceProps {

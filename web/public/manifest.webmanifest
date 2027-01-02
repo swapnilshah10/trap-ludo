@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Trap Ludo",
   "short_name": "Trap Ludo",
-  "description": "Ludo with snakes you can see and traps you can't. Play with friends, play a bot, or try the daily board.",
+  "description": "Ludo with snakes and ladders you can see, and traps you can't. Play with friends, play a bot, or try the daily board.",
   "lang": "en",
   "start_url": "/",
   "scope": "/",

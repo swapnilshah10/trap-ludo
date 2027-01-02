@@ -2,7 +2,7 @@
 // them, so they wait in a queue and the board gets one batch at a time.
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import type { EventBatch } from '../board/contract';
-import { Client, type ConnStatus, type Hello, type SocketLike } from './client';
+import { Client, type ConnStatus, type Hello, type SocketLike, type Trouble } from './client';
 import { CHAT_KEEP, type ChatLine, type ClientMsg, type ErrorCode, type GameEvent, type GameView, type Reaction, type RoomInfo, type Seat, type ServerMsg } from './protocol';
 import { roomKeys, savedMutes, savedSettings, type Settings } from './storage';
 import { addEvents, emptyTally, type Tally } from './tally';
@@ -17,6 +17,8 @@ export interface Roll { seat: Seat; die: number; id: number } // id: differs fro
 export interface GameState {
   status: ConnStatus;
   failedTries: number;
+  trouble: Trouble | null; // why we are not connected
+  held: boolean; // the player is being asked something: nothing moves
   room: RoomInfo | null;
   you: Seat | null;
   key: string | null;
@@ -53,6 +55,7 @@ export interface GameState {
   joinRoom(code: string, name: string): void;
   resumeRoom(code: string, key: string): void;
   act(msg: ClientMsg): void;
+  hold(on: boolean): void;
   leave(): void;
   batchDone(seq: number): void;
   takeOver(): void; // end the autopilot of our own seat
@@ -80,7 +83,7 @@ const ANSWERED: ReadonlySet<ClientMsg['type']> = new Set(['place', 'roll', 'move
 const NO_ROOM = {
   room: null, you: null, key: null, shown: null, latest: null, batch: null, queue: [], lastDone: null, roll: null,
   seq: null, deadline: null, gameEnds: null, lastRound: false, gameNo: 0, tally: emptyTally(), log: [], acting: false, notice: null, stickers: [],
-  chat: [], chatOpen: false, readUpTo: null, bubbles: [], muted: [],
+  chat: [], chatOpen: false, readUpTo: null, bubbles: [], muted: [], held: false,
 } satisfies Partial<GameState>;
 
 export interface StoreDeps { makeSocket: (hello: Hello | null, failedTries: number) => SocketLike; now?: () => number; ready?: Promise<unknown> }
@@ -97,7 +100,7 @@ export function createGameStore({ makeSocket, now = Date.now, ready }: StoreDeps
   return create<GameState>()((set, get) => {
     let seatLost: ReturnType<typeof setTimeout> | undefined; // see fail()
     const client = new Client(makeSocket, {
-      onStatus: (status, failedTries) => set(status === 'open' ? { status, failedTries } : { status, failedTries, acting: false }),
+      onStatus: (status, failedTries, trouble) => set(status === 'open' ? { status, failedTries, trouble: null } : { status, failedTries, acting: false, ...(trouble ? { trouble } : {}) }),
       onMessage: receive,
       onHelloLost: () => set({ blocked: 'connection_lost' }),
       onReplaced: () => { clearTimeout(seatLost); set({ ...NO_ROOM, blocked: 'replaced' }); },
@@ -252,6 +255,7 @@ export function createGameStore({ makeSocket, now = Date.now, ready }: StoreDeps
       ...NO_ROOM,
       status: 'idle',
       failedTries: 0,
+      trouble: null,
       blocked: null,
       outdated: false,
       settings: savedSettings.get(),
@@ -267,6 +271,11 @@ export function createGameStore({ makeSocket, now = Date.now, ready }: StoreDeps
         } else {
           client.send(msg);
         }
+      },
+      hold(on) {
+        if (get().held === on || !get().room) return;
+        set({ held: on });
+        client.send({ type: 'hold', on });
       },
       leave() {
         client.send({ type: 'leave' });

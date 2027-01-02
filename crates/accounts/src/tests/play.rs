@@ -65,6 +65,11 @@ pub fn play(seed: u64, options: Options) -> Played {
         };
         log.extend(game.place_trap(seat, cell, kind).unwrap());
         traps.push((seat, cell, kind));
+        if !game.has_placed(seat) {
+            let cell = game.open_cells(seat)[0];
+            log.extend(game.place_trap(seat, cell, kind).unwrap());
+            traps.push((seat, cell, kind));
+        }
     }
     let time_up = 40 + dice.next(40);
     let mut steps = 0;

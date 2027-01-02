@@ -227,6 +227,7 @@ impl Session {
                 names,
                 bots,
                 options,
+                seats,
             } => {
                 let new = NewRoom::parse(
                     mode,
@@ -235,7 +236,8 @@ impl Session {
                     &names.unwrap_or_default(),
                     bots,
                     options.unwrap_or_default(),
-                )?;
+                )?
+                .with_seats(seats)?;
                 let link = self.hub.create(self.conn.clone(), new)?;
                 self.switch_to(link).await;
                 Ok(())

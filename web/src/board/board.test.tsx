@@ -296,6 +296,18 @@ describe('input', () => {
     expect(container.querySelectorAll('[data-token]')).toHaveLength(16);
   });
 
+  it('marks the first of two traps and offers every other cell', () => {
+    const { container } = render(<Board {...props({ view: STATES.placing, placing: { cell: null, taken: 20, seat: 0, onTapCell: vi.fn() } })} />);
+    expect(container.querySelectorAll('button.tl-hit')).toHaveLength(15);
+    expect(container.querySelector('[data-trap-mark="20"]')).not.toBeNull();
+  });
+
+  it('shows the traps that never went off', () => {
+    const unsprung = [{ owner: 0, cell: 20, kind: 'home' as const, near: null }, { owner: 2, cell: 20, kind: 'freeze' as const, near: null }];
+    const { container } = render(<Board {...props({ reveal: unsprung })} />);
+    expect(container.querySelectorAll('[data-trap-mark="20"]')).toHaveLength(2);
+  });
+
   it('names placeable cells and marks only the chosen one', () => {
     const onTapCell = vi.fn();
     const { container } = render(<Board {...props({ view: STATES.placing, placing: { cell: 20, seat: 0, onTapCell } })} />);

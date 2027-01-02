@@ -4,7 +4,7 @@ import { addEvents, emptyTally } from '../../net/tally';
 import { narrate, winText, type Cast } from './narrate';
 import { CLASSIC, optionsOn } from './options';
 import { surprise } from './placement';
-import { funnyLine } from './results';
+import { funnyLine, nearLines } from './results';
 import { readCode } from './code';
 import { changeDraft, createMessage, firstDraft, hardHelps, type Draft } from './setup';
 import { reachOf, tipFor } from './tips';
@@ -47,9 +47,9 @@ describe('results line', () => {
 });
 
 const viewWith = (over: Partial<GameView>): GameView => ({
-  phase: 'moving', seats: [{ seat: 0, placed: true, armed: true, tokens: [0, -1] }], turn: 0, die: 2, legal: [],
+  phase: 'moving', seats: [{ seat: 0, placed: true, armed: true, traps: 1, tokens: [0, -1] }], turn: 0, die: 2, legal: [],
   rolls_used: 1, ranking: [], layout: { ladders: [[2, 9]], snakes: [[12, 5]], safe: [0, 8], placeable },
-  options: CLASSIC, winners: [], frozen: [], rolls_total: 0, ...over,
+  options: CLASSIC, winners: [], frozen: [], rolls_total: 0, traps_each: 1, unsprung: [], ...over,
 });
 
 describe('ticker', () => {
@@ -76,8 +76,8 @@ describe('ticker', () => {
   });
   it('explains why nothing could move', () => {
     const none: GameEvent[] = [{ type: 'rolled', seat: 0, die: 3 }, { type: 'no_move', seat: 0 }];
-    expect(tell(none, cast, viewWith({ seats: [{ seat: 0, placed: true, armed: true, tokens: [-1, 56] }] })).headline).toContain('1 or a 6');
-    expect(tell(none, cast, viewWith({ seats: [{ seat: 0, placed: true, armed: true, tokens: [54, -1] }] })).headline).toContain('The turn passes');
+    expect(tell(none, cast, viewWith({ seats: [{ seat: 0, placed: true, armed: true, traps: 1, tokens: [-1, 56] }] })).headline).toContain('1 or a 6');
+    expect(tell(none, cast, viewWith({ seats: [{ seat: 0, placed: true, armed: true, traps: 1, tokens: [54, -1] }] })).headline).toContain('The turn passes');
   });
   it('does not stress what only concerns others, except on a shared screen', () => {
     const events: GameEvent[] = [{ type: 'captured', by: 2, seat: 1, token: 0, cell: 4 }];
@@ -87,7 +87,7 @@ describe('ticker', () => {
 });
 
 describe('tips', () => {
-  const two = { seats: [{ seat: 0, placed: true, armed: true, tokens: [3, 20] }], legal: [{ token: 0 }, { token: 1 }] };
+  const two = { seats: [{ seat: 0, placed: true, armed: true, traps: 1, tokens: [3, 20] }], legal: [{ token: 0 }, { token: 1 }] };
   it('come only when there is a choice, each once', () => {
     expect(tipFor(viewWith({ phase: 'rolling' }), [])).toBeNull();
     expect(tipFor(viewWith({ legal: [{ token: 0 }] }), [])).toBeNull();
@@ -97,7 +97,7 @@ describe('tips', () => {
     expect(tipFor(viewWith(two), ['token', 'trap'])).toBeNull();
   });
   it('warn of a snake or a ladder at the end of a legal move', () => {
-    const at = (tokens: number[], die: number) => reachOf(viewWith({ die, seats: [{ seat: 0, placed: true, armed: true, tokens }] }), { token: 0 });
+    const at = (tokens: number[], die: number) => reachOf(viewWith({ die, seats: [{ seat: 0, placed: true, armed: true, traps: 1, tokens }] }), { token: 0 });
     expect(at([0, -1], 2)).toBe('ladder');
     expect(at([6, -1], 6)).toBe('snake');
     expect(at([47, -1], 6)).toBeNull();
@@ -147,9 +147,31 @@ describe('options', () => {
 
 describe('room code', () => {
   it('is read from any way of writing it', () => {
-    for (const text of ['MANGE', 'mange', ' m a n g e ', 'https://ludo.silentkillerop.me/r/MANGE', 'ludo.silentkillerop.me/r/mange?x=1',
-      'Play Trap Ludo with me. Room MANGE: https://ludo.silentkillerop.me/r/MANGE']) expect(readCode(text)).toBe('MANGE');
+    for (const text of ['MANGE', 'mange', ' m a n g e ', 'https://trapludo.in/r/MANGE', 'trapludo.in/r/mange?x=1',
+      'Play Trap Ludo with me. Room MANGE: https://trapludo.in/r/MANGE']) expect(readCode(text)).toBe('MANGE');
     expect(readCode('man')).toBe('MAN');
     expect(readCode('https://example.com/other')).toBe('');
+  });
+});
+
+describe('the traps that never went off', () => {
+  const cast: Cast = { you: 0, names: { 0: 'You', 2: 'Rob', 3: 'Ann' } };
+  const trap = (owner: number, seat: number | null, beside = false) =>
+    ({ owner, cell: 9, kind: 'home' as const, near: seat === null ? null : { seat, beside } });
+  it('tells who came close, from where you sit', () => {
+    expect(nearLines([trap(0, 2, true)], cast, 1)).toEqual(['Rob missed your trap by 1 cell.']);
+    expect(nearLines([trap(0, 2)], cast, 1)).toEqual(['Rob jumped right over your trap.']);
+    expect(nearLines([trap(2, 0, true)], cast, 1)).toEqual(['You missed Rob’s trap by 1 cell.']);
+    expect(nearLines([trap(2, 3)], cast, 1)).toEqual(['Ann jumped right over Rob’s trap.']);
+    expect(nearLines([trap(2, null), trap(0, null)], cast, 1)).toEqual(['Nobody came near your trap.']);
+    expect(nearLines([trap(2, null)], cast, 1)).toEqual(['Nobody came near Rob’s trap.']);
+  });
+  it('does not say that nobody came when your other trap went off', () => {
+    expect(nearLines([trap(0, null)], cast, 2)).toEqual([]);
+    expect(nearLines([trap(0, null), trap(0, null), trap(2, null)], cast, 2)).toEqual(['Nobody came near your trap.']);
+  });
+  it('puts your own first, says nothing twice and stops at three', () => {
+    const lines = nearLines([trap(3, null), trap(2, 3), trap(3, 2, true), trap(2, 0), trap(2, 0), trap(0, null), trap(0, 2, true)], cast, 2);
+    expect(lines).toEqual(['Rob missed your trap by 1 cell.', 'You jumped right over Rob’s trap.', 'Rob missed Ann’s trap by 1 cell.']);
   });
 });

@@ -24,7 +24,7 @@ const room: RoomInfo = { code: 'MANGO', mode: 'online', host: 0, started: true, 
 const view = (over: Partial<GameView> = {}): GameView => ({
   phase: 'rolling', layout: { ladders: [], snakes: [], safe: [], placeable: [] },
   seats: [], turn: 0, die: null, legal: [], rolls_used: 0, ranking: [],
-  options: CLASSIC, winners: [], frozen: [], rolls_total: 0, ...over,
+  options: CLASSIC, winners: [], frozen: [], rolls_total: 0, traps_each: 1, unsprung: [], ...over,
 });
 const roll = (seat: number): GameEvent[] => [{ type: 'rolled', seat, die: 2 }];
 const update = (seq: number, events = roll(0), over: Partial<GameView> = {}, ms_left: number | null = null, clock_ms: number | null = null): ServerMsg =>

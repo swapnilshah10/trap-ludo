@@ -32,8 +32,8 @@ export function newGame(seats: Seat[]): Game {
     traps: [],
     view: {
       phase: 'placing', layout: LAYOUT, turn: seats[0]!, die: null, legal: [], rolls_used: 0, ranking: [],
-      seats: seats.map((seat) => ({ seat, placed: false, armed: false, tokens: [0, YARD] })),
-      options: { length: 'normal', teams: false, traps: 'classic', pieces: 2 }, winners: [], frozen: [], rolls_total: 0,
+      seats: seats.map((seat) => ({ seat, placed: false, armed: false, traps: 0, tokens: [0, YARD] })),
+      options: { length: 'normal', teams: false, traps: 'classic', pieces: 2 }, winners: [], frozen: [], rolls_total: 0, traps_each: 1, unsprung: [],
     },
   };
 }
@@ -63,7 +63,7 @@ export interface Planting { seat: Seat; cell: number }
 export function plant(game: Game, plantings: Planting[]): Outcome {
   let { view } = game;
   const events: GameEvent[] = plantings.map(({ seat }) => ({ type: 'placed', seat }));
-  for (const { seat } of plantings) view = setSeat(view, seat, { placed: true, armed: true });
+  for (const { seat } of plantings) view = setSeat(view, seat, { placed: true, armed: true, traps: 1 });
   const ready = view.seats.every((s) => s.placed);
   if (ready) events.push({ type: 'placement_done' }, { type: 'turn', seat: view.turn });
   const traps = plantings.map(({ seat, cell }) => ({ owner: seat, cell }));
@@ -108,7 +108,7 @@ export function play(game: Game, { token }: Move): Outcome {
     const hit = traps.filter((x) => x.owner !== seat && x.cell === cell);
     for (const x of hit) {
       events.push({ type: 'trapped', seat, token, cell, owner: x.owner, kind: 'home' });
-      view = setSeat(view, x.owner, { armed: false });
+      view = setSeat(view, x.owner, { armed: false, traps: 0 });
     }
     traps = traps.filter((x) => !hit.includes(x));
     trapped = hit.length > 0;

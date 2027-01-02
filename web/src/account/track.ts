@@ -1,6 +1,6 @@
 // Simple usage events. They are sent in small batches and nothing waits for
 // them. A lost event is fine, a broken or slower game is not.
-import { ITCH } from '../itch';
+import { OFFLINE } from '../itch';
 import { TRACK_NAMES, type TrackEvent } from './api-types';
 
 const BATCH = 20;
@@ -45,7 +45,7 @@ async function send(events: TrackEvent[]): Promise<void> {
 const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
 
 export function track(name: TrackEvent['name'], value?: string): void {
-  if (ITCH) return; // no usage events from there
+  if (OFFLINE) return; // no usage events from there
   try {
     if (fails >= MAX_FAILS || queue.length >= KEEP || !TRACK_NAMES.includes(name)) return;
     if (!listening) {

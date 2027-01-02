@@ -8,8 +8,8 @@ services:
       BIND: 0.0.0.0
       PORT: "5090"
       WEB_DIR: /web
-      ALLOWED_ORIGINS: https://ludo.silentkillerop.me
-      PUBLIC_ORIGIN: https://ludo.silentkillerop.me
+      ALLOWED_ORIGINS: https://trapludo.in
+      PUBLIC_ORIGIN: https://trapludo.in
     # DATABASE_URL, GOOGLE_CLIENT_ID and DAILY_SEED live outside the repo on the VM (chmod 600).
     # Without them the game still runs, for guests only and with nothing saved.
     # DAILY_SEED (openssl rand -hex 32) is the secret of the daily boards. Without it they are

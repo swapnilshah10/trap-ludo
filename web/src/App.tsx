@@ -6,7 +6,7 @@ import { dailyRunning, helpShown, roomKeys } from './net/storage';
 import type { Problem } from './net/store';
 import { replayEarlyTap } from './seo/earlyTap';
 import { DAILY, GUIDE, HOME, ORIGIN, PRIVACY } from './seo/site';
-import { markTutorialSeen, Tutorial, tutorialSeen } from './tutorial';
+import { keptLesson, markTutorialSeen, Tutorial, tutorialSeen } from './tutorial';
 import { Button, Dialog } from './ui/controls';
 import { Home } from './ui/Home';
 import { GuideDialog, GuidePage } from './ui/Guide';
@@ -74,7 +74,8 @@ export function App() {
     track('tutorial_start');
     setHelp(false);
     setLearning(finish);
-    history.pushState({ path }, ''); // so that the back button leaves the tutorial, not the site
+    keptLesson.set(finish === BACK_TO_LOBBY ? null : { end: finish === 'play' ? 'play' : 'page' });
+    history.pushState({ path, lesson: true }, ''); // so that the back button leaves the tutorial, not the site
   };
   const review = () => learn(room ? BACK_TO_LOBBY : BACK_TO_PAGE);
   // Every way out goes through the history entry of learn(), so none is left
@@ -90,12 +91,20 @@ export function App() {
       const then = afterwards.current ?? (() => track('tutorial_skip'));
       afterwards.current = null;
       markTutorialSeen();
+      keptLesson.set(null);
       setLearning(null);
       then();
     };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, [learning]);
+  // A reload in the middle of the lesson opens it again.
+  useEffect(() => {
+    const kept = keptLesson.get();
+    if (!kept) return;
+    if (!history.state?.lesson) history.pushState({ path, lesson: true }, '');
+    setLearning(kept.end === 'play' ? 'play' : BACK_TO_PAGE);
+  }, []);
   const finishTutorial = () => closeTutorial(() => {
     track('tutorial_finish');
     if (learning !== 'play') return;
@@ -141,6 +150,14 @@ export function App() {
     } else dailyRunning.set(running);
   }, [running]);
 
+  // While we ask whether to leave, nobody plays on, if nobody else waits.
+  const alone = !!room?.started && room.mode !== 'daily'
+    && (room.mode === 'local' || room.players.every((p) => p.seat === you || p.kind === 'bot'));
+  useEffect(() => {
+    if (!leaving || !alone) return;
+    useGame.getState().hold(true);
+    return () => useGame.getState().hold(false);
+  }, [leaving, alone]);
   const askToLeave = () => (shown?.phase === 'over' ? leave() : setLeaving(true));
   const openSettings = () => setSettings(true);
 
@@ -175,7 +192,13 @@ export function App() {
           />
         </div>
       )}
-      {settings && <SettingsPanel onClose={() => setSettings(false)} onHelp={() => { setSettings(false); setHelp(true); }} />}
+      {settings && (
+        <SettingsPanel
+          onClose={() => setSettings(false)}
+          onHelp={() => { setSettings(false); setHelp(true); }}
+          onLearn={started ? undefined : () => { setSettings(false); review(); }}
+        />
+      )}
       {help && <GuideDialog onClose={() => setHelp(false)} onLearn={started ? undefined : review} />}
       {leaving && room && (
         <Dialog title={room.mode === 'daily' ? t('Take a break?') : t('Leave this game?')} onClose={() => setLeaving(false)}>

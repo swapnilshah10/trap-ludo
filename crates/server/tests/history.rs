@@ -64,11 +64,13 @@ fn replay(r: &GameRecord) {
     };
     let mut game = Game::with_options(&seats, *first, Layout::standard(), r.options).unwrap();
     let mut again = Vec::new();
+    let mut traps = r.traps.clone();
     while let Some(event) = recorded.next() {
         let events = match *event {
             Event::Placed { seat } => {
-                let (_, cell, kind) = r.traps.iter().find(|m| m.0 == seat).unwrap();
-                game.place_trap(seat, *cell, *kind)
+                let next = traps.iter().position(|m| m.0 == seat).unwrap();
+                let (_, cell, kind) = traps.remove(next);
+                game.place_trap(seat, cell, kind)
             }
             Event::TimeUp => game.time_up(),
             Event::Rolled { seat, die } => game.roll(seat, die),
@@ -357,7 +359,7 @@ async fn all_options_from_start_to_rematch() {
     let records = wait_for(&records, 32).await;
     for r in &records {
         replay(r);
-        assert_eq!(r.traps.len(), 4);
+        assert_eq!(r.traps.len(), if r.options.pieces == 1 { 8 } else { 4 });
     }
     let kinds = |traps| {
         let all = records.iter().filter(move |r| r.options.traps == traps);

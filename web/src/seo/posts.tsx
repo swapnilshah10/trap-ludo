@@ -295,7 +295,7 @@ export const POST_PAGES: Article[] = [
         <section>
           <h2>The fake traps went too</h2>
           <p>At first everybody also placed fake flags, and you had to guess which one was real. It sounded clever. In play it was a second game on top of the first.</p>
-          <p>Now there is one trap each, and no screen shows it until it goes off. Not even your own. That is the best part: people forget where theirs is, and everybody is nervous.</p>
+          <p>Now there is one trap each, and no screen shows it until it goes off or the game ends. Not even your own. That is the best part: people forget where theirs is, and everybody is nervous.</p>
           <HidePicture />
         </section>
         <section>

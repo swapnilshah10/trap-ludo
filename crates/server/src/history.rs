@@ -55,9 +55,9 @@ impl History {
         self.traps = self
             .players
             .iter()
-            .filter_map(|p| {
-                let (cell, kind) = game.trap_of(p.seat)?;
-                Some((p.seat, cell, kind))
+            .flat_map(|p| {
+                let traps = game.traps_of(p.seat).into_iter();
+                traps.map(|(cell, kind)| (p.seat, cell, kind))
             })
             .collect();
     }

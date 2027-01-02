@@ -10,6 +10,7 @@ import { go } from './router';
 // For a code that was read out loud or sent without its link.
 export function RoomCode({ name, onClose }: { name: string; onClose: () => void }) {
   const [code, setCode] = useState('');
+  const [digit, setDigit] = useState(false);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (code.length < CODE_LENGTH) return;
@@ -34,9 +35,14 @@ export function RoomCode({ name, onClose }: { name: string; onClose: () => void 
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
-            onChange={(e) => setCode(readCode(e.target.value))}
+            onChange={(e) => {
+              const typed = e.target.value;
+              setDigit(!typed.includes('/') && /\d/.test(typed));
+              setCode(readCode(typed));
+            }}
           />
         </label>
+        <p className="code-hint" role="status">{digit ? t('Letters only. A code has no numbers.') : ''}</p>
         <Button type="submit" fill="gold" className="wide big" disabled={code.length < CODE_LENGTH}>{t('Join')}</Button>
       </form>
     </Dialog>

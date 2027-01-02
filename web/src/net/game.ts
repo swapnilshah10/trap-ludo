@@ -1,5 +1,7 @@
 // The one store of the app: on the server, or on the game in this browser when
 // there is no connection.
+import { loadMe } from '../account';
+import { OFFLINE } from '../itch';
 import type { Hello, SocketLike } from './client';
 import { createGameStore } from './store';
 
@@ -17,6 +19,10 @@ const canPlayHere = (hello: Hello | null): boolean => {
   if (hello?.type !== 'create' || hello.bots.includes('hard')) return false;
   return hello.mode === 'local' || hello.bots.length === hello.players - 1;
 };
+
+// Set for one connection, when the player gives up on the server.
+let onDevice = false;
+export const nextGameHere = (): void => { onDevice = true; };
 
 // The module is loaded when it is needed, so messages may have to wait for it.
 function offlineSocket(): SocketLike {
@@ -38,10 +44,15 @@ function offlineSocket(): SocketLike {
 }
 
 function makeSocket(hello: Hello | null, failedTries: number): SocketLike {
-  void failedTries;
-  return canPlayHere(hello) || hello === null ? offlineSocket() : realSocket();
+  if (OFFLINE) return offlineSocket(); // there is no server to ask
+  const here = canPlayHere(hello) && (onDevice || hello?.type === 'resume' || !navigator.onLine || failedTries > 0);
+  onDevice = false;
+  return here ? offlineSocket() : realSocket();
 }
 
-const ready = Promise.resolve();
+const ready = OFFLINE ? Promise.resolve() : Promise.race([
+  loadMe().catch(() => undefined),
+  new Promise((done) => setTimeout(done, 1000)),
+]);
 
 export const useGame = createGameStore({ makeSocket, ready });

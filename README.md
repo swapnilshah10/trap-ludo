@@ -1,6 +1,6 @@
 # Trap Ludo
 
-Ludo with snakes you can see and traps you can't. Live at https://ludo.silentkillerop.me
+Ludo with snakes and ladders you can see, and traps you can't. Live at https://trapludo.in
 
 2-4 players: online by link, pass and play on one phone, or against bots.
 

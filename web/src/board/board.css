@@ -25,11 +25,15 @@
 :root:not([data-theme='dark']) .tl-wood.is-dark, :root[data-theme='dark'] .tl-wood.is-light { display: none; }
 /* slides: ends first, bodies last */
 .tl-links { pointer-events: none; }
+/* Dark green on dark walnut needs help to be seen. */
+:root[data-theme='dark'] .tl-head { filter: brightness(1.45) saturate(1.15); }
+:root[data-theme='dark'] .tl-tongue { stroke: var(--tl-tongue); stroke-width: .07; }
 .tl-links.is-calm .tl-bodies { opacity: .5; }
 .tl-links.is-quiet .tl-bodies { opacity: .28; }
 .tl-links.is-quiet .tl-ends { opacity: .5; }
 .tl-inner { position: absolute; inset: 2.6515%; } /* MARGIN / (15 + 2 * MARGIN) */
 .tl-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tl-layer.is-reveal { z-index: 40; } /* above the tokens */
 .tl-name { font-family: var(--font-text); font-weight: 700; fill: var(--text); }
 
 /* tokens */

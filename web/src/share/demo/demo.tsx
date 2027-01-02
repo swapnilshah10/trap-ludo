@@ -11,7 +11,7 @@ import { gameOf, momentsOf } from '../moment';
 import { DailyShareButton, ShareButton } from '../index';
 import { type Ending, ENDINGS } from './games';
 
-const LINK = 'ludo.silentkillerop.me';
+const LINK = 'trapludo.in';
 const RUN = { number: 12, rolls: 23, streak: 5, better_than: 75 };
 const cardOf = ({ room, view, you, log }: Ending): Card => {
   const game = gameOf(room, view, you, log);

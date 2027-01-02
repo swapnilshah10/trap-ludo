@@ -17,10 +17,6 @@ fn mates(o: Options, a: Seat, b: Seat) -> bool {
     a == b || (o.teams && a % 2 == b % 2)
 }
 
-fn random_cell(rng: &mut StdRng, layout: &Layout) -> Cell {
-    *layout.placeable.choose(rng).unwrap()
-}
-
 fn check_board(g: &Game) {
     let l = &g.layout;
     // A freeze, swap or steal can leave rivals or traps under a token.
@@ -48,7 +44,8 @@ fn check_board(g: &Game) {
                 .any(|m| rivals(m.owner, p.seat) && m.cell == cell);
             assert!(!strict || !on_trap, "resting on an opponent trap");
         }
-        assert!(g.traps.iter().filter(|t| t.owner == p.seat).count() <= 1);
+        let most = usize::from(traps_each(g.options.pieces));
+        assert!(g.traps_of(p.seat).len() <= most);
         if p.frozen {
             assert!(!strict);
             assert!(over || p.seat != g.turn, "a frozen seat to move");
@@ -68,7 +65,8 @@ fn check_views(g: &Game) {
         let v = g.view(viewer);
         assert_eq!(v, g.view(None));
         for s in &v.seats {
-            assert_eq!(s.armed, g.trap_of(s.seat).is_some());
+            let left = g.traps_of(s.seat).len();
+            assert_eq!((s.armed, usize::from(s.traps)), (left > 0, left));
         }
         let over = g.phase == Phase::Over;
         assert_eq!(v.die.is_some(), g.phase == Phase::Moving);
@@ -81,6 +79,7 @@ fn check_views(g: &Game) {
             assert!(g.options.teams || done + 1 < v.seats.len(), "no place left");
         }
         assert_eq!(v.winners.is_empty(), !over);
+        assert_eq!(v.unsprung.len(), if over { g.traps.len() } else { 0 });
         assert_eq!(v.options, g.options);
     }
 }
@@ -289,24 +288,29 @@ fn play_game(players: u8, options: Options, seed: u64) -> Vec<Event> {
     let mut order = seats.to_vec();
     order.shuffle(&mut rng);
     for seat in order {
-        let cell = random_cell(&mut rng, &g.layout);
-        let other_cell = random_cell(&mut rng, &g.layout);
-        let pick = rng.random_range(0..4);
-        let kind = |i: usize| match options.traps {
-            Traps::Classic => TrapKind::Home,
-            Traps::Mixed => KINDS[i % 4],
-        };
-        let events = g.place_trap(seat, cell, kind(pick)).unwrap();
-        if let Some(t) = &mut twin {
-            let shift = usize::from(seat == secret);
-            let cell = if seat == secret { other_cell } else { cell };
-            let other = t.place_trap(seat, cell, kind(pick + shift));
-            assert_eq!(other.unwrap(), events);
+        for _ in 0..traps_each(options.pieces) {
+            let cell = *g.open_cells(seat).choose(&mut rng).unwrap();
+            let pick = rng.random_range(0..4);
+            let kind = |i: usize| match options.traps {
+                Traps::Classic => TrapKind::Home,
+                Traps::Mixed => KINDS[i % 4],
+            };
+            let events = g.place_trap(seat, cell, kind(pick)).unwrap();
+            if let Some(t) = &mut twin {
+                let shift = usize::from(seat == secret);
+                let cell = if seat == secret {
+                    *t.open_cells(seat).choose(&mut rng).unwrap()
+                } else {
+                    cell
+                };
+                let other = t.place_trap(seat, cell, kind(pick + shift));
+                assert_eq!(other.unwrap(), events);
+            }
+            check_views(&g);
+            check_board(&g);
+            replay.apply(&events);
+            all.extend(events);
         }
-        check_views(&g);
-        check_board(&g);
-        replay.apply(&events);
-        all.extend(events);
     }
 
     for step in 0..MAX_STEPS {
@@ -354,7 +358,12 @@ fn play_game(players: u8, options: Options, seed: u64) -> Vec<Event> {
         }
         if let Some(t) = &twin {
             assert_eq!(twin_events.unwrap(), events);
-            assert_eq!(t.view(None), g.view(None));
+            // Only the end of the game tells where the traps were.
+            let public = |g: &Game| GameView {
+                unsprung: Vec::new(),
+                ..g.view(None)
+            };
+            assert_eq!(public(t), public(&g));
         }
         all.extend(events);
     }

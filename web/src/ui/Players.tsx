@@ -59,14 +59,16 @@ function stateOf(p: Player, view: GameView, you: Seat | null): string {
   if (p.kind === 'human' && !p.connected) return t('Offline');
   if (view.phase === 'placing') return view.seats.find((s) => s.seat === p.seat)?.placed ? t('Ready') : t('Hiding');
   if (view.frozen.includes(p.seat)) return t('Frozen');
-  if (view.seats.find((s) => s.seat === p.seat)?.armed === false) return t('Trap used');
+  const left = view.seats.find((s) => s.seat === p.seat)?.traps;
+  if (left === 0) return t('Trap used');
+  if (left === 1 && view.traps_each > 1) return t('1 trap left');
   if (view.options.teams && you !== null && p.seat === partnerOf(you)) return t('Partner');
   return '';
 }
 
 export function Players({ players, view, you }: { players: Player[]; view: GameView; you: Seat | null }) {
   const { teams } = view.options;
-  const order = teams ? teamOrder(you) : players.map((p) => p.seat);
+  const order = teams ? teamOrder(you) : players.map((p) => p.seat).sort(); // the order of the turns
   const inOrder = order.flatMap((seat) => players.find((p) => p.seat === seat) ?? []);
   const playing = view.phase === 'rolling' || view.phase === 'moving';
   return (

@@ -36,10 +36,13 @@ fn play(setup: &Setup, number: u64) -> Vec<usize> {
     let mut game =
         Game::with_options(seats, first, Layout::standard(), setup.rules).expect("valid options");
     for &s in seats {
-        let view = game.view(Some(s));
         let player = setup.levels[level(s)];
-        let (cell, kind) = player.place(&view, s, &mut rng);
-        game.place_trap(s, cell, kind).expect("valid trap");
+        while !game.has_placed(s) {
+            let mut view = game.view(Some(s));
+            view.layout.placeable = game.open_cells(s);
+            let (cell, kind) = player.place(&view, s, &mut rng);
+            game.place_trap(s, cell, kind).expect("valid trap");
+        }
     }
     let mut rolls = 0;
     while game.phase() != Phase::Over {

@@ -83,6 +83,14 @@ pub enum ClientMsg {
         /// Missing in clients from before the options existed.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         options: Option<Options>,
+        /// Local rooms only: the seat of each player, in the order of `names`, bots last.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        seats: Option<Vec<Seat>>,
+    },
+    /// Stops the clocks and the bots while the only person at the table is
+    /// asked something, and starts them again. Ignored when others wait.
+    Hold {
+        on: bool,
     },
     Daily {
         name: String,
@@ -202,4 +210,16 @@ pub enum ServerMsg {
         code: ErrorCode,
     },
     Pong,
+}
+
+/// Seats a local room may pick: one for each player, all different. Two
+/// players sit across from each other, so that neither has a head start.
+pub fn chosen_seats_are_fair(seats: &[Seat], players: u8) -> bool {
+    let distinct = seats
+        .iter()
+        .enumerate()
+        .all(|(i, s)| *s < 4 && !seats[..i].contains(s));
+    seats.len() == usize::from(players)
+        && distinct
+        && (players != 2 || seats[0].abs_diff(seats[1]) == 2)
 }

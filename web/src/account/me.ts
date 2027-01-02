@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { api } from './api';
 import type { Me } from './api-types';
-import { ITCH } from '../itch';
+import { OFFLINE } from '../itch';
 import { keepDaily } from './daily';
 
 interface MeState { me: Me | null; loading: boolean }
@@ -19,7 +19,7 @@ function put(me: Me): void {
 
 // Never rejects. After a failure `me` stays as it was.
 export function loadMe(): Promise<void> {
-  if (ITCH) { // no accounts there, so nobody is asked
+  if (OFFLINE) { // no accounts there, so nobody is asked
     useStore.setState({ loading: false });
     return Promise.resolve();
   }

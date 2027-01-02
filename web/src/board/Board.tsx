@@ -89,7 +89,7 @@ const activeOf = (cue: Cue | null) =>
   cue && (cue.kind === 'hop' || cue.kind === 'slide' || cue.kind === 'trap')
     ? tokenKey(cue.seat, cue.token) : null;
 
-export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, moving, placing }) => {
+export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, moving, placing, reveal = [] }) => {
   const inner = useRef<HTMLDivElement>(null);
   const tokenEls = useRef(new Map<string, HTMLElement>());
   const running = useRef<Animation[]>([]);
@@ -232,8 +232,8 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
   }, [busy, moving, view, shown.tokens, poses, me]);
 
   const spots = useMemo(
-    () => (placing && !busy ? layout.placeable.map((cell) => ({ ...cellPoint(cell, me), cell })) : []),
-    [placing !== null, busy, layoutKey, me],
+    () => (placing && !busy ? layout.placeable.filter((cell) => cell !== placing.taken).map((cell) => ({ ...cellPoint(cell, me), cell })) : []),
+    [placing !== null, placing?.taken, busy, layoutKey, me],
   );
 
   // Slides that a move would use.
@@ -353,6 +353,7 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
               <path d="M-.17 0H.17M0-.17V.17" stroke="var(--tl-hint)" strokeWidth=".11" strokeLinecap="round" />
             </g>
           ))}
+          {placing && !busy && placing.taken != null && <TrapMark cell={placing.taken} me={me} kind="home" owner={placing.seat} />}
           {placing && !busy && placing.cell !== null && <TrapMark cell={placing.cell} me={me} kind={placing.trap} />}
           {picked && [picked.from, picked.to].map((c) => {
             const p = cellPoint(c, me);
@@ -397,6 +398,14 @@ export const Board: FC<BoardProps> = ({ view, batch, onBatchDone, me, names, mov
             </div>
           );
         }))}
+        {reveal.length > 0 && (
+          <svg className="tl-layer is-reveal" viewBox={`0 0 ${GRID} ${GRID}`} aria-hidden="true">
+            {/* Two players may have used the same cell. */}
+            {reveal.map((x, i) => (
+              <TrapMark key={`${x.owner}-${x.cell}`} cell={x.cell} me={me} kind={x.kind} owner={x.owner} shift={0.35 * reveal.slice(0, i).filter((y) => y.cell === x.cell).length} />
+            ))}
+          </svg>
+        )}
         {shown.frozen.map((seat) => <FrozenSign key={seat} seat={seat} me={me} name={names[seat] ?? ''} />)}
         <Scene cue={cue} me={me} />
         {spots.map((s) => {

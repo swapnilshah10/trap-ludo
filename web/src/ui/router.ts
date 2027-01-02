@@ -1,17 +1,20 @@
 // Addresses: /, /new/<mode>, /r/<code>, /how-to-play, /daily, /me and /privacy.
 import { useSyncExternalStore } from 'react';
+import { OFFLINE } from '../itch';
 
 export type NewMode = 'friends' | 'local' | 'bot';
 export type Route = { page: 'home' } | { page: 'new'; mode: NewMode } | { page: 'room'; code: string } | { page: 'guide' } | { page: 'me' } | { page: 'daily' } | { page: 'privacy' };
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((f) => f());
-// The address belongs to itch.io, so the screen is kept in the history entry.
+// In the offline builds the address belongs to the host, so the screen is kept
+// in the history entry.
 let current: string = history.state?.path ?? '/';
 window.addEventListener('popstate', (e) => { current = (e.state as { path?: string } | null)?.path ?? '/'; notify(); });
 
 export function go(path: string, replace = false): void {
-  history[replace ? 'replaceState' : 'pushState']({ path }, '');
+  if (OFFLINE) history[replace ? 'replaceState' : 'pushState']({ path }, '');
+  else history[replace ? 'replaceState' : 'pushState'](null, '', path);
   current = path;
   window.scrollTo(0, 0);
   notify();
@@ -29,6 +32,6 @@ export function parseRoute(path: string): Route {
 export function usePath(): string {
   return useSyncExternalStore(
     (f) => { listeners.add(f); return () => listeners.delete(f); },
-    () => current,
+    () => (OFFLINE ? current : location.pathname),
   );
 }

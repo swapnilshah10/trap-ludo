@@ -293,3 +293,24 @@ async fn a_waiting_room_is_closed_and_recorded_as_not_finished() {
     assert!(!records[0].finished && records[0].players[0].left_early);
     assert_eq!(records[0].players[0].autopilot_turns, 0);
 }
+
+#[tokio::test]
+async fn a_held_solo_game_waits() {
+    let s = start(Config {
+        bot_roll_delay: ms(20),
+        bot_move_delay: ms(20),
+        ..hurried()
+    })
+    .await;
+    let mut all = s.lobby(2, 1, &["easy"]).await;
+    let c = &mut all[0];
+    c.send(json!({"type": "start"})).await;
+    let view = update(c).await.0;
+    c.react_to(&view).await;
+    c.send(json!({"type": "hold", "on": true})).await;
+    // What was on its way arrives, and then nothing moves.
+    while tokio::time::timeout(ms(150), c.recv()).await.is_ok() {}
+    silent(c).await;
+    c.send(json!({"type": "hold", "on": false})).await;
+    assert!(update(c).await.1.is_some());
+}
