@@ -17,7 +17,7 @@ const callsIn = async (mode: string) => {
 };
 
 it('asks our server for nothing in the itch.io build, and shares the full site', async () => {
-  expect(await callsIn('itch')).toEqual({ calls: [], origin: 'https://ludo.silentkillerop.me' });
+  expect(await callsIn('itch')).toEqual({ calls: [], origin: 'https://trapludo.in' });
 });
 
 it('still asks it everywhere else', async () => {
