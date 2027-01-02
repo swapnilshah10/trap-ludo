@@ -277,6 +277,8 @@ const texts: Dictionary = {
   'Start with {n} bots': '{n} बॉटसोबत सुरू करा',
   'Waiting for {name} to start': '{name} सुरू करण्याची वाट बघतोय',
   'There is a newer version of the game. Your seat stays yours.': 'गेमचं नवं व्हर्जन आलं आहे. तुमची सीट तुमचीच राहील.',
+  'The game did not load': 'गेम लोड झाला नाही',
+  'Check your connection, then reload.': 'इंटरनेट तपासा, मग रीलोड करा.',
   'Reload': 'रीलोड',
   'Join a room': 'रूममध्ये या',
   'Room code, 5 letters': 'रूम कोड, 5 अक्षरं',

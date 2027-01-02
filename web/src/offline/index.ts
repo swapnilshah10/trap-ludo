@@ -1,5 +1,6 @@
 // A game without a connection: the rules and the bots run in this page. Import
 // this module only when it is needed, because it brings the WebAssembly file.
+import { held, onHeld } from '../hold';
 import type { SocketLike } from '../net/client';
 import type { ServerMsg } from '../net/protocol';
 import { Engine, type Reply } from './engine';
@@ -46,6 +47,8 @@ function loadEngine(load: () => Promise<Engine>): Promise<Engine> {
   return engine;
 }
 
+const away = (): boolean => document.hidden || held();
+
 // Stands in for the WebSocket to the server. Open one at a time. The table
 // waits while no socket is open or the page is hidden.
 class OfflineSocket implements SocketLike {
@@ -55,6 +58,7 @@ class OfflineSocket implements SocketLike {
   private table: Engine | null = null;
   private closed = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private unheld: (() => void) | null = null;
 
   constructor(load: () => Promise<Engine>) {
     loadEngine(load).then(
@@ -74,6 +78,7 @@ class OfflineSocket implements SocketLike {
     this.closed = true;
     this.rest();
     document.removeEventListener('visibilitychange', this.onVisibility);
+    this.unheld?.();
   }
 
   private open(table: Engine): void {
@@ -83,11 +88,12 @@ class OfflineSocket implements SocketLike {
     const text = saved.get();
     if (text !== null && !table.restore(text)) saved.set(null);
     document.addEventListener('visibilitychange', this.onVisibility);
+    this.unheld = onHeld(this.onVisibility);
     this.onopen?.();
   }
 
   private readonly onVisibility = (): void => {
-    if (document.hidden) this.rest();
+    if (away()) this.rest();
     else if (this.table) this.take(this.table.wake(performance.now()));
   };
 
@@ -102,7 +108,7 @@ class OfflineSocket implements SocketLike {
     const table = this.table!;
     if (messages.some((m) => m.type !== 'pong')) saved.set(table.save());
     clearTimeout(this.timer);
-    if (wake !== null && !document.hidden) {
+    if (wake !== null && !away()) {
       const wait = Math.max(0, Math.ceil(wake - performance.now()));
       this.timer = setTimeout(() => this.take(table.tick(performance.now())), wait);
     }

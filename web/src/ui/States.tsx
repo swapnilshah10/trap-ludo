@@ -2,6 +2,7 @@
 import type { FormEvent, ReactNode } from 'react';
 import { track } from '../account';
 import { t } from '../i18n';
+import { OFFLINE } from '../itch';
 import { nextGameHere, useGame } from '../net/game';
 import { roomKeys, savedName } from '../net/storage';
 import type { Problem } from '../net/store';
@@ -45,12 +46,21 @@ export function Connecting() {
   const failed = useGame((s) => s.failedTries) >= 2;
   const trouble = useGame((s) => s.trouble);
   const online = useOnline();
-  const stuck = failed || !online;
+  const stuck = failed || (!online && !OFFLINE);
+  // Offline builds have no server: only loading the game itself can fail.
+  if (OFFLINE && failed) {
+    return (
+      <Notice art={<SnakeLadderArt />} title={t('The game did not load')} text={t('Check your connection, then reload.')}>
+        <Button fill="gold" onClick={() => location.reload()}>{t('Reload')}</Button>
+        <Button onClick={() => { useGame.getState().leave(); go('/'); }}>{t('Back to the start')}</Button>
+      </Notice>
+    );
+  }
   return (
     <Notice
       art={<SnakeLadderArt />}
       title={stuck ? t('No answer yet') : t('One moment')}
-      text={!online ? t('You are offline. We go on as soon as you are back.') : failed ? t('We cannot reach the game server. Check your internet. We’ll keep trying.') : t('Setting up the board.')}
+      text={!online && !OFFLINE ? t('You are offline. We go on as soon as you are back.') : failed ? t('We cannot reach the game server. Check your internet. We’ll keep trying.') : t('Setting up the board.')}
     >
       {stuck && online && trouble && <NextTry at={trouble.retryAt} />}
       {stuck && online && <Button fill="gold" onClick={() => useGame.getState().wake()}>{t('Retry now')}</Button>}

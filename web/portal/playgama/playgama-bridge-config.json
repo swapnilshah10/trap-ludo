@@ -1,0 +1,8 @@
+{
+  "sendAnalyticsEvents": false,
+  "disableLoadingLogo": true,
+  "advertisement": {
+    "useAdvertisementErrorPopup": false,
+    "useBuiltInErrorPopup": false
+  }
+}

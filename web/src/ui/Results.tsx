@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { SignInPrompt, track } from '../account';
 import { Board, Emblem } from '../board';
 import { t } from '../i18n';
+import { PORTAL } from '../itch';
 import { useGame } from '../net/game';
 import type { GameView, RoomInfo, Seat } from '../net/protocol';
 import { installKept } from '../net/storage';
@@ -115,12 +116,12 @@ export function Results({ room, view, cast, onLeave }: { room: RoomInfo; view: G
             <Button fill="gold" className="big" disabled={asked || status !== 'open'} onClick={() => { track('rematch_tap'); act({ type: 'rematch' }); }}>
               {asked ? t('You are in') : t('Rematch')}
             </Button>
-            <ShareButton room={room} view={view} you={cast.you} log={log} className="big" />
+            {!PORTAL && <ShareButton room={room} view={view} you={cast.you} log={log} className="big" />}
             <Button className="big" onClick={onLeave}>{t('Leave')}</Button>
             {hasChat(room, cast.you) && <ChatButton />}
           </div>
           {/* One offer at a time. */}
-          {offerInstall ? <InstallHint /> : <SignInPrompt />}
+          {!PORTAL && (offerInstall ? <InstallHint /> : <SignInPrompt />)}
         </div>
       </div>
       <Chat room={room} you={cast.you} />

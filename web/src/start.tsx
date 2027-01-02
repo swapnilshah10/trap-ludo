@@ -5,6 +5,7 @@ import { App } from './App';
 import { OFFLINE } from './itch';
 import { sound } from './board';
 import { useGame } from './net/game';
+import { portalReady } from './portal';
 import { watchInstall } from './pwa/install';
 import { startWorker } from './pwa/updates';
 
@@ -19,6 +20,7 @@ if (!OFFLINE) watchInstall();
 track('visit');
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+portalReady();
 
 // The page itself comes first, the copy for offline use after it.
 if (!OFFLINE) {

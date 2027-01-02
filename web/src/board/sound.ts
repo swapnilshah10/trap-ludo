@@ -17,6 +17,7 @@ let ctx: AudioContext | null = null;
 let out: GainNode | null = null;
 let noise: AudioBuffer | null = null;
 const lastAt = new Map<Name, number>();
+let held = false; // the host or a hidden tab asks for silence
 
 interface Tone { f: number; to?: number; at?: number; len: number; type?: OscillatorType; vol?: number }
 
@@ -105,7 +106,7 @@ const EFFECTS: Record<Name, (c: AudioContext, d: AudioNode) => void> = {
 };
 
 export function playSound(name: Name) {
-  if (!on || !ctx || !out || (typeof document !== 'undefined' && document.hidden)) return;
+  if (!on || held || !ctx || !out || (typeof document !== 'undefined' && document.hidden)) return;
   const now = Date.now();
   if (now - (lastAt.get(name) ?? 0) < (GAP[name] ?? 0)) return;
   lastAt.set(name, now);
@@ -124,6 +125,10 @@ export const sound = {
     if (out) out.gain.value = next ? 0.5 : 0;
   },
   isEnabled: () => on,
+  hold(next: boolean) {
+    held = next;
+    if (ctx) void (next ? ctx.suspend() : ctx.resume()).catch(() => {});
+  },
   /** Call from any tap or key press. Cheap to call often. */
   unlock() {
     if (typeof AudioContext === 'undefined') return;
@@ -134,7 +139,7 @@ export const sound = {
         out.gain.value = on ? 0.5 : 0;
         out.connect(ctx.destination);
       }
-      if (ctx.state !== 'running') void ctx.resume().catch(() => {});
+      if (ctx.state !== 'running' && !held) void ctx.resume().catch(() => {});
     } catch { /* stays silent */ }
   },
   tap: () => playSound('tap'),
