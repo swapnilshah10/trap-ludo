@@ -6,6 +6,7 @@ import { PORTAL } from '../itch';
 import { useGame } from '../net/game';
 import type { GameView, RoomInfo, Seat } from '../net/protocol';
 import { installKept } from '../net/storage';
+import { adBreak } from '../portal';
 import { InstallHint, useInstallHint } from '../pwa/InstallHint';
 import { ShareButton } from '../share';
 import { Chat, ChatButton, hasChat } from './Chat';
@@ -62,6 +63,8 @@ export function Results({ room, view, cast, onLeave }: { room: RoomInfo; view: G
     counted = id;
   });
   const offerInstall = useInstallHint();
+  // On a portal an ad may run before the next match.
+  const between = (go: () => void) => { if (PORTAL) void adBreak().then(go); else go(); };
 
   // The board on this screen plays nothing, so nothing else would finish the
   // batches that start the rematch.
@@ -113,11 +116,11 @@ export function Results({ room, view, cast, onLeave }: { room: RoomInfo; view: G
           </ol>
           <p className="waiting" role="status">{status === 'open' ? rematchNote : t('Lost the connection. Getting you back…')}</p>
           <div className="results-actions">
-            <Button fill="gold" className="big" disabled={asked || status !== 'open'} onClick={() => { track('rematch_tap'); act({ type: 'rematch' }); }}>
+            <Button fill="gold" className="big" disabled={asked || status !== 'open'} onClick={() => { track('rematch_tap'); between(() => act({ type: 'rematch' })); }}>
               {asked ? t('You are in') : t('Rematch')}
             </Button>
             {!PORTAL && <ShareButton room={room} view={view} you={cast.you} log={log} className="big" />}
-            <Button className="big" onClick={onLeave}>{t('Leave')}</Button>
+            <Button className="big" onClick={() => between(onLeave)}>{t('Leave')}</Button>
             {hasChat(room, cast.you) && <ChatButton />}
           </div>
           {/* One offer at a time. */}

@@ -15,12 +15,20 @@ interface Bridge {
     on(event: string, f: (value: boolean) => void): void;
     sendMessage(message: string): void;
   };
-  EVENT_NAME: { PAUSE_STATE_CHANGED: string; AUDIO_STATE_CHANGED: string };
+  advertisement?: {
+    showInterstitial(): void;
+    on(event: string, f: (state: string) => void): void;
+  };
+  EVENT_NAME: { PAUSE_STATE_CHANGED: string; AUDIO_STATE_CHANGED: string; INTERSTITIAL_STATE_CHANGED: string };
+}
+interface Y8Sdk {
+  init(config: { appId: string; autoLogin?: boolean }, ads?: { gameId: string; preloadAdBreaks?: 'on' }): Promise<unknown>;
+  showAd(ad: { type: 'next'; name: string; beforeAd: () => void; afterAd: () => void; adBreakDone: () => void }): Promise<unknown>;
 }
 declare global {
   interface Window {
     bridge?: Bridge;
-    y8?: { sdk: () => { init: (config: { appId: string; autoLogin?: boolean }) => Promise<unknown> } };
+    y8?: { sdk: () => Y8Sdk };
   }
 }
 
@@ -30,13 +38,53 @@ const within = <T>(work: Promise<T>): Promise<T | void> => Promise.race([work, n
 
 let hostPaused = false;
 let hostMuted = false;
+let adOn = false;
+let y8Ads: Y8Sdk | null = null;
 
-/** Holds the game and its sound while the tab is hidden or the host asks. */
+/** Holds the game and its sound while the tab is hidden, the host asks or an ad runs. */
 function apply(): void {
-  const away = document.hidden || hostPaused;
+  const away = document.hidden || hostPaused || adOn;
   setHeld(away);
   sound.hold(away || hostMuted);
-  document.getElementById('root')?.toggleAttribute('inert', hostPaused);
+  document.getElementById('root')?.toggleAttribute('inert', hostPaused || adOn);
+}
+
+// An ad that never starts must not hold the game, and neither must one whose end
+// is never reported.
+const AD_MAX = 180_000;
+let adDone: (() => void) | null = null;
+let adTimer = 0;
+
+function adOpened(): void {
+  adOn = true;
+  apply();
+  clearTimeout(adTimer);
+  adTimer = window.setTimeout(adClosed, AD_MAX);
+}
+
+function adClosed(): void {
+  clearTimeout(adTimer);
+  adOn = false;
+  apply();
+  const done = adDone;
+  adDone = null;
+  done?.();
+}
+
+/** One ad between two matches. Resolves when the game may go on, ad or none. */
+export function adBreak(): Promise<void> {
+  const ads = PORTAL === 'playgama' ? window.bridge?.advertisement : y8Ads;
+  if (!ads || adDone) return Promise.resolve();
+  return new Promise((done) => {
+    adDone = done;
+    adOn = true;
+    apply();
+    adTimer = window.setTimeout(adClosed, WAIT);
+    try {
+      if ('showInterstitial' in ads) ads.showInterstitial();
+      else void ads.showAd({ type: 'next', name: 'next-match', beforeAd: adOpened, afterAd: adClosed, adBreakDone: adClosed }).catch(adClosed);
+    } catch { adClosed(); }
+  });
 }
 
 async function playgama(): Promise<void> {
@@ -47,6 +95,10 @@ async function playgama(): Promise<void> {
   hostMuted = bridge.platform.isAudioEnabled === false;
   bridge.platform.on(bridge.EVENT_NAME.PAUSE_STATE_CHANGED, (value) => { hostPaused = value === true; apply(); });
   bridge.platform.on(bridge.EVENT_NAME.AUDIO_STATE_CHANGED, (value) => { hostMuted = value === false; apply(); });
+  bridge.advertisement?.on(bridge.EVENT_NAME.INTERSTITIAL_STATE_CHANGED, (state) => {
+    if (state === 'opened') adOpened();
+    else if (state === 'closed' || state === 'failed') adClosed();
+  });
 }
 
 async function y8(): Promise<void> {
@@ -60,7 +112,11 @@ async function y8(): Promise<void> {
   // The ID is in .env.y8. Without one the game runs and
   // the SDK stays idle. No sign-in, so guests play at once.
   const appId = import.meta.env.VITE_Y8_APP_ID;
-  if (appId && window.y8) await within(window.y8.sdk().init({ appId, autoLogin: false }));
+  const gameId = import.meta.env.VITE_Y8_GAME_ID;
+  if (!appId || !window.y8) return;
+  const sdk = window.y8.sdk();
+  await within(sdk.init({ appId, autoLogin: false }, gameId ? { gameId, preloadAdBreaks: 'on' } : undefined));
+  if (gameId) y8Ads = sdk;
 }
 
 /** The game's language before the first screen, if the player has not chosen one. */
