@@ -17,6 +17,11 @@ use crate::hub::Hub;
 /// Only this site, plus what Google sign-in needs. React sets inline styles, Vite
 /// puts small images into the bundle as `data:`, the share card is a `blob:`
 /// image, and the offline game is WebAssembly (which does not allow `eval`).
+///
+/// Game Jolt's browser build shows the live site in a frame: a page on
+/// gamejolt.net frames serve.gamejolt.net, which holds the build. Every game
+/// there shares that host, so any of them can frame us. The session cookie is
+/// `SameSite=Lax` and is not sent there: a framed visitor is a guest.
 const CSP: &str = "default-src 'self'; \
     script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/; \
     style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; \
@@ -24,7 +29,7 @@ const CSP: &str = "default-src 'self'; \
     connect-src 'self' https://accounts.google.com/gsi/; \
     frame-src https://accounts.google.com/gsi/; \
     worker-src 'self'; manifest-src 'self'; \
-    object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+    object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://gamejolt.net https://serve.gamejolt.net";
 
 /// What the page never uses, so that a script that got in cannot ask for it.
 const PERMISSIONS: &str = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), \

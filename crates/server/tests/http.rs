@@ -147,7 +147,7 @@ async fn security_headers() {
             "content-security-policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/; style-src",
             "img-src 'self' data: blob: https://*.googleusercontent.com; ",
             "worker-src 'self'; manifest-src 'self'; object-src 'none'",
-            "frame-ancestors 'self'\r",
+            "frame-ancestors 'self' https://gamejolt.net https://serve.gamejolt.net\r",
             "x-content-type-options: nosniff",
             "referrer-policy: strict-origin-when-cross-origin",
             "cross-origin-opener-policy: same-origin-allow-popups",
