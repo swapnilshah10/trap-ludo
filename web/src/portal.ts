@@ -3,6 +3,7 @@
 import { sound } from './board';
 import { setHeld } from './hold';
 import { PORTAL } from './itch';
+import './styles/portal.css';
 
 interface Bridge {
   initialize(): Promise<void>;
@@ -72,6 +73,7 @@ function useHostLanguage(): void {
 }
 
 export async function startPortal(): Promise<void> {
+  document.documentElement.dataset.portal = PORTAL ?? '';
   document.addEventListener('visibilitychange', apply);
   try {
     if (PORTAL === 'playgama') { await playgama(); useHostLanguage(); }

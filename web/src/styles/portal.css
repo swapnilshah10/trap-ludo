@@ -1,0 +1,44 @@
+/* Portal builds: the game sits in a frame of any size, mostly a desktop one. */
+
+/* Two ways to play, not three. */
+html[data-portal] .tiles,
+html[data-portal] .modes:not(.tiles) { grid-template-columns: 1fr 1fr; }
+
+/* A short landscape frame: the choices pair up, so that Start is on screen. */
+@media (orientation: landscape) and (max-height: 420px) {
+  html[data-portal] .setup { grid-template-columns: 3fr 2fr; column-gap: 20px; }
+  html[data-portal] .setup-options { grid-template-columns: 1fr 1fr; gap: 8px 12px; align-items: end; }
+  html[data-portal] .setup-options .about { display: none; }
+}
+
+/* The usual small frame (800x600): more room for the board, less for the sides. */
+@media (orientation: landscape) and (min-height: 521px) and (max-width: 999px) {
+  html[data-portal] .table-in { --board: min(100dvh - 12px, 100vw - 340px); }
+  /* The column is narrow then: the two buttons stand on each other. */
+  html[data-portal] .roll-buttons { flex-direction: column; }
+}
+
+/* Laptops and full screen: everything around the board grows with it. The app
+   does this from 1800x1000 on; a frame on a portal is smaller and seen from
+   further away. */
+@media (min-width: 1200px) and (min-height: 700px) {
+  html[data-portal] { --big: 1.2; }
+  html[data-portal] :is(.page > .label, .bar, .players, .run, .dock, .notice-line, .cover .label) { zoom: var(--big); }
+  html[data-portal] .dialog { zoom: var(--big); max-height: calc((100dvh - 32px) / var(--big)); }
+  html[data-portal] .table-in { --board: min(100dvh - 40px, 100vw - 480px * var(--big)); }
+}
+@media (min-width: 1800px) and (min-height: 1000px) {
+  html[data-portal] { --big: 1.6; }
+}
+
+/* Tall phones: a die that is easy to hit. */
+@media (orientation: portrait) and (min-height: 740px) and (max-width: 500px) {
+  html[data-portal] .dock:not(.placing) .dock-row { zoom: 1.15; }
+}
+
+.roll-buttons .auto-roll { white-space: nowrap; }
+
+/* Beside the board the title has little room: let it take two lines. */
+@media (orientation: landscape) {
+  html[data-portal] .bar h1 { white-space: normal; line-height: 1.15; }
+}
