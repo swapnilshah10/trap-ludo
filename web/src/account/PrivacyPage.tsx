@@ -43,7 +43,7 @@ export function PrivacyPage({ onBack }: { onBack: () => void }) {
           <li>{t('your IP address in the game’s database')}</li>
           <li>{t('the name and version of your browser')}</li>
           <li>{t('chat messages')}</li>
-          <li>{t('your location')}</li>
+          <li>{t('your location in the game’s database')}</li>
           <li>{t('your contacts')}</li>
         </ul>
 
@@ -55,6 +55,7 @@ export function PrivacyPage({ onBack }: { onBack: () => void }) {
         <Facts items={[
           ['Cloudflare.', t('This site runs behind it, so it processes all traffic between you and the game.')],
           ['Google.', t('Your browser contacts Google only when you open the sign-in window, and later to load your profile picture.')],
+          ['Google Analytics.', t('It counts visits and game events with cookies, and sees your kind of device, your rough location and the site you came from. It is off if your device uses a European time zone.')],
         ]} />
 
         <h2>{t('Delete everything')}</h2>

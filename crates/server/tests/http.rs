@@ -144,8 +144,9 @@ async fn security_headers() {
     ] {
         let (head, _) = s.get(path, "").await;
         for line in [
-            "content-security-policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/; style-src",
-            "img-src 'self' data: blob: https://*.googleusercontent.com; ",
+            "content-security-policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/ https://www.googletagmanager.com; style-src",
+            "img-src 'self' data: blob: https://*.googleusercontent.com https://*.google-analytics.com https://*.googletagmanager.com; ",
+            "connect-src 'self' https://accounts.google.com/gsi/ https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; ",
             "worker-src 'self'; manifest-src 'self'; object-src 'none'",
             "frame-ancestors 'self' https://gamejolt.net https://serve.gamejolt.net\r",
             "x-content-type-options: nosniff",

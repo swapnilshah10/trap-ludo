@@ -1,5 +1,6 @@
 // Simple usage events. They are sent in small batches and nothing waits for
 // them. A lost event is fine, a broken or slower game is not.
+// Google Analytics gets them too, where public/ga.js has set it up.
 import { TRACK_NAMES, type TrackEvent } from './api-types';
 
 const BATCH = 20;
@@ -45,6 +46,8 @@ const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
 
 export function track(name: TrackEvent['name'], value?: string): void {
   try {
+    // A visit is Analytics' own page view already.
+    if (name !== 'visit') (window as { gtag?: (...args: unknown[]) => void }).gtag?.('event', name, value ? { detail: String(value).slice(0, 24) } : {});
     if (fails >= MAX_FAILS || queue.length >= KEEP || !TRACK_NAMES.includes(name)) return;
     if (!listening) {
       listening = true;
