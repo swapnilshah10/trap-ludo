@@ -1,5 +1,5 @@
 // Builds and zips the game for a portal: node scripts/portal.mjs playgama|y8
-// Output: dist-<portal>/ and dist-<portal>.zip. VITE_Y8_APP_ID=<id> starts the Y8 SDK.
+// Output: dist-<portal>/ and dist-<portal>.zip. The Y8 App ID is in .env.y8.
 import { execFileSync } from 'node:child_process';
 import { cpSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

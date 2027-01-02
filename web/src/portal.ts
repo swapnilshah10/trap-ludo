@@ -57,7 +57,7 @@ async function y8(): Promise<void> {
     script.onload = script.onerror = () => done();
     document.head.appendChild(script);
   }));
-  // The ID comes from the developer page on Y8. Without one the game runs and
+  // The ID is in .env.y8. Without one the game runs and
   // the SDK stays idle. No sign-in, so guests play at once.
   const appId = import.meta.env.VITE_Y8_APP_ID;
   if (appId && window.y8) await within(window.y8.sdk().init({ appId, autoLogin: false }));
