@@ -6,9 +6,9 @@ import { useAutoPlay } from '../useAutoPlay';
 import { autoStep, forcedMove, MOVE_MS, ROLL_MS } from './turn';
 
 const view = (over: Partial<GameView> = {}): GameView => ({
-  phase: 'rolling', turn: 0, die: null, legal: [], rolls_used: 0, rolls_total: 0, ranking: [], winners: [], frozen: [],
+  phase: 'rolling', turn: 0, die: null, legal: [], rolls_used: 0, rolls_total: 0, traps_each: 1, unsprung: [], ranking: [], winners: [], frozen: [],
   layout: { ladders: [], snakes: [], safe: [], placeable: [] },
-  seats: [{ seat: 0, placed: true, armed: true, tokens: [4, 20, -1, -1] }],
+  seats: [{ seat: 0, placed: true, armed: true, traps: 1, tokens: [4, 20, -1, -1] }],
   options: { length: 'normal', teams: false, traps: 'classic', pieces: 4 }, ...over,
 });
 const moving = (...tokens: number[]) => view({ phase: 'moving', die: 6, legal: tokens.map((token) => ({ token })) });

@@ -16,9 +16,9 @@
 ## Setup
 - 2 players use seats 0 and 2. 3 players use 0, 1, 2. 4 players use all.
 - Each player starts with token 0 on its start cell (progress 0) and the other tokens in the yard.
-- All players hide their trap at the same time, in secret: one trap cell each. There are no fakes.
+- All players hide their trap at the same time, in secret: one trap cell each, or two different cells each when everybody has 1 token (`traps_each`). There are no fakes.
 - Players may choose the same cell as another player. Nobody is told.
-- After that a trap is never shown on any screen, not even to its owner or a partner, and not after the game. It becomes visible only at the moment it fires. Everybody may know which players still have a trap.
+- With two traps the first one stays marked on its owner's screen until the second is hidden. After that a trap is never shown on any screen during the game, not even to its owner or a partner. It becomes visible at the moment it fires, or when the game is over. Everybody may know how many traps a player still has.
 - The lowest seat moves first in the first game. A rematch starts with the next seat.
 
 ## Turn
@@ -48,6 +48,7 @@ A player who is offline for 5 seconds in a game with other people is played by a
 - With 2 players the game ends there. With 3 or 4 the others play on for the next places, until only one player still has tokens on the way. That player is last.
 - A player who has finished gets no more turns, and no bonus roll for the last token. Their trap stays on the board and can still fire.
 - The place of a finished player is kept, also when they leave. If all people leave after the first place is decided, the game counts, and the rest are ranked by total progress.
+- The results show every trap that never fired (`unsprung`), with the rival who came closest: `beside` stopped on the cell right before or after it, otherwise the token moved over it by the die. Only a `beside` counts more than a jump, and of equals the last one is kept. A daily run shows nothing, because others still play that board.
 - No money, coins or stakes of any kind.
 
 Everything above is the classic game, which is the default. The room options below change only what they name, and they combine freely.

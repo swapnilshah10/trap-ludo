@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SignInPrompt, track } from '../account';
-import { Emblem } from '../board';
+import { Board, Emblem } from '../board';
 import { t } from '../i18n';
 import { useGame } from '../net/game';
 import type { GameView, RoomInfo, Seat } from '../net/protocol';
@@ -11,7 +11,7 @@ import { Chat, ChatButton, hasChat } from './Chat';
 import { Button } from './controls';
 import { winsText } from './Lobby';
 import { winText, type Cast } from './logic/narrate';
-import { funnyLine } from './logic/results';
+import { funnyLine, nearLines } from './logic/results';
 
 const HOME = 56;
 
@@ -27,6 +27,22 @@ function rankNote(view: GameView, seat: Seat): string {
 
 const listed = (names: string[]): string =>
   names.length < 2 ? names.join('') : t('{names} and {last}', { names: names.slice(0, -1).join(', '), last: names.at(-1)! });
+
+const nothing = () => undefined;
+
+/** The traps that never went off, on the board as the game ended. */
+function HiddenTraps({ view, cast }: { view: GameView; cast: Cast }) {
+  if (view.unsprung.length === 0) return null;
+  return (
+    <section className="hidden-traps" aria-labelledby="hidden-traps">
+      <h2 id="hidden-traps">{view.unsprung.length === 1 ? t('The trap that never went off') : t('The traps that never went off')}</h2>
+      <div className="hidden-board" style={{ '--rows': view.seats.length } as React.CSSProperties} inert>
+        <Board view={view} batch={null} onBatchDone={nothing} me={cast.you} names={cast.names} moving={null} placing={null} reveal={view.unsprung} />
+      </div>
+      <ul>{nearLines(view.unsprung, cast, view.traps_each).map((line) => <li key={line}>{line}</li>)}</ul>
+    </section>
+  );
+}
 
 let counted = ''; // the finished game that was counted last
 
@@ -46,8 +62,8 @@ export function Results({ room, view, cast, onLeave }: { room: RoomInfo; view: G
   });
   const offerInstall = useInstallHint();
 
-  // No board is on this screen, so nothing else would finish the batches that
-  // start the rematch.
+  // The board on this screen plays nothing, so nothing else would finish the
+  // batches that start the rematch.
   useEffect(() => { if (batch) batchDone(batch.seq); }, [batch, batchDone]);
 
   const { teams } = view.options;
@@ -70,9 +86,12 @@ export function Results({ room, view, cast, onLeave }: { room: RoomInfo; view: G
   return (
     <main className="page">
       <div className="label results">
+        <div className="results-top">
         <div className={`podium${first === 2 ? ' honey' : ''}${heads.length > 1 ? ' pair' : ''}`} style={{ '--seat': `var(--seat-deep-${first})` } as React.CSSProperties}>
           <div className="podium-heads">{heads.map((s) => <Emblem key={s} seat={s} size={heads.length > 1 ? 112 : 132} mood="laugh" />)}</div>
           <h1>{winText(heads, cast)}</h1>
+        </div>
+        <HiddenTraps view={view} cast={cast} />
         </div>
         <div className="results-rest">
           <p className="funny">{line}</p>

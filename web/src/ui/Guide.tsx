@@ -14,7 +14,7 @@ import { go } from './router';
 const STEPS: { art: keyof typeof GUIDE_ART; title: string; text: string }[] = [
   { art: 'goal', title: t('The goal'), text: t('Take all your tokens around the board and home before anyone else does.') },
   { art: 'setup', title: t('The start'), text: t('2 to 4 players have 1 to 4 tokens each: usually 2, or 3 against bots. One stands on your start cell. The others wait in your yard.') },
-  { art: 'hide', title: t('Hide your trap'), text: t('Everyone secretly hides one trap on a cell with a plus. After that nobody can see it, not even you. It shows only when somebody steps on it.') },
+  { art: 'hide', title: t('Hide your trap'), text: t('Everyone secretly hides one trap on a cell with a plus, or 2 traps if you play with 1 token each. After that nobody can see it, not even you, until somebody steps on it or the game ends.') },
   { art: 'turn', title: t('Your turn'), text: t('Tap Roll, or turn on Auto roll. Then move one token by that number. You have 30 seconds, in Blitz 8. If there is no choice, it moves by itself. If nothing can move, the turn passes.') },
   { art: 'yard', title: t('Leaving the yard'), text: t('A 1 or a 6 takes a token from the yard to your start cell. The token does not move further on that die.') },
   { art: 'slides', title: t('Snakes and ladders'), text: t('Stop on a snake’s head and you slide to its tail. Stop at the foot of a ladder and you climb to the top. Passing over them does nothing.') },

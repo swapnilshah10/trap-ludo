@@ -21,7 +21,7 @@ pub const CODE: &str = "LOCAL";
 /// There is nobody to keep out, but the client expects a key.
 pub const KEY: &str = "offline";
 /// Raise this when a saved table can no longer be read.
-const SAVE_VERSION: u32 = 2;
+const SAVE_VERSION: u32 = 3;
 
 /// Fills open seats.
 const STAND_IN: Level = Level::Medium;
@@ -582,17 +582,22 @@ impl Table {
 
     fn place_for_bots(&mut self) {
         for (seat, level) in self.bots() {
-            let Some(game) = &self.game else { return };
-            if game.has_placed(seat) {
-                continue;
+            loop {
+                let Some(game) = &self.game else { return };
+                if game.has_placed(seat) {
+                    break;
+                }
+                // A bot sees the same as a person in its seat.
+                let mut view = game.view(Some(seat));
+                view.layout.placeable = game.open_cells(seat);
+                let rng = &mut *self.rng;
+                let cell = bot::choose_trap_cell(&view, seat, level, rng);
+                let kind = bot::choose_trap(&view, seat, level, rng);
+                // Bots play by the rules, so this does not fail.
+                if self.commit(Act::Place(seat, cell, kind)).is_err() {
+                    break;
+                }
             }
-            // A bot sees the same as a person in its seat.
-            let view = game.view(Some(seat));
-            let rng = &mut *self.rng;
-            let cell = bot::choose_trap_cell(&view, seat, level, rng);
-            let kind = bot::choose_trap(&view, seat, level, rng);
-            // Bots play by the rules, so this does not fail.
-            let _ = self.commit(Act::Place(seat, cell, kind));
         }
     }
 

@@ -37,12 +37,15 @@ export type Step = TellStep | PlayStep | PlaceStep | WatchStep;
 
 /** A fresh turn for `turn`, with tokens as given and the traps left as they were. */
 function later(game: Game, turn: Seat, you: number[], rival: number[]): Game {
-  const armed = (seat: Seat) => game.traps.some((x) => x.owner === seat);
+  const hidden = (seat: Seat) => {
+    const traps = game.traps.filter((x) => x.owner === seat).length;
+    return { armed: traps > 0, traps };
+  };
   return {
     ...game,
     view: {
       ...game.view, phase: 'rolling', turn, die: null, legal: [], rolls_used: 0, ranking: [], winners: [],
-      seats: [{ seat: YOU, placed: true, armed: armed(YOU), tokens: you }, { seat: RIVAL, placed: true, armed: armed(RIVAL), tokens: rival }],
+      seats: [{ seat: YOU, placed: true, ...hidden(YOU), tokens: you }, { seat: RIVAL, placed: true, ...hidden(RIVAL), tokens: rival }],
     },
   };
 }

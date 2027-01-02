@@ -71,7 +71,7 @@ export function HomeMore() {
         <h2>What is Trap Ludo?</h2>
         <p>
           Trap Ludo is a free online board game for 2 to 4 players: Ludo with snakes and ladders on the track, and one hidden trap for each player.
-          You race your tokens around the board as usual. But before the first roll everyone secretly picks a cell for a trap, and nobody knows where it is until somebody steps on it.
+          You race your tokens around the board as usual. But before the first roll everyone secretly picks a cell for a trap, and nobody knows where it is until somebody steps on it or the game ends.
         </p>
         <p>It runs in the browser on phones, tablets and computers. There is nothing to download, you do not need an account, and there are no ads, coins or stakes.</p>
       </section>

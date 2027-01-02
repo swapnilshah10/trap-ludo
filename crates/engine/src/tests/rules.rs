@@ -81,8 +81,8 @@ fn placing_in_any_order_then_the_first_seat_rolls() {
     );
     assert_eq!((g.phase(), g.turn()), (Phase::Rolling, 1));
     // A cell may be shared.
-    assert_eq!(g.trap_of(0), Some((5, TrapKind::Home)));
-    assert_eq!(g.trap_of(2), Some((5, TrapKind::Home)));
+    assert_eq!(g.traps_of(0), [(5, TrapKind::Home)]);
+    assert_eq!(g.traps_of(2), [(5, TrapKind::Home)]);
     assert!(g.view(None).seats.iter().all(|s| s.armed));
 }
 
@@ -101,6 +101,86 @@ fn bad_placements_are_rejected() {
     assert_eq!(g.roll(0, 1), Err(RuleError::WrongPhase));
     g.place(2, 5).unwrap();
     assert_eq!(g.place(2, 5), Err(RuleError::WrongPhase));
+}
+
+#[test]
+fn with_one_piece_everybody_hides_two_traps() {
+    let options = Options {
+        pieces: 1,
+        ..Options::default()
+    };
+    let mut g = Game::with_options(&[0, 2], 0, Layout::standard(), options).unwrap();
+    assert_eq!(g.view(None).traps_each, 2);
+    assert_eq!(g.place(0, 9).unwrap(), [Event::Placed { seat: 0 }]);
+    assert!(!g.has_placed(0) && !g.open_cells(0).contains(&9) && g.open_cells(2).contains(&9));
+    // Not twice on one cell.
+    assert_eq!(g.place(0, 9), Err(RuleError::BadTrap));
+    g.place(0, 5).unwrap();
+    assert!(g.has_placed(0));
+    assert_eq!(g.place(0, 7), Err(RuleError::AlreadyPlaced));
+    g.place(2, 48).unwrap();
+    assert_eq!(g.phase(), Phase::Placing);
+    g.place(2, 5).unwrap();
+    assert_eq!(g.phase(), Phase::Rolling);
+    assert_eq!(g.traps_of(0), [(5, TrapKind::Home), (9, TrapKind::Home)]);
+
+    // The first one fires, and the other one stays.
+    turn(&mut g, 5, mv(0));
+    let left: Vec<_> = g.view(None).seats.iter().map(|s| s.traps).collect();
+    assert_eq!(left, [2, 1]);
+    assert!(g.view(None).seats.iter().all(|s| s.armed));
+}
+
+/// What the results say about a trap that never fired.
+#[test]
+fn unsprung_traps_are_shown_at_the_end_with_who_came_near() {
+    let near = |start: Progress, die: u8, cell: Cell| {
+        let mut g = game(2, 0);
+        set_trap(&mut g, 2, cell, TrapKind::Home);
+        set_tokens(&mut g, 0, [start, YARD]);
+        turn(&mut g, die, mv(0));
+        assert!(g.view(None).unsprung.is_empty(), "the game is not over");
+        set_tokens(&mut g, 2, [HOME, 55]);
+        g.phase = Phase::Rolling;
+        g.turn = 2;
+        turn(&mut g, 1, mv(1));
+        let v = g.view(None);
+        assert_eq!(v.phase, Phase::Over);
+        assert_eq!((v.unsprung.len(), v.unsprung[0].owner), (1, 2));
+        assert_eq!(v.unsprung[0].cell, cell);
+        v.unsprung[0].near
+    };
+    let beside = Some(Near {
+        seat: 0,
+        beside: true,
+    });
+    let over = Some(Near {
+        seat: 0,
+        beside: false,
+    });
+    assert_eq!(near(3, 1, 5), beside);
+    assert_eq!(near(3, 3, 5), beside);
+    assert_eq!(near(3, 5, 5), over);
+    assert_eq!(near(3, 1, 9), None);
+    // Out of the yard, next to nothing.
+    assert_eq!(near(YARD, 6, 5), None);
+    // The snake at 12 carries the token over 7, which is no jump. Cell 11 was.
+    assert_eq!(near(10, 2, 7), None);
+    assert_eq!(near(10, 2, 11), over);
+    // Into the home column, one step after the last trap cell.
+    assert_eq!(near(49, 2, 50), beside);
+}
+
+#[test]
+fn a_jump_does_not_replace_a_stop_right_beside() {
+    let mut g = game(2, 0);
+    set_trap(&mut g, 2, 7, TrapKind::Home);
+    set_tokens(&mut g, 0, [5, 4]);
+    turn(&mut g, 1, mv(0));
+    g.phase = Phase::Rolling;
+    g.turn = 0;
+    turn(&mut g, 6, mv(1));
+    assert!(g.traps[0].near.is_some_and(|n| n.beside));
 }
 
 #[test]

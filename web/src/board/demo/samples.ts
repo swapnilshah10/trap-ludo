@@ -20,21 +20,21 @@ export const DAILY = [
 const CLASSIC: Options = { length: 'normal', teams: false, traps: 'classic', pieces: 2 };
 export const NAMES: Record<Seat, string> = { 0: 'Robin', 1: 'Milo', 2: 'Bot Hazel', 3: 'Maximiliana' };
 
-const seats = (...tokens: number[][]): SeatView[] => tokens.map((t, seat) => ({ seat, placed: true, armed: true, tokens: t }));
+const seats = (...tokens: number[][]): SeatView[] => tokens.map((t, seat) => ({ seat, placed: true, armed: true, traps: 1, tokens: t }));
 
 const play: GameView = {
   phase: 'rolling',
   layout: LAYOUT,
   seats: seats([16, -1], [22, 5], [-1, -1], [3, 53]),
   turn: 0, die: null, legal: [], rolls_used: 0, ranking: [],
-  options: CLASSIC, winners: [], frozen: [], rolls_total: 0,
+  options: CLASSIC, winners: [], frozen: [], rolls_total: 0, traps_each: 1, unsprung: [],
 };
 
 const moving = (view: GameView, die: number, legal: number[]): GameView =>
   ({ ...view, phase: 'moving', die, rolls_used: 1, legal: legal.map((token) => ({ token })) });
 
 const placing = (view: GameView): GameView => ({
-  ...view, phase: 'placing', seats: view.seats.map((s) => ({ ...s, placed: false, armed: false, tokens: s.tokens.map((_, i) => (i ? -1 : 0)) })),
+  ...view, phase: 'placing', seats: view.seats.map((s) => ({ ...s, placed: false, armed: false, traps: 0, tokens: s.tokens.map((_, i) => (i ? -1 : 0)) })),
 });
 
 // Four players with four tokens each: yards, stacks, home.

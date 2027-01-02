@@ -49,7 +49,7 @@ Missed goals:
 
 ## One piece
 
-With 1 piece there are no choices except the trap cell. The game is close to 50/50 at every level (casual against Easy: 52%).
+With 1 piece there are no choices except the trap cells. So each player hides two traps there (since January 2027): simulated, some trap fires in 70% of the games of casual against Easy instead of 46%, and a game takes 45 rolls instead of 39. The game is close to 50/50 at every level (casual against Easy: 52%).
 
 ## Traps
 

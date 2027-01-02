@@ -28,6 +28,12 @@ pub const MIN_PIECES: u8 = 1;
 pub const MAX_PIECES: u8 = 4;
 pub const DEFAULT_PIECES: u8 = 2;
 
+/// With one token there is nothing to choose after the traps are hidden, so
+/// each player hides two.
+pub const fn traps_each(pieces: u8) -> u8 {
+    if pieces == 1 { 2 } else { 1 }
+}
+
 /// Board layout. Kept as data so the simulator can compare layouts.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Layout {
@@ -119,13 +125,32 @@ pub struct Move {
 pub struct SeatView {
     pub seat: Seat,
     pub placed: bool,
-    /// Their trap has not fired yet.
+    /// They still have a trap that has not fired.
     pub armed: bool,
+    /// How many of their traps are hidden on the board.
+    pub traps: u8,
     /// One entry per piece.
     pub tokens: Vec<Progress>,
 }
 
-/// Everything one viewer is allowed to know. It never holds a trap.
+/// A trap that never fired, shown when the game is over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unsprung {
+    pub owner: Seat,
+    pub cell: Cell,
+    pub kind: TrapKind,
+    /// The closest that anybody came to it, and the last one if several did.
+    pub near: Option<Near>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Near {
+    pub seat: Seat,
+    /// Stopped on the cell right before or after it. If not, they moved over it.
+    pub beside: bool,
+}
+
+/// Everything one viewer is allowed to know. It holds no trap before `Over`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameView {
     pub phase: Phase,
@@ -148,6 +173,10 @@ pub struct GameView {
     pub frozen: Vec<Seat>,
     /// Rolls by everyone so far. This is the score of a daily run.
     pub rolls_total: u32,
+    /// How many traps each player hides.
+    pub traps_each: u8,
+    /// Filled only in `Over`, and never in a daily run: others still play it.
+    pub unsprung: Vec<Unsprung>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

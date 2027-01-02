@@ -59,8 +59,13 @@ fn tokens(g: &Game, seat: Seat) -> [Progress; 2] {
 
 /// Hides the trap of `owner`, as `place` would.
 fn set_trap(g: &mut Game, owner: Seat, cell: Cell, kind: TrapKind) {
-    g.traps.push(Trap { owner, cell, kind });
-    g.traps.sort_by_key(|t| t.owner);
+    g.traps.push(Trap {
+        owner,
+        cell,
+        kind,
+        near: None,
+    });
+    g.traps.sort_by_key(|t| (t.owner, t.cell));
 }
 
 fn mv(token: u8) -> Move {

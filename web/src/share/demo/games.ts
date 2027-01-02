@@ -10,8 +10,8 @@ export function ending({ names, tokens, ranking, winners = ranking.slice(0, 1), 
   const all: Options = { length: 'normal', teams: false, traps: 'classic', pieces: 2, ...options };
   const viewOf = (at: Tokens, phase: GameView['phase']): GameView => ({
     phase, layout: { ladders: [], snakes: [], safe: [], placeable: [] }, turn: 0, die: null, legal: [], rolls_used: 0,
-    seats: names.map((_, seat) => ({ seat, placed: true, armed: false, tokens: at[seat] ?? [-1, -1] })),
-    ranking: phase === 'over' ? ranking : [], winners: phase === 'over' ? winners : [], options: all, frozen: [], rolls_total: 40,
+    seats: names.map((_, seat) => ({ seat, placed: true, armed: false, traps: 0, tokens: at[seat] ?? [-1, -1] })),
+    ranking: phase === 'over' ? ranking : [], winners: phase === 'over' ? winners : [], options: all, frozen: [], rolls_total: 40, traps_each: 1, unsprung: [],
   });
   const view = viewOf(tokens, 'over');
   return {

@@ -2,8 +2,8 @@
 
 use crate::{
     BonusReason, Cell, Event, GameView, HOME, Layout, Length, MAX_PIECES, MAX_ROLLS_PER_TURN,
-    MIN_PIECES, Move, Options, Phase, Progress, RuleError, Seat, SeatView, TrapKind, Traps, YARD,
-    cell_of, progress_at,
+    MIN_PIECES, Move, Near, Options, Phase, Progress, RuleError, Seat, SeatView, TrapKind, Traps,
+    Unsprung, YARD, cell_of, progress_at, traps_each,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,12 +29,13 @@ impl Player {
     }
 }
 
-/// A trap that has not fired yet. It is never part of a view.
+/// A trap that has not fired yet. No view holds it before the game is over.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Trap {
     pub(crate) owner: Seat,
     pub(crate) cell: Cell,
     pub(crate) kind: TrapKind,
+    pub(crate) near: Option<Near>,
 }
 
 /// One game from placement to the win. A rejected call never changes it.
@@ -136,7 +137,7 @@ impl Game {
         game
     }
 
-    /// Hides a `Home` trap.
+    /// Hides a `Home` trap. Call it once for each of the [`traps_each`] traps.
     pub fn place(&mut self, seat: Seat, cell: Cell) -> Result<Vec<Event>, RuleError> {
         self.place_trap(seat, cell, TrapKind::Home)
     }
@@ -157,16 +158,17 @@ impl Game {
             return Err(RuleError::AlreadyPlaced);
         }
         let allowed = self.options.traps == Traps::Mixed || kind == TrapKind::Home;
-        if !allowed || !self.layout.placeable.contains(&cell) {
+        if !allowed || !self.open_cells(seat).contains(&cell) {
             return Err(RuleError::BadTrap);
         }
         self.traps.push(Trap {
             owner: seat,
             cell,
             kind,
+            near: None,
         });
-        self.traps.sort_unstable_by_key(|t| t.owner);
-        self.players[player].placed = true;
+        self.traps.sort_unstable_by_key(|t| (t.owner, t.cell));
+        self.players[player].placed = self.hidden(seat) == traps_each(self.options.pieces);
 
         let mut events = vec![Event::Placed { seat }];
         if self.players.iter().all(|p| p.placed) {
@@ -177,11 +179,23 @@ impl Game {
         Ok(events)
     }
 
-    /// The trap of `seat` that has not fired. It is a secret: only for the
+    /// The traps of `seat` that have not fired. They are a secret: only for the
     /// record of a game on the server, never for a message to anybody.
-    pub fn trap_of(&self, seat: Seat) -> Option<(Cell, TrapKind)> {
-        let trap = self.traps.iter().find(|t| t.owner == seat)?;
-        Some((trap.cell, trap.kind))
+    pub fn traps_of(&self, seat: Seat) -> Vec<(Cell, TrapKind)> {
+        let own = self.traps.iter().filter(|t| t.owner == seat);
+        own.map(|t| (t.cell, t.kind)).collect()
+    }
+
+    /// Where `seat` can hide its next trap: not on its own first one. This tells
+    /// where that is, so it is only for who places for the seat.
+    pub fn open_cells(&self, seat: Seat) -> Vec<Cell> {
+        let taken = |c| self.traps.iter().any(|t| t.owner == seat && t.cell == c);
+        let cells = self.layout.placeable.iter().copied();
+        cells.filter(|&c| !taken(c)).collect()
+    }
+
+    fn hidden(&self, seat: Seat) -> u8 {
+        self.traps.iter().filter(|t| t.owner == seat).count() as u8
     }
 
     /// The die is 1..=6 and comes from the caller. With no legal move the turn
@@ -221,6 +235,7 @@ impl Game {
             to,
         }];
 
+        let landing = to;
         if let Some((kind, end)) = self.layout.slide(seat, to) {
             events.push(Event::Slid {
                 seat,
@@ -231,6 +246,7 @@ impl Game {
             });
             to = end;
         }
+        self.note_near(seat, from, landing, to);
 
         self.players[player].tokens[token as usize] = to;
         let mut captured = false;
@@ -361,8 +377,8 @@ impl Game {
         self.index_of(seat).is_ok_and(|p| self.players[p].placed)
     }
 
-    /// `None` is a spectator or shared screen. No view holds a trap, so today
-    /// every viewer gets the same.
+    /// `None` is a spectator or shared screen. No view holds a trap before the
+    /// game is over, so today every viewer gets the same.
     pub fn view(&self, _viewer: Option<Seat>) -> GameView {
         GameView {
             phase: self.phase,
@@ -373,7 +389,8 @@ impl Game {
                 .map(|p| SeatView {
                     seat: p.seat,
                     placed: p.placed,
-                    armed: self.traps.iter().any(|t| t.owner == p.seat),
+                    armed: self.hidden(p.seat) > 0,
+                    traps: self.hidden(p.seat),
                     tokens: p.tokens.clone(),
                 })
                 .collect(),
@@ -391,6 +408,38 @@ impl Game {
                 .map(|p| p.seat)
                 .collect(),
             rolls_total: self.rolls_total,
+            traps_each: traps_each(self.options.pieces),
+            unsprung: if self.phase == Phase::Over && !self.daily {
+                let trap = |t: &Trap| Unsprung {
+                    owner: t.owner,
+                    cell: t.cell,
+                    kind: t.kind,
+                    near: t.near,
+                };
+                self.traps.iter().map(trap).collect()
+            } else {
+                Vec::new()
+            },
+        }
+    }
+
+    /// Remembers who came close to which trap, for the results. `landing` is
+    /// where the die led, and `to` is where the token stopped after a slide.
+    fn note_near(&mut self, seat: Seat, from: Progress, landing: Progress, to: Progress) {
+        let partner = self.partner(seat);
+        for t in &mut self.traps {
+            if t.owner == seat || Some(t.owner) == partner {
+                continue;
+            }
+            let Some(at) = progress_at(seat, t.cell) else {
+                continue;
+            };
+            let beside = (to - at).abs() == 1;
+            // A token that leaves the yard passes nothing.
+            let over = from != YARD && from < at && at < landing;
+            if beside || (over && !t.near.is_some_and(|n| n.beside)) {
+                t.near = Some(Near { seat, beside });
+            }
         }
     }
 

@@ -59,7 +59,9 @@ function stateOf(p: Player, view: GameView, you: Seat | null): string {
   if (p.kind === 'human' && !p.connected) return t('Offline');
   if (view.phase === 'placing') return view.seats.find((s) => s.seat === p.seat)?.placed ? t('Ready') : t('Hiding');
   if (view.frozen.includes(p.seat)) return t('Frozen');
-  if (view.seats.find((s) => s.seat === p.seat)?.armed === false) return t('Trap used');
+  const left = view.seats.find((s) => s.seat === p.seat)?.traps;
+  if (left === 0) return t('Trap used');
+  if (left === 1 && view.traps_each > 1) return t('1 trap left');
   if (view.options.teams && you !== null && p.seat === partnerOf(you)) return t('Partner');
   return '';
 }

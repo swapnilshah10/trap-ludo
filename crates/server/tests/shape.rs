@@ -317,7 +317,7 @@ fn update_message() {
     assert_eq!(view["die"], json!(6));
     assert_eq!(
         view["seats"][1],
-        json!({"seat": 2, "placed": true, "armed": true, "tokens": [0, -1]})
+        json!({"seat": 2, "placed": true, "armed": true, "traps": 1, "tokens": [0, -1]})
     );
     assert!(
         view["legal"]

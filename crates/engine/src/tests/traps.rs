@@ -31,7 +31,7 @@ fn a_kind_can_be_chosen_only_with_mixed_traps() {
 
     let mut g = Game::with_options(&[0, 2], 0, Layout::standard(), MIXED).unwrap();
     g.place_trap(0, 9, Swap).unwrap();
-    assert_eq!(g.trap_of(0), Some((9, Swap)));
+    assert_eq!(g.traps_of(0), [(9, Swap)]);
 }
 
 #[test]

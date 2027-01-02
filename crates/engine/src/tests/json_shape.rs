@@ -198,8 +198,8 @@ fn view_has_its_exact_json() {
             "placeable": [5,7,9,11, 18,20,22,24, 31,33,35,37, 44,46,48,50]
         },
         "seats": [
-            {"seat": 0, "placed": true, "armed": true, "tokens": [0, -1]},
-            {"seat": 2, "placed": true, "armed": true, "tokens": [0, -1]}
+            {"seat": 0, "placed": true, "armed": true, "traps": 1, "tokens": [0, -1]},
+            {"seat": 2, "placed": true, "armed": true, "traps": 1, "tokens": [0, -1]}
         ],
         "turn": 0,
         "die": 6,
@@ -209,7 +209,9 @@ fn view_has_its_exact_json() {
         "options": {"length": "normal", "teams": false, "traps": "classic", "pieces": 2},
         "winners": [],
         "frozen": [],
-        "rolls_total": 1
+        "rolls_total": 1,
+        "traps_each": 1,
+        "unsprung": []
     });
     assert_eq!(value, expected);
     assert_eq!(serde_json::from_value::<GameView>(expected).unwrap(), view);

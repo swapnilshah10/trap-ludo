@@ -93,7 +93,13 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
 
   const [cell, setCell] = useState<number | null>(null);
   const [trap, setTrap] = useState<TrapKind>('home');
-  const forget = () => { setCell(null); setTrap('home'); };
+  // With one token each player hides two traps. The first one stays marked for
+  // its owner until the second is hidden too.
+  const [first, setFirst] = useState<number | null>(null);
+  const hiddenSoFar = latest.seats.find((s) => s.seat === placer)?.traps ?? 0;
+  const taken = hiddenSoFar > 0 ? first : null;
+  const choose = () => { setCell(null); setTrap('home'); };
+  const forget = () => { choose(); setFirst(null); };
   useEffect(forget, [placer, gameNo]);
   const mixed = view.options.traps === 'mixed';
   const blitz = view.options.length === 'blitz';
@@ -120,7 +126,7 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
   return (
     <main className="table">
       <div className="table-in" inert={cover !== null}>
-        <Bar view={view} cast={cast} timed={timed} blitz={blitz} chat={hasChat(room, you)} onLeave={onLeave} onSettings={onSettings} />
+        <Bar view={view} trapNo={placer === null ? null : hiddenSoFar + 1} cast={cast} timed={timed} blitz={blitz} chat={hasChat(room, you)} onLeave={onLeave} onSettings={onSettings} />
         {room.mode === 'daily' ? <RunSoFar view={view} rolls={latest.rolls_total} /> : <Players players={room.players} view={view} you={you} />}
         <div className="board-box">
           <Board
@@ -131,7 +137,7 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
             names={names}
             moving={ready && view.phase === 'moving' ? { onMove: (m) => act({ type: 'move', ...seatPart, ...m }) } : null}
             placing={placer !== null && cover === null && !acting
-              ? { cell, seat: placer, ...(mixed ? { trap } : {}), onTapCell: (c) => { if (view.layout.placeable.includes(c)) { sound.tap(); setCell(c); } } }
+              ? { cell, taken, seat: placer, ...(mixed ? { trap } : {}), onTapCell: (c) => { if (c !== taken && view.layout.placeable.includes(c)) { sound.tap(); setCell(c); } } }
               : null}
           />
           <Trouble room={room} you={you} />
@@ -143,14 +149,15 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
             waitingFor={room.players.filter((p) => !hasPlaced(p.seat)).map((p) => p.name)}
             cell={cell}
             onCell={setCell}
-            placeable={view.layout.placeable}
+            placeable={view.layout.placeable.filter((c) => c !== taken)}
             trap={mixed ? trap : null}
             teams={view.options.teams}
             onTrap={setTrap}
             onConfirm={() => {
               if (placer === null || cell === null) return;
               act({ type: 'place', ...(room.mode === 'local' ? { seat: placer } : {}), cell, ...(mixed ? { trap } : {}) });
-              forget(); // the secret leaves this screen with the message
+              choose(); // the secret leaves this screen with the message
+              setFirst(hiddenSoFar + 1 < view.traps_each ? cell : null);
             }}
           />
         ) : (
@@ -173,18 +180,19 @@ function Table({ room, view, cast, onLeave, onSettings }: PlayProps & { cast: Ca
   );
 }
 
-interface BarProps { view: GameView; cast: Cast; timed: boolean; blitz: boolean; chat: boolean; onLeave: () => void; onSettings: () => void }
+interface BarProps { view: GameView; trapNo: number | null; cast: Cast; timed: boolean; blitz: boolean; chat: boolean; onLeave: () => void; onSettings: () => void }
 
 const CLOCK_FROM = 10; // seconds left to hide a trap; before that a clock only makes people nervous
 const TURN = 30; // seconds; the server adds the time of the animations, which is not shown
 
 // `timed`: the clock belongs to the step on the board.
-function Bar({ view, cast, timed, blitz, chat, onLeave, onSettings }: BarProps) {
+function Bar({ view, trapNo, cast, timed, blitz, chat, onLeave, onSettings }: BarProps) {
   const deadline = useGame((s) => s.deadline);
   const seconds = useCountdown(deadline);
   const placing = view.phase === 'placing';
   const lastRound = useGame((s) => s.lastRound) && !placing;
-  const title = placing ? t('Hide your trap')
+  const title = placing && trapNo !== null && view.traps_each > 1 ? t('Hide trap {n} of {total}', { n: trapNo, total: view.traps_each })
+    : placing ? t('Hide your trap')
     : lastRound ? t('Last round!')
     : view.turn === cast.you ? t('Your turn')
     : t('{name}’s turn', { name: cast.names[view.turn] ?? t('Someone') });
@@ -250,7 +258,7 @@ function PlacingDock({ mine, waitingFor, cell, onCell, placeable, trap, teams, o
       <p className="hint" role="status">{hint}</p>
       <p className="trap-note">
         {teams ? t('Your trap never hurts you or your partner.') : t('Your own trap never hurts you.')}{' '}
-        {t('Only cells with a plus take one: no stars, start cells, snake heads or ladder feet.')}
+        {t('More tokens stop at the top of a ladder and on a snake’s tail.')}
       </p>
       {kind && chosen && (
         <fieldset className="kinds">

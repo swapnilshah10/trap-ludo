@@ -5,7 +5,7 @@ import type { Options, TrapKind } from '../../net/protocol';
 export const CLASSIC: Options = { length: 'normal', teams: false, traps: 'classic', pieces: 2 };
 
 export const PIECES = [1, 2, 3, 4] as const;
-export const piecesText = (n: number) => (n === 1 ? t('1 piece each') : t('{n} pieces each', { n }));
+export const piecesText = (n: number) => (n === 1 ? t('1 piece and 2 traps each') : t('{n} pieces each', { n }));
 
 export interface OptionInfo { key: keyof Options; on: boolean; name: string; about: string; needs?: string }
 

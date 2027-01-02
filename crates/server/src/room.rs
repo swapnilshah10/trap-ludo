@@ -8,7 +8,7 @@ use accounts::{GameMode, Identity, PlayerRecord};
 use bot::Level;
 use engine::{
     Daily, Event, Game, Layout, Length, MAX_PIECES, MIN_PIECES, Move, Options, Phase, RuleError,
-    Seat, TrapKind, Traps, seats_for,
+    Seat, TrapKind, Traps, seats_for, traps_each,
 };
 use rand::Rng;
 use subtle::ConstantTimeEq;
@@ -1219,15 +1219,23 @@ impl Room {
         }
     }
 
-    /// Hides a trap for a seat that has none: a bot's choice, or a random one.
+    /// Hides the traps that a seat still has to hide: a bot's choice, or random
+    /// ones.
     fn place_for(&mut self, i: usize, level: Option<Level>) {
+        for _ in 0..traps_each(self.options.pieces) {
+            self.place_one_for(i, level);
+        }
+    }
+
+    fn place_one_for(&mut self, i: usize, level: Option<Level>) {
         let seat = self.slots[i].seat;
         let Some(game) = &mut self.game else { return };
         if game.phase() != Phase::Placing || game.has_placed(seat) {
             return;
         }
         let mut rng = rand::rng();
-        let view = game.view(Some(seat));
+        let mut view = game.view(Some(seat));
+        view.layout.placeable = game.open_cells(seat);
         let result = level
             .map(|level| {
                 let cell = bot::choose_trap_cell(&view, seat, level, &mut rng);

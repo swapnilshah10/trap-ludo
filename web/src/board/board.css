@@ -33,6 +33,7 @@
 .tl-links.is-quiet .tl-ends { opacity: .5; }
 .tl-inner { position: absolute; inset: 2.6515%; } /* MARGIN / (15 + 2 * MARGIN) */
 .tl-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tl-layer.is-reveal { z-index: 40; } /* above the tokens */
 .tl-name { font-family: var(--font-text); font-weight: 700; fill: var(--text); }
 
 /* tokens */

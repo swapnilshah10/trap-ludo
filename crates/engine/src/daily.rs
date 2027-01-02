@@ -75,6 +75,7 @@ impl Daily {
                 owner: MILO,
                 cell,
                 kind: TrapKind::Home,
+                near: None,
             })
             .collect();
         Game::solo(layout, traps)

@@ -17,8 +17,12 @@ export interface Layout {
   placeable: number[]; // cells where a trap may be hidden
 }
 
-// Traps are never in a view, not even your own. A cell becomes known only in a `trapped` event.
-export interface SeatView { seat: Seat; placed: boolean; armed: boolean; tokens: number[] } // armed = their trap has not fired yet; tokens has options.pieces entries
+// Traps are never in a view before the end, not even your own. Until then a cell
+// becomes known only in a `trapped` event.
+export interface SeatView { seat: Seat; placed: boolean; armed: boolean; traps: number; tokens: number[] } // traps = how many of theirs are hidden on the board, armed = any; tokens has options.pieces entries
+
+export interface Near { seat: Seat; beside: boolean } // beside = stopped one cell before or after the trap, else moved over it
+export interface Unsprung { owner: Seat; cell: number; kind: TrapKind; near: Near | null }
 
 export interface GameView {
   phase: Phase;
@@ -33,6 +37,8 @@ export interface GameView {
   winners: Seat[]; // filled in 'over'; both partners in teams
   frozen: Seat[]; // these miss their next turn
   rolls_total: number; // rolls by everyone so far; the score of a daily run
+  traps_each: number; // how many each player hides: 2 with one token, else 1
+  unsprung: Unsprung[]; // traps that never fired; filled in 'over', never in a daily run
 }
 
 export type GameEvent =

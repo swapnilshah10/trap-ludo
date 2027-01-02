@@ -27,7 +27,7 @@ const PLAY_PAGES: Article[] = [
         </section>
         <section>
           <h2>And then there are the traps</h2>
-          <p>Before the first roll each player hides one trap on one of 16 cells. The top of a ladder and the tail of a snake are allowed too, so a lucky climb may end badly.</p>
+          <p>Before the first roll each player hides one trap on one of 16 cells, or two traps if everybody plays with one token. The top of a ladder and the tail of a snake are allowed too, so a lucky climb may end badly.</p>
           <Clip />
           <p>A trap sends a rival’s token back to the yard and is then used up. Your own trap never hurts you. The player who was caught gets a bonus roll as a comfort.</p>
         </section>
@@ -153,7 +153,7 @@ const PLAY_PAGES: Article[] = [
             <li>Pass the phone around once. Each player gets it alone and hides one trap.</li>
             <li>Put it on the table. Roll when it is your turn, and move a token.</li>
           </ol>
-          <p>No trap is shown again after that, so nobody has to look away during the game.</p>
+          <p>No trap is shown again before the game ends, so nobody has to look away while you play.</p>
         </section>
         <section>
           <h2>Ludo for two players</h2>
