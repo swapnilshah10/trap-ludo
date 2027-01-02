@@ -288,6 +288,8 @@ svg { display: block; }
 .guide { display: grid; }
 .guide li { display: grid; grid-template-columns: 76px 1fr; gap: 14px; align-items: center; padding: 12px 0; }
 .guide li + li { border-top: 1px solid var(--line-soft); }
+/* Safari needs the size on the picture itself: without it the art fills the screen and covers the text. */
+.guide li > svg { width: 76px; height: 60px; }
 .guide h3 { font-size: 20px; }
 .guide h3 span { color: var(--quiet); font-variant-numeric: tabular-nums; }
 .guide p { margin-top: 3px; font-size: 16px; line-height: 1.35; }

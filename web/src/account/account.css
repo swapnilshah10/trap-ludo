@@ -41,6 +41,7 @@
 
 .acc-prompt { display: grid; grid-template-columns: 52px 1fr; align-items: center; gap: 4px 10px; padding: 10px 14px; border-radius: var(--radius); background: var(--surface); }
 @media (min-width: 600px) { .acc-prompt { background: var(--raised); } }
+.acc-prompt > svg { width: 52px; height: 41px; } /* Safari: see .guide li > svg */
 .acc-prompt p { line-height: 1.2; }
 .acc-prompt > div { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; }
 .acc-prompt > div .btn { flex: 1; min-height: 44px; }
